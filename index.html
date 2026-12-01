@@ -414,6 +414,7 @@ body.touch #toast{font-size:15px; white-space:normal; text-align:center; line-he
    it changes; in portrait a short note takes the pill's line for a moment (no fade there, so the two never overlap) */
 body.touch #toast{font-size:13px; font-weight:800; padding:4px 12px; border-radius:6px; background:rgba(9,11,15,.82); text-shadow:none; z-index:5}
 body.touch.ph-port #toast{font-size:12px; padding:3px 10px; transition:none}
+body.touch #toast.lap{font-size:12px; font-weight:700; padding:2px 9px; background:rgba(9,11,15,.42)}   /* 12-02: the lap-time note - smaller, the road shows through */
 body.touch #flag.tuck{visibility:hidden}
 body.touch #flag.pulse{animation:flagPulse .55s ease-in-out 4}
 /* 11-13 윤택님 「vsc 팝업 크기 너무 커서 시야가 가려짐」: 깃발 알림은 위쪽 가장자리의 얇은 한 줄 (글자 11px, 델타 13px, 테두리 2px) */
@@ -3373,9 +3374,10 @@ function sessionControl(race,dt){const S=race.sess,p=race.player;if(S.over)retur
   if(!S.chq)for(const c of race.cars){if(c.gone||c.isP||!c.run||!c.pit||c.pit.state!=='garage')continue;if(c.run.k===0&&c.pit.t>1e8&&S.t>=c.run.leave)c.pit.t=0;}
   // traffic: a car on a slow lap moves over for one on a flying lap; the player gets blue flags when holding one up
   for(const c of race.cars){c.blue=null;if(c.gone||c.pit||c.dnf)continue;
-    if(c.isP?(!c.lapInv&&!c.pitReq&&!c.sessDone&&c.crossT>=0):(c.run&&c.run.ph==='push'))continue;   /* 11-16 윤택님 (블루 플래그가 계속): the player is flagged only on a lap that is not timed (out / in / deleted) - never on a timed lap, however slow */
+    if(c.isP&&!c.lapInv&&!c.pitReq&&!c.sessDone&&c.crossT>=0)continue;const cp=!c.isP&&!!c.run&&c.run.ph==='push';   /* 11-16 윤택님 (블루 플래그가 계속): the player is flagged only on a lap that is not timed (out / in / deleted) - never on a timed lap, however slow */
     for(const b of race.cars){if(b===c||b.gone||b.pit||b.dnf)continue;if(!(b.isP?sessPushing(race,b):(b.run&&b.run.ph==='push')))continue;
-      const g=gapTo(b,c);if(g>0&&g<(c.isP?32:45)&&b.spd>c.spd-2){c.blue=b;break;}}}   // 11-06 윤택님: out of the way at once - seen from 90 m (was 64), over at 2.4/s and 15 % off the pace (stepAI)
+      const g=gapTo(b,c);if(cp&&!(b.isP&&g>0&&g<32&&b.lapStart-c.lapStart>0.4+g*STEP/Math.max(20,b.spd)))continue;   /* 12-02 윤택님 「플라잉 랩에서 내가 더 빠르면 비켜줘야」: an AI on its own flying lap moves over too, but only for the player and only when the player started this lap later and has caught it (quicker on this lap) */
+      if(g>0&&g<(c.isP?32:45)&&b.spd>c.spd-2){c.blue=b;break;}}}   // 11-06 윤택님: out of the way at once - seen from 90 m (was 64), over at 2.4/s and 15 % off the pace (stepAI)
   if(p.blue&&!p.pit){if(!p.blueOn){p.blueOn=true;const sn=p.blueSeen||(p.blueSeen=new Set());if(!sn.has(p.blue.id)){sn.add(p.blue.id);race.EV.push({type:'blueQ'});}}}
   else p.blueOn=false;   /* 11-16 윤택님: no warning, no grid penalty (it was three places after 6 s) - one short note per car that comes up behind */
   if(S.chq){const busy=race.cars.some(c=>!c.gone&&!c.pit&&!c.dnf&&!c.sessDone&&(c.isP?c.lapStart<S.flagT&&c.lapFlying:(c.run&&c.run.ph==='push')));
@@ -6868,7 +6870,8 @@ function audioUpdate(dt){
     return {cx,cz,d,rx:m[0]/rl,rz:m[2]/rl,pan:Math.max(-0.8,Math.min(0.8,(m[0]*dx+m[2]*dz)/rl/d)),dop:H.dop,A:H.A,cut:H.cut,wet:H.wet,lag:H.lag};})():null;
   SND.master.gain.setTargetAtTime(live?0.7*(tvL?tvL.A:camM()==='far'?0.8:1):0,t,0.1);
   if(SND.air)SND.air.frequency.setTargetAtTime(tvL?tvL.cut:camM()==='far'?11000:20000,t,0.1);
-  SND.eM.gain.setTargetAtTime(live&&!PREV&&!(race.player&&race.player.dnf)?(tvL?tvL.A:camM()==='far'?0.8:1):0,t,0.1);SND.eAir.frequency.setTargetAtTime(tvL?tvL.cut:camM()==='far'?11000:20000,t,0.1);
+  {const g0=SND.gb||0,gt=state==='countdown'?1:0;SND.gb=gt>g0?gt:g0+(gt-g0)*Math.min(1,dt/0.8);}   /* 12-02 윤택님 「스타트 출발 시 다 같이 엔진음 더 크게, 다른 차들은 안 들림」: on the start lights only (eases back over ~1 s after lights out) - the player's engine +3.5 dB, the other cars +6 dB and heard from further (10 m for 7 m: the next row +9 dB) (mix only: the sound itself, engineSound.js, untouched) */
+  SND.eM.gain.setTargetAtTime(live&&!PREV&&!(race.player&&race.player.dnf)?(tvL?tvL.A:camM()==='far'?0.8:1)*(1+0.5*SND.gb):0,t,0.1);SND.eAir.frequency.setTargetAtTime(tvL?tvL.cut:camM()==='far'?11000:20000,t,0.1);
   // the echo and the lateness: only wired in while the TV view is on (nothing to pay in the other views)
   if(tvL&&!SND.tvW){const dl=AC.createDelay(0.5),fb=SND.G(0.28),lp=SND.F('lowpass',2200,0.5),wet=SND.G(0);dl.delayTime.value=0.13;dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(wet);wet.connect(SND.out);SND.tvW={dl,wet};}
   if(SND.tvW){const on=!!tvL;if(on!==SND.tvOn){SND.tvOn=on;try{if(on){SND.air.connect(SND.tvW.dl);SND.eAir.connect(SND.tvW.dl);}else{SND.air.disconnect(SND.tvW.dl);SND.eAir.disconnect(SND.tvW.dl);}}catch(e){}}SND.tvW.wet.gain.setTargetAtTime(on?tvL.wet:0,t,0.2);}
@@ -6932,7 +6935,7 @@ function audioUpdate(dt){
     const c=o.c,d=Math.max(1.5,o.d),ux=-o.dx/d,uz=-o.dz/d,cvx=Math.cos(c.a)*c.spd,cvz=Math.sin(c.a)*c.spd;
     const vs=cvx*ux+cvz*uz,vl=-(pvx*ux+pvz*uz),dop=Math.max(0.6,Math.min(1.6,(343+vl)/(343-vs)));
     const kmh=Math.abs(c.spd)*3.6,[,rr]=gearRpm(kmh),rp=c.spd<1?(state==='countdown'?(cdLit>0?11000+((i*37)%9-4)*90+Math.sin(SND.T*(5.1+(i%5)*0.7)+i*1.7)*520+Math.sin(SND.T*23+i*2.3)*200:3900+3600*Math.pow(Math.max(0,Math.sin(SND.T*(0.7+(i%7)*0.13)+i*2.1)),60)):race.t<(c.react0??c.react)?12400+Math.sin(SND.T*7.3+i*1.7)*420+Math.sin(SND.T*23+i*2.3)*180:3900):rr;   // 11-08 윤택님 (real F1): on the grid before the lights an idle with now and then a short blip; once the lights come on each car holds its launch revs (~10 000-12 000, each a little different, wandering)
-    const att=Math.pow(Math.min(1,7/d),1.15)*v.fade*kA,tcv=snap?0.002:0.03;
+    const att=Math.pow(Math.min(1,(7+3*SND.gb)/d),1.15)*v.fade*kA*(1+SND.gb),tcv=snap?0.002:0.03;
     {const hvc=c.braking&&c.spd>22&&!c.pit,cl=hvc?0.6:c.braking?0.05:(c.pit?0.5:(c.spd<1&&race.t<(c.react0??c.react)?0.8:1)),rq=hvc?Math.max(rp,10200):rp;EngineSound.setLite(v,t,rq,dop,0.6*att*(0.4+0.6*cl)*(inCar?0.75:1)*EngineSound.P.vox,600+1700*Math.min(1,20/d)+cl*700,tcv);}
     if(v.pan){const right=(rx*o.dx+rz*o.dz)/d;v.pan.pan.setTargetAtTime(Math.max(-0.9,Math.min(0.9,right)),t,snap?0.002:0.06);}});
 }
@@ -6962,8 +6965,10 @@ let toastHold=0;
 // 11-11 윤택님 「패널티·타이어 변경 팝업이 너무 오래 시야를 가림」: every note at most TOAST_MAX s (penalties were 2.6, damage 2.4, instructions 3.6), and on a phone
 // it sits in the top band (layoutTouchHUD: the row under the race-control pill; the mirror's row is only kept free while the mirror is on)
 function flyNote(){toast('플라잉 랩 · 기록\u00a0시작','#3ddc84',2,1000);if(!isTouch){$('toast').classList.add('big');toastT=2.6;}}   /* 11-16 윤택님: bigger and 2.6 s. 11-18 윤택님 「플라잉랩 시작 팝업 너무커서 시야 다 가림」: phones - the usual one-line note in the strip (20px two lines at 667 → 13px one line, 2 s) */
+/* 12-02 윤택님 「한 랩 돌고 가운데 뜨는 팝업이 너무 시야 방해」: the lap-time note - 1.2 s (was 1.5), and on phones smaller and see-through (#toast.lap); the same times stay in the timing panel */
+function lapToast(m,c){toast(m,c,1.2);const t=$('toast');if(toastT>0&&t.textContent===m)t.classList.add('lap');}
 const TOAST_MAX=2;function toast(m,c,d,hold){d=Math.min(d||1.5,TOAST_MAX);if(hold)hold=Math.min(hold,1000);   /* 11-13 윤택님 「팝업 화면에 뜨는 시간이 너무 길어」: 보통 1.5초, 중요 2초, 다른 알림 막는 시간 1초 */if(!hold&&performance.now()<toastHold)return;if(hold)toastHold=performance.now()+hold;const t=$('toast'),rd=m.startsWith('무전: ');   /* 11-14 (현장감 디테일 #4): 「무전: …」 is a radio card */
-  if(rd){t.textContent='';const b=document.createElement('b');b.textContent='무전';t.append(b,m.slice(4));}else t.textContent=m;t.classList.remove('big');if(t._rd!==rd){t._rd=rd;t.classList.toggle('radio',rd);}t.style.color=c||'#fff';t.style.opacity=1;toastT=d||1.8;if(rd)sfx('radio');}
+  if(rd){t.textContent='';const b=document.createElement('b');b.textContent='무전';t.append(b,m.slice(4));}else t.textContent=m;t.classList.remove('big','lap');if(t._rd!==rd){t._rd=rd;t.classList.toggle('radio',rd);}t.style.color=c||'#fff';t.style.opacity=1;toastT=d||1.8;if(rd)sfx('radio');}
 function setupRace(mode,o){o=o||{};mDraw=40;podiumEnd(false);meshes.forEach(m=>scene.remove(m.root));resetSkids();if(WORLD&&WORLD.crew)WORLD.crew.ready=false;clearDebris();
   const opts={weather,rainInt,incidents,damage:damageMode,aeroAuto:aeroMode==='auto',assist:isTouch&&assistMode==='off'?'offTouch':assistMode,formation:mode==='race'&&formOn,gridOrder:o.gridOrder,skills:o.skills};
   if(mode==='quali'||mode==='practice')race=makeSession(teamSel,mode,diff,sens,null,Object.assign(opts,{comp:startComp}));
@@ -8552,8 +8557,8 @@ function handleEvents(){
     if(e.type==='lap'&&e.inv){toast('트랙 리밋 · 랩 삭제','#ff8a8a');continue;}
     if(e.type==='lastChance'||(TUT&&(e.type==='garageOut'||e.type==='pitOut')))continue;   // (the warning is in the last lap's strip; the tutorial starts on the track)
     if(e.type==='lap'&&race.sess&&race.sess.kind==='quali'){let msg='랩 '+fmt(e.lt),col='#fff';if(bestLap==null||e.lt<bestLap){bestLap=e.lt;saveLS('lightsout3d-best-'+TRK.id,e.lt);col='#b16cff';}
-      const cl=sessClass(race),i=cl.indexOf(race.player)+1;if(race.player.best===e.lt){msg='Q'+race.sess.q+' P'+i+' · '+fmt(e.lt);if(col==='#fff')col='#3ddc84';}toast(msg+e.dtx,col);continue;}
-    if(e.type==='lap'){let msg='랩 '+fmt(e.lt),col='#fff';if(sessionBest==null||e.lt<sessionBest){sessionBest=e.lt;col='#3ddc84';}if(bestLap==null||e.lt<bestLap){bestLap=e.lt;saveLS('lightsout3d-best-'+TRK.id,e.lt);msg='내 기록 갱신! '+fmt(e.lt);col='#b16cff';}toast(msg+e.dtx,col);continue;}
+      const cl=sessClass(race),i=cl.indexOf(race.player)+1;if(race.player.best===e.lt){msg='Q'+race.sess.q+' P'+i+' · '+fmt(e.lt);if(col==='#fff')col='#3ddc84';}lapToast(msg+e.dtx,col);continue;}
+    if(e.type==='lap'){let msg='랩 '+fmt(e.lt),col='#fff';if(sessionBest==null||e.lt<sessionBest){sessionBest=e.lt;col='#3ddc84';}if(bestLap==null||e.lt<bestLap){bestLap=e.lt;saveLS('lightsout3d-best-'+TRK.id,e.lt);msg='내 기록 갱신! '+fmt(e.lt);col='#b16cff';}lapToast(msg+e.dtx,col);continue;}
     if(e.type==='finish'){state='done';doneT=0;if(!race.sess)finishFx();}
     if(e.type==='green')race.rc.greenAt=race.t;
     if(e.type==='wall'||e.type==='contact'||e.type==='pitStop'||e.type==='finish')sfx(e.type);
