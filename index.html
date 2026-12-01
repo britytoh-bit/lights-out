@@ -3090,7 +3090,15 @@ function raceControl(race,dt){
   // v12h: leaving the track to gain a place: the place must be given back (FIA stewards' practice: a 10 s penalty if it is kept since
   // 2024, less on a crowded first lap). Off the track = all four wheels past the white line (not at the pit entry / exit).
   for(const c of race.cars){if(c.pit||c.gone||c.fin!=null||race.form)continue;const r=zoneR(c.idx);if(Math.abs(c.lat)>TR.HW[c.idx]+1.45&&!(r>=0&&r<PIT.Z&&Math.sign(c.lat)===pitSideR(r)))c.offT=race.t;}
-  for(const c of race.cars){const g=c.giveBack;if(!g||c.isP)continue;const o=race.cars[g.ix];if(!o||o.gone||o.dnf||o.pit||c.pit||c.fin!=null||o.prog-c.prog>1.5||race.t>g.until)c.giveBack=null;}
+  for(const c of race.cars){const g=c.giveBack;if(!g||c.isP)continue;const o=race.cars[g.ix];if(!o||o.gone||o.dnf||o.pit||c.pit||c.fin!=null||o.prog-c.prog>1.5||race.t>g.until){
+    if(g.y&&race.t>g.until&&o&&!o.gone&&!o.dnf&&!o.pit&&!c.pit&&c.fin==null&&o.prog-c.prog<=1.5){addPen(race,c,5,'yPenAI');race.EV.push({type:'yPenAI',code:c.code});}   /* 12-02 윤택님 「옐로에서 추월하는 차는 왜 패널티 없어?」: a place taken under yellow and kept - +5 s */
+    c.giveBack=null;}}
+  // 12-02: AI passing AI in a yellow zone (the AI does not attack there, but a car can still get by one that slows more): it gives the place back within 12 s or takes +5 s.
+  // Not counted: passing a car that has stopped, broken down, spun, gone off, is in the pits or is already slow (under 72 km/h)
+  if(rc.yellows.length&&rc.flag==='green'&&!race.sess)for(const c of race.cars){if(c.isP||c.gone||c.dnf||c.pit||c.fin!=null||c.giveBack||!yellowAt(race,c.idx)){if(c.relY)c.relY=null;continue;}
+    const R=c.relY||(c.relY={});for(const o of race.cars){if(o===c||o.isP||o.gone)continue;const rel=o.prog-c.prog;if(Math.abs(rel)>20){delete R[o.id];continue;}const st=rel>1.5?1:rel<-1.5?-1:(R[o.id]||0);
+      if(R[o.id]===1&&st===-1&&!o.pit&&!o.fail&&!o.dnf&&!o.ofs&&!(o.spunT>0)&&!o.off&&o.spd>20&&o.fin==null){c.giveBack={ix:race.cars.indexOf(o),until:race.t+12,y:true};break;}
+      R[o.id]=st;}}
   for(const c of race.cars){const cp=c.cutPend;if(!cp)continue;   // a corner cut that gained time (no place). 11-12: given back in time - no penalty (it was +5 s 1.5 s after rejoining)
     if(c.gone||c.dnf||c.gbT!=null&&c.gbT>=cp.t-2.5){c.cutPend=null;continue;}   // (the player took a place off the track: the give-back rule deals with it)
     if(rc.flag!=='green'||c.pit){cp.until+=dt;cp.vg=Math.max(0,c.spd);continue;}   // (the clock stops under SC / VSC / red and in the pit lane)
@@ -3101,22 +3109,23 @@ function raceControl(race,dt){
     else if(c.isP&&!cp.ann&&race.t-cp.t>1.5){cp.ann=true;cp.until=race.t+CUT_GB;race.EV.push({type:'cutGB',gt:cp.gt,s:CUT_GB});}}   // (said 1.5 s on: a pass just after rejoining goes to the give-back rule)
   if(p.giveBack){const g=p.giveBack,o=race.cars[g.ix];if(rc.flag!=='green')g.until+=dt;   // (the clock stops under SC / VSC)
     if(!o||o.gone||o.dnf||o.pit||o.fin!=null||p.pit||p.fin!=null)p.giveBack=null;
-    else if(o.prog-p.prog>1.5){p.giveBack=null;race.EV.push({type:'givenBack',code:o.code,name:o.name});}
+    else if(o.prog-p.prog>1.5){p.giveBack=null;p.gbTo=o.id;p.gbToT=race.t;race.EV.push({type:'givenBack',code:o.code,name:o.name});}
     else{if(p.prog-o.prog<10&&p.spd<profAt(wrap(p.idx+2),1)*0.75){g.until+=dt;g.y=(g.y||0)+dt;}   // 11-05: slowed with that car within 20 m behind: the clock stops, and if it still has no room to get by the place counts as given back
       if((g.y||0)>7){p.giveBack=null;race.EV.push({type:'givenBack',code:o.code,name:o.name});}
-      else if(race.t>g.until){p.giveBack=null;addPen(race,p,g.lap1?5:10,'giveBackPen',{code:o.code,name:o.name});}}}
+      else if(race.t>g.until){p.giveBack=null;addPen(race,p,g.pen||(g.lap1?5:10),'giveBackPen',{code:o.code,name:o.name});}}}
   // illegal overtakes by the player: under SC/VSC, in a yellow sector, or before the control line after a restart
   if(p.fin==null&&!p.pit){const yz=rc.yellows.find(z=>wrap(p.idx-z.i0)<=z.len);
     const restricted=(rc.flag!=='green'&&race.t-rc.since>2)||(yz&&race.t-yz.since>1)||(rc.noPass&&rc.noPass[p.id]!=null&&p.prog<rc.noPass[p.id]);
     for(const o of race.cars){if(o===p||o.gone)continue;const rel=o.prog-p.prog,st=rel>1.5?1:rel<-1.5?-1:(p.relPrev[o.id]||0);
       if(restricted&&p.relPrev[o.id]===1&&st===-1&&Math.abs(rel)<20&&!o.pit&&!o.fail&&!o.dnf&&!o.ofs&&o.fin==null&&!(p.passPen&&p.passPen[o.id]>race.t-20)){
         (p.passPen=p.passPen||{})[o.id]=race.t;if(rc.flag==='vsc'&&rc.vsc){(p.vgb=p.vgb||{})[o.id]={until:race.t+VSC_GB,vs:rc.vsc,code:o.code};race.EV.push({type:'vscPassGB',code:o.code,name:o.name,w:!rc.vsc.pw,s:VSC_GB});}   // 11-08: under the VSC a pass is judged VSC_GB s later: given back by then, nothing; else the first is a warning, then +5 s (below)
-        else addPen(race,p,5,'illegalPass',{code:o.code,why:rc.flag!=='green'?rc.flag:(yz?'yellow':'restart')});}
+        else if(rc.flag==='green'&&yz&&!p.giveBack&&o.spd>20&&!(o.spunT>0)&&!o.off){p.giveBack={ix:race.cars.indexOf(o),code:o.code,until:race.t+10,pen:5};p.gbT=race.t;race.EV.push({type:'yGiveBack',code:o.code,name:o.name});}   /* 12-02: as the stewards do - a place taken under yellow may be given back (10 s), kept: +5 s. (A car already slow, spun or off the track: no case) */
+        else if(!(rc.flag==='green'&&yz&&(o.spd<=20||o.spunT>0||o.off)))addPen(race,p,5,'illegalPass',{code:o.code,why:rc.flag!=='green'?rc.flag:(yz?'yellow':'restart')});}
       else if(rc.flag==='green'&&!race.sess&&p.relPrev[o.id]===1&&st===-1&&Math.abs(rel)<20&&!o.pit&&!o.fail&&!o.dnf&&o.fin==null&&race.t-(p.offT??-99)<2&&!p.giveBack){   // v12h: the player passed with the wheels off the track
         p.giveBack={ix:race.cars.indexOf(o),code:o.code,until:race.t+15,lap1:p.prog<N};p.gbT=race.t;if(p.ex)p.ex.passed=true;race.EV.push({type:'giveBack',code:o.code,name:o.name});}
-      if(!race.sess&&!o.isP&&p.relPrev[o.id]===-1&&st===1&&Math.abs(rel)<20&&!o.pit&&!o.fail&&!o.dnf&&o.fin==null&&!o.giveBack&&!(p.vgb&&p.vgb[o.id])
+      if(!race.sess&&!o.isP&&p.relPrev[o.id]===-1&&st===1&&Math.abs(rel)<20&&!o.pit&&!o.fail&&!o.dnf&&o.fin==null&&!o.giveBack&&!(p.vgb&&p.vgb[o.id])&&!(p.gbTo===o.id&&race.t-p.gbToT<4)
          &&(restricted||(rc.flag==='green'&&race.t-(o.offT??-99)<2))){   // an AI car passed the player off the track, or under SC / VSC / yellows: it gives the place back
-        o.giveBack={ix:race.cars.indexOf(p),until:race.t+12};race.EV.push({type:'aiGiveBack',code:o.code,name:o.name,why:restricted?(rc.flag!=='green'?rc.flag:(yz?'yellow':'restart')):'off'});}
+        o.giveBack={ix:race.cars.indexOf(p),until:race.t+12,y:!!yz&&rc.flag==='green'};race.EV.push({type:'aiGiveBack',code:o.code,name:o.name,why:restricted?(rc.flag!=='green'?rc.flag:(yz?'yellow':'restart')):'off'});}
       p.relPrev[o.id]=st;}}
   if(p.vgb)for(const id in p.vgb){const g=p.vgb[id],o=race.cars.find(x=>x.id===+id);   // 11-08: a place taken under the VSC: back behind that car in time - no penalty (that car went by legally, see the AI check above)
     if(!o||o.gone||o.dnf||o.pit||o.fin!=null){delete p.vgb[id];continue;}
@@ -8559,7 +8568,7 @@ const MSG={fl:e=>[(e.me?'':e.name+' ')+'패스티스트 랩 '+fmt(e.t),e.me?'#c5
   chq:()=>['체커기 · 이번 랩까지','#fff'],sessDoneP:()=>['세션 종료 · 집계 중','#fff'],garageOut:()=>['개러지 출발 · 타이어 차가움','#8ecae6'],green:e=>[e.restart?'그린 · 레이스 재개':'그린 플래그','#3ddc84'],
   vscPen:e=>['VSC 과속 +'+e.s+'초','#ff5a4f'],scPass:e=>['SC 추월 +'+e.s+'초','#ff5a4f'],
   giveBack:e=>['코스 밖 추월 · '+e.name+'에게 반납','#ffb347'],givenBack:()=>['자리 반납 완료','#3ddc84'],
-  giveBackPen:e=>['자리 미반납 +'+e.s+'초','#ff5a4f'],aiGiveBack:e=>[e.name+' 자리 반납','#8ecae6'],
+  giveBackPen:e=>['자리 미반납 +'+e.s+'초','#ff5a4f'],yGiveBack:e=>['옐로 추월 · '+e.code+'에게 자리 반납','#ffd23f'],yPenAI:e=>['옐로 추월 · '+e.code+' +5초','#ffd23f'],aiGiveBack:e=>[e.name+' 자리 반납','#8ecae6'],
   flatSpot:e=>['플랫 스팟 · '+['왼쪽 앞','오른쪽 앞','왼쪽 뒤','오른쪽 뒤'][e.k],'#ffb347'],
   std:e=>{const k={weave:'두 번 방어',brake:'제동 중 방어',force:'밀어내기',btest:'급제동'}[e.k];return[(e.me?'':e.name+' ')+k+' +'+e.s+'초',e.me?'#ff8a8a':'#f5c518'];},
   illegalPass:e=>[({sc:'SC 중',vsc:'VSC 중',yellow:'옐로',restart:'재시작 전',red:'레드 중'}[e.why]||'규정 위반')+' 추월 +'+e.s+'초','#ff5a4f'],
