@@ -3601,6 +3601,7 @@ function bakeHeights(scene){if(!HD.on)return;scene.updateMatrixWorld(true);
 // exact track height minus what the height map already adds (0 almost everywhere; the lift of a bridge deck)
 const LIFT=(i,x,z)=>HD.on?TR.H[i]+(TR.BK[i]?bankAt(i,x,z):0)-hXZ(x,z):0;   // (v13: + the banking)
 // ---------- procedural texture helpers ----------
+let RLG_MAT=null;   // 12-02: the rain-light glow (car build)
 function mkCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 function texFrom(c,rep,linear){const t=new THREE.CanvasTexture(c);if(!linear)t.encoding=THREE.sRGBEncoding;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;}t.anisotropy=8;return t;}
 function hash2(x,y,s){let h=(x*374761393+y*668265263+s*1442695041)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;}
@@ -6188,6 +6189,10 @@ function buildCar(kit,scene,c){
   add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,M.endp,rw,true).position.copy(ro);add(G.rwD,M.decal,rw).position.copy(ro);
   const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);const rf=flap(drs,kit.drs,M.rflap,-2.46,0.97,-0.52,-0.06);add(kit.flapDecal,M.decal,rf);
   const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});add(kit.light,rlM).position.set(-2.24,0.3,0);add(kit.epLight,rlM,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
+  /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
+  if(!RLG_MAT){const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.18,'rgba(255,220,210,.9)');gr.addColorStop(0.45,'rgba(255,80,60,.35)');gr.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+    RLG_MAT=new THREE.SpriteMaterial({map:texFrom(c),color:0xff3020,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false});}
+  const rlG=new THREE.Sprite(RLG_MAT);rlG.position.set(-2.3,0.32,0);rlG.scale.set(2.2,1.6,1);rlG.renderOrder=6;rlG.visible=false;body.add(rlG);
   const latM=new THREE.MeshBasicMaterial({color:0x1a0f00,toneMapped:false});add(Q?Q.latLight:kit.latLight,latM,body);
   scene.add(root);
   // level of detail: small parts drop out on distant cars (fewer draw calls with the whole field in view)
@@ -6205,7 +6210,7 @@ function buildCar(kit,scene,c){
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
       const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
       root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry))casters.push(o);});for(const o of casters)o.castShadow=true;}}
-  return {lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,dmgRoll:0,dmgPitch:0,rlM,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
+  return {lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,dmgRoll:0,dmgPitch:0,rlM,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
 function buildSteeringWheel(kit,c){
   // v11b: a modern F1-style wheel (an original design, no team's real wheel): flat-topped faceplate, sculpted grips with a band in the
@@ -8641,7 +8646,7 @@ function sync(dt){
        slow=(onT&&(rc.flag==='sc'||rc.flag==='vsc'||rc.flag==='red'||yellowAt(race,c.idx)>=2))||(!!c.pit&&(c.pit.state==='in'||c.pit.state==='out')&&rz>=PIT.RAMP&&rz<PIT.Z-PIT.RX)||COMP[c.ty.comp].wet||WET>0.3||c.fail,
        clip=!slow&&onT&&!race.form&&rc.flag==='green'&&Math.abs(c.spd)>79&&!c.braking&&(c.lonG||0)<0.8&&!c.boost,
        on=slow?tm%250<125:clip?(tm%600<360&&tm%120<60):false;
-     m.rlM.color.setHex(on?0xff2a1a:0x220000);
+     m.rlM.color.setHex(on?0xff2a1a:0x220000);if(m.rlG){const gv=on&&WET>0.06&&!c.gone&&!c.inGarage;if(m.rlG.visible!==gv)m.rlG.visible=gv;}
      if(m.latM){const amb=!c.gone&&!c.pit&&!c.inGarage&&(c.parked||c.dnf||(state==='race'&&!race.form&&race.t-(race.startT||0)>3&&c.fin==null&&Math.abs(c.spd)<5.6));m.latM.color.setHex(amb?0xffa000:0x1a0f00);}}});
   syncRaceControl(dt);
   if(WORLD.blobs){const b=WORLD.blobs;race.cars.forEach((c,i)=>{const h=c.gone||c.inGarage?0.001:1,tn=c.pit?[pitDepXZ(c.x,c.z,c.idx),pitDepXZ(c.x+Math.cos(c.a)*1.5,c.z+Math.sin(c.a)*1.5,c.idx)-pitDepXZ(c.x-Math.cos(c.a)*1.5,c.z-Math.sin(c.a)*1.5,c.idx)]:null;   // (v12d: on the Yas exit tunnel's floor)
