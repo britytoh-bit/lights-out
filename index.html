@@ -6851,13 +6851,12 @@ function sfxBurst(o){ // one-shot filtered noise burst
 /* 12-02 윤택님 「F1 출발 신호음은 이거야」(참고 녹화, 분석자료\라이츠아웃_F1출발_1202): each light is a low boom ~0.68 s long - most of it 40-80 Hz with
    harmonics up to ~640 Hz (a phone speaker hears those), a short ~520 Hz edge at the attack, falling about 10 dB over its length, then cut. Lights every 1.0 s; nothing
    at lights out (the engines take over). Made here with oscillators - no recording in the game */
-function sfxStartLight(amp){if(!AC||muted)return;const t=AC.currentTime,D=0.66,f=55;
-  const sw=AC.createOscillator(),si=AC.createOscillator(),bp=AC.createOscillator();sw.type='sawtooth';sw.frequency.value=f;si.type='sine';si.frequency.value=f;bp.type='sine';bp.frequency.value=520;
-  const lp=SND.F('lowpass',1000,0.7),g=SND.G(0),gw=SND.G(0.55),gi=SND.G(0.7),gb=SND.G(0);
-  sw.connect(lp);lp.connect(gw);gw.connect(g);si.connect(gi);gi.connect(g);bp.connect(gb);gb.connect(g);g.connect(SND.sc);   // (straight to the output stage: through the game's compressor the engines on the grid squeezed it down to +2 dB over them)
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+0.008);g.gain.exponentialRampToValueAtTime(amp*0.32,t+D);g.gain.linearRampToValueAtTime(0,t+D+0.05);
-  gb.gain.setValueAtTime(0.5,t);gb.gain.exponentialRampToValueAtTime(0.001,t+0.25);
-  for(const o of[sw,si,bp]){o.start(t);o.stop(t+D+0.1);}}
+function sfxStartLight(amp){if(!AC||muted)return;const t=AC.currentTime,D=0.34,B=0.13;   /* 12-02 재분석: 한 번이 0.34 s(0.66은 잘못 잰 값), 앞 0.13 s만 ~500 Hz 「삑」+ 끝까지 52 Hz 저음, 그다음 뚝 끊김. 톱니파는 폰에서 붕붕 거리는 소리가 나서 뺌 */
+  const lo=AC.createOscillator(),hi=AC.createOscillator(),h2=AC.createOscillator();lo.type=hi.type=h2.type='sine';lo.frequency.value=52;hi.frequency.value=500;h2.frequency.value=1000;
+  const g=SND.G(0),gl=SND.G(0.8),gh=SND.G(0),g2=SND.G(0.12);lo.connect(gl);gl.connect(g);hi.connect(gh);h2.connect(g2);g2.connect(gh);gh.connect(g);g.connect(SND.sc);   // (straight to the output stage: through the game's compressor the engines on the grid squeezed it down)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+0.006);g.gain.setValueAtTime(amp,t+D-0.02);g.gain.linearRampToValueAtTime(0,t+D);
+  gh.gain.setValueAtTime(0,t);gh.gain.linearRampToValueAtTime(0.75,t+0.004);gh.gain.setValueAtTime(0.75,t+B);gh.gain.exponentialRampToValueAtTime(0.002,t+B+0.04);
+  for(const o of[lo,hi,h2]){o.start(t);o.stop(t+D+0.05);}}
 function sfxTone(o){ // v13f: the start-light beep - a dry electronic buzzer, not a pure sine
   if(!AC||muted)return;const t=AC.currentTime+(o.delay||0),f=o.f;
   // square through a band-pass reads as a buzzer; a sine at the same pitch gives it body,
