@@ -6851,12 +6851,14 @@ function sfxBurst(o){ // one-shot filtered noise burst
 /* 12-02 윤택님 「F1 출발 신호음은 이거야」(참고 녹화, 분석자료\라이츠아웃_F1출발_1202): each light is a low boom ~0.68 s long - most of it 40-80 Hz with
    harmonics up to ~640 Hz (a phone speaker hears those), a short ~520 Hz edge at the attack, falling about 10 dB over its length, then cut. Lights every 1.0 s; nothing
    at lights out (the engines take over). Made here with oscillators - no recording in the game */
-function sfxStartLight(amp){if(!AC||muted)return;const t=AC.currentTime,D=0.34,B=0.13;   /* 12-02 재분석: 한 번이 0.34 s(0.66은 잘못 잰 값), 앞 0.13 s만 ~500 Hz 「삑」+ 끝까지 52 Hz 저음, 그다음 뚝 끊김. 톱니파는 폰에서 붕붕 거리는 소리가 나서 뺌 */
-  const lo=AC.createOscillator(),hi=AC.createOscillator(),h2=AC.createOscillator();lo.type=hi.type=h2.type='sine';lo.frequency.value=52;hi.frequency.value=500;h2.frequency.value=1000;
-  const g=SND.G(0),gl=SND.G(0.8),gh=SND.G(0),g2=SND.G(0.12);lo.connect(gl);gl.connect(g);hi.connect(gh);h2.connect(g2);g2.connect(gh);gh.connect(g);g.connect(SND.sc);   // (straight to the output stage: through the game's compressor the engines on the grid squeezed it down)
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+0.006);g.gain.setValueAtTime(amp,t+D-0.02);g.gain.linearRampToValueAtTime(0,t+D);
-  gh.gain.setValueAtTime(0,t);gh.gain.linearRampToValueAtTime(0.75,t+0.004);gh.gain.setValueAtTime(0.75,t+B);gh.gain.exponentialRampToValueAtTime(0.002,t+B+0.04);
-  for(const o of[lo,hi,h2]){o.start(t);o.stop(t+D+0.05);}}
+function sfxStartLight(amp){if(!AC||muted)return;const t=AC.currentTime,D=0.34,B=0.13;   /* 12-02 재분석: 한 번 0.34 s, 앞 0.13 s ~500 Hz 「삑」 + 낮은 울림, 그다음 뚝 끊김.
+   12-02 윤택님 「음질 깨지고 잘 안 들려」: 52 Hz 사인은 폰 스피커가 못 내는데 출력의 대부분을 먹어서 소프트 클립을 때렸다 → 뺐다. 저음 느낌은 그 배음(104·156 Hz)으로만,
+   들리는 건 500 Hz가 맡는다(0.13 s 뒤 바로 0이 아니라 -12 dB까지 낮춰 끝까지 남김) */
+  const mk=f=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;return o;},hi=mk(500),h2=mk(1000),b1=mk(104),b2=mk(156);
+  const g=SND.G(0),gh=SND.G(0),g2=SND.G(0.12),gb1=SND.G(0.3),gb2=SND.G(0.18);hi.connect(gh);h2.connect(g2);g2.connect(gh);gh.connect(g);b1.connect(gb1);gb1.connect(g);b2.connect(gb2);gb2.connect(g);g.connect(SND.sc);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+0.005);g.gain.setValueAtTime(amp,t+D-0.02);g.gain.linearRampToValueAtTime(0,t+D);
+  gh.gain.setValueAtTime(0,t);gh.gain.linearRampToValueAtTime(1,t+0.004);gh.gain.setValueAtTime(1,t+B);gh.gain.exponentialRampToValueAtTime(0.25,t+B+0.06);
+  for(const o of[hi,h2,b1,b2]){o.start(t);o.stop(t+D+0.05);}}
 function sfxTone(o){ // v13f: the start-light beep - a dry electronic buzzer, not a pure sine
   if(!AC||muted)return;const t=AC.currentTime+(o.delay||0),f=o.f;
   // square through a band-pass reads as a buzzer; a sine at the same pitch gives it body,
@@ -6872,7 +6874,7 @@ function sfxTone(o){ // v13f: the start-light beep - a dry electronic buzzer, no
 }
 function sfx(type){
   if(!AC)return;
-  if(type==='startBeep'){sfxStartLight(0.5);return;}   // v13f: one light comes on - short and dry
+  if(type==='startBeep'){sfxStartLight(0.6);return;}   // v13f: one light comes on - short and dry
   if(type==='lightsOut')return;   /* 12-02: silent, as in the reference - the engines take over */     // v13f: all five go out - lower, shorter, then the engines take over
   if(type==='radio'){sfxBurst({type:'bandpass',f:1900,q:1.3,amp:0.05,att:0.004,dur:0.14,am:60});return;}   // 11-14: the radio card's click - a short quiet crackle (not an engine sound)
   // 11-05 윤택님 「끼익끼익」: no single sound could be named from the numbers, so the suspects have sliders in 소리 튜닝 (날개·다른 차·타이어) to tell by ear
