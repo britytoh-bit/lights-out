@@ -6874,8 +6874,8 @@ function sfxTone(o){ // v13f: the start-light beep - a dry electronic buzzer, no
 }
 function sfx(type){
   if(!AC)return;
-  if(type==='startBeep'){sfxStartLight(0.6);return;}   // v13f: one light comes on - short and dry
-  if(type==='lightsOut')return;   /* 12-02: silent, as in the reference - the engines take over */     // v13f: all five go out - lower, shorter, then the engines take over
+  if(type==='startBeep'){sfxTone({f:760,amp:0.26,dur:0.085});return;}   // v13f: one light comes on - short and dry (12-02 윤택님 「그냥 예전음으로」: 녹화 따라 만든 소리 두 번 다 퇴짜, 원래 삑으로 되돌림)
+  if(type==='lightsOut'){sfxTone({f:560,amp:0.30,dur:0.26});return;}     // v13f: all five go out - lower, shorter, then the engines take over
   if(type==='radio'){sfxBurst({type:'bandpass',f:1900,q:1.3,amp:0.05,att:0.004,dur:0.14,am:60});return;}   // 11-14: the radio card's click - a short quiet crackle (not an engine sound)
   // 11-05 윤택님 「끼익끼익」: no single sound could be named from the numbers, so the suspects have sliders in 소리 튜닝 (날개·다른 차·타이어) to tell by ear
   const aeroK=EngineSound.P.aero;if((type==='aeroOpen'||type==='aeroClose')&&!(aeroK>0))return;
