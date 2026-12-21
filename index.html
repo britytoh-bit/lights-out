@@ -1361,6 +1361,58 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
  #menu #mChB .cbFirst{margin-top:3px}
 }
 @container (max-height:355px){#menu #mTbDesc{display:none}#menu #mTrkB{min-height:108px}}
+/* Race broadcast surfaces: retain the measured touch-control and timing bounds. */
+body.touch #tower,body.touch #hudTime,body.touch #hudSpeed{
+ background:linear-gradient(105deg,#090c12f5,#10141de0);border-radius:6px;box-shadow:inset 0 1px #ffffff28,0 2px 6px #0003}
+body.touch #tower .hd.ps{background:linear-gradient(105deg,#9e1b17,#e33324 46%,#20242e 47%);color:white}
+body.touch #tower .hd.ps b,body.touch #tower .hd.ps b small{color:white}
+body.touch #tower .r.me{background:#fff0bf;box-shadow:inset 3px 0 #ffa820}
+body.touch #tower .r:not(.me):nth-child(even){background:#ffffff08}
+body.touch #hudTime .row.cur{color:#fff}
+body.touch #spd,body.touch #gear{font-variant-numeric:tabular-nums;color:#fff}
+body.touch #topBtns button,body.touch #miniBtns button{background-color:#0e121be8;box-shadow:inset 0 0 0 1px #ffffff2e;font-family:"LO Grid",sans-serif;font-weight:600}
+body.touch #topBtns #mPause{color:white;background:#161a21ed;border:2px solid #fff9}
+body.touch #touch .pedal{box-shadow:inset 0 0 0 1px #ffffff40}
+body.touch #touch .pedal.brk:not(.on){background-color:#440e1466}
+#pause .card,#result .card,#sess .card{--grid:"LO Grid","LO Sans KR",sans-serif;--muted:#c4c9d3;font-synthesis:none}
+#pause .card{background:linear-gradient(105deg,#0a0c11ed,#0b0d12cc);border-image:none;border-top:3px solid #fc4436}
+#pause .pHd h1,#result .rHd #resTitle,#sess #sessTitle{font:800 23px/1.15 var(--grid);letter-spacing:-.035em}
+#pause .pHd #pBest,#pause .pDo button small,#pause .prow>b small{color:#c1c6d0}
+#pause .pSet{background:#12151cf7;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff14}
+#pause #pTabs button,#pause .prow>b,#pause .pPane button{font:600 14px/1.2 var(--grid)}
+#pause #pTabs button{color:#bcc3d1;border-radius:4px}
+#pause #pTabs button[aria-pressed=true]{box-shadow:inset 3px 0 #ff493b;background:#292e38;color:#fff}
+#pause .pPane .seg button[aria-pressed=true]{background:#f1f3f8;color:#151921}
+#pause .pPane .seg button[aria-pressed=true] small{color:#3c4454}
+#pause .pPane .seg,#pause .pPane .seg button,#pause .pDo button{border-radius:6px}
+#pause #resumeBtn,#result .rHd button.go,#sess .row2 button.go{font-family:var(--grid);font-weight:800;background:linear-gradient(110deg,#eb3226,#cd1a12 78%,#ac160e 78%);border-radius:6px}
+#pause #resumeBtn::before{display:none}
+#pause #resumeBtn small{color:#fff}
+#result,#sess{background:#080b11c9}
+#result .card,#sess .card{width:min(880px,100%);background:#101319;border-radius:10px;border:none;border-top:3px solid #f34636}
+#result .rHd{background:#101319;box-shadow:0 1px #ffffff18}
+#result .rHd #resTitle{font-size:clamp(20px,3.25vw,30px);color:#fafafa}
+#result[data-medal="1"] .rHd #resTitle{color:#ffdc79}
+#result .rHd .row2 button{font-family:var(--grid);border-radius:6px;min-height:44px}
+#result #resSub,#result #resFl{font:500 14px/1.4 var(--ff-ui);letter-spacing:0;color:#e1e6ee;white-space:normal;margin:8px 0}
+#result #resFl:empty{display:none}
+#result #resTable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#resTable th{font:600 13px/1.3 var(--grid);padding:7px 4px;background:#262c36;color:#d1d9e7;text-align:left}
+#resTable th:nth-last-child(-n+2){text-align:right}
+#resTable tr td{height:36px;border-bottom:1px solid #ffffff10}
+#resTable td:nth-child(3){font:600 14px/1.2 var(--grid)}
+#resTable td:nth-child(3) span:last-child{font:500 13px/1.2 var(--ff-ui)}
+#resTable td:first-child{padding-left:7px}
+#resTable tr.me{background:#332a18;color:#ffe296;box-shadow:inset 3px 0 #ffd460}
+#resTable tr.me td:nth-child(3) span:last-child{color:#eee2c7!important}
+#resTable tr:not(.me):nth-child(even){background:#ffffff04}
+#result #resTable .pts{padding-right:6px}
+#result .rHd button:focus:not(:focus-visible){outline:none}
+@container (max-width:700px){
+ #pause #pTabs button,#pause .prow>b,#pause .pPane button{font-size:13px}
+ #result .rHd .row2 button{font-size:14px;padding:0 12px}
+ #resTable td:nth-child(3) span:last-child{font-size:12px}
+}
 /* One task at a time during the introductory drive. */
 #skill .card{width:min(670px,100%);border-radius:14px;background:#15171df5}
 #skill #skSub{font-size:15px;color:#e0e5ee;line-height:1.45}
@@ -8702,11 +8754,12 @@ function dmgHud(pl){const d=pl.dmg,m=meshes[race.cars.indexOf(pl)],st=pl.pit&&pl
 function showResults(){
   const r=ranking(race),pl=race.player,pp=r.indexOf(pl)+1,lead=r[0],tot=c=>c.fin+(c.pen||0);
   const pts=c=>{const i=r.indexOf(c);return classed(race,c)&&i<10?POINTS[i]:0;};
+  $('result').dataset.medal=pl.dnf||pl.dsq?'':String(pp);
   $('resTitle').textContent=pl.dnf?'리타이어 (DNF)':pl.dsq?'실격 (DSQ)':'P'+pp+(pp===1?' 우승!':(pp<=3?' 포디움!':' 완주'))+(pts(pl)?' · '+pts(pl)+'점':'');
   $('resSub').textContent=pl.dnf?'사고로 레이스를 끝내지 못했어요 · 내 최고 랩 '+fmt(pl.best):pl.dsq?'실격: 우천 타이어 없이 2가지 드라이 컴파운드를 쓰지 않았어요':('그리드 P'+pl.grid+' → P'+pp+(pl.grid!==pp?' ('+(pl.grid>pp?'▲':'▼')+Math.abs(pl.grid-pp)+')':'')+'   내 최고 랩 '+fmt(pl.best)+'   전략 '+pl.stints.join('→')+(pl.penTot?'   페널티 '+pl.penTot+'초 (피트 소화 '+pl.served+'초)':''));
   {const t=$('resTip');t.hidden=!pl.dsq;t.textContent=pl.dsq?'다음엔 레이스 중에 '+(isTouch?'PIT를 눌러':'B 키로 피트인해')+' 다른 타이어로 한 번 바꾸세요.':'';}   // 11-14 (UI 개편 P1): what to do next time, not only the rule
-  {const f=race.fl;$('resFl').textContent=f?'패스티스트 랩: '+(f.id===pl.id?'내 차':f.name)+' · '+fmt(f.t)+' · '+f.lap+'랩째':'';}
-  $('resTable').innerHTML=r.map((c,i)=>{let gap;
+  {const f=race.fl;$('resFl').textContent=f?'레이스 최고 랩 · '+(f.id===pl.id?'내 차':f.name)+' · '+fmt(f.t)+' · '+f.lap+'랩째':'';}
+  $('resTable').innerHTML='<thead><tr><th scope="col">순위</th><th scope="col">±</th><th scope="col">드라이버 · 팀 · 타이어</th><th scope="col">기록</th><th scope="col">점수</th></tr></thead>'+r.map((c,i)=>{let gap;
     if(c.fin!=null)gap=c.dsq?'DSQ':(i===0?fmt(tot(c)):'+'+(tot(c)-tot(lead)).toFixed(3))+(c.pen?' (+'+c.pen+'초)':'');
     else if(c.dnf||c.gone||c.fail)gap=classed(race,c)?'DNF · 완주 인정':'DNF';
     else{const d=Math.floor((race.laps*N-c.prog)/N);gap=d>=1?'+'+d+'랩':'주행 중';}
