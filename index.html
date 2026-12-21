@@ -1151,6 +1151,10 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
 #skill #skLater{color:#e1e5ec}
 body.tutBasic :is(#tower,#mini,#miniBtns,#camTag,#hudTime,#toast,#mLook,#mMap){visibility:hidden}
 #tut .tp i.c{background:#51e8ab}
+#tut.reading:not([hidden]){display:flex;flex-direction:column;background:#15171d;box-shadow:0 0 0 2000px #0008}
+#tut.reading .tt{overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#tut.reading :is(.th,.tp,.tb,#tutMore){flex-shrink:0}
+#tut.reading #tutMore{margin-top:8px;height:44px;border-radius:8px;color:white;background:#cc2a24;text-decoration:none}
 #tut .tt{font-size:14px;line-height:1.4}
 #tut:not(.end) .tb button{padding:0 6px;min-height:44px}
 #tut:not(.end) #tutSkip{flex:1}
@@ -7463,7 +7467,10 @@ const TUT_STEPS=[
              buttons:'왼쪽 아래 ◀ ▶를 누르는 동안 그쪽으로 꺾여요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.'}[steerMode]
             ||'왼쪽 아래 패드를 좌우로 끌면 핸들이 돌고, 놓으면 가운데로 돌아와요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.',
             '← → 키(또는 A D)로 꺾어요. 길게 누를수록 더 꺾여요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.'),
-   done:(p,T)=>{if(key.left||key.axis<-0.25)T.sl=1;if(key.right||key.axis>0.25)T.sr=1;return !!(T.sl&&T.sr);}},   /* 11-13 윤택님 「듀토리얼 더 상세하게」 */
+   done:(p,T)=>{
+     if(key.left||key.axis<-0.25)T.sl=1;
+     if(key.right||key.axis>0.25)T.sr=1;
+     return !!(T.sl&&T.sr);}},   /* 11-13 윤택님 「듀토리얼 더 상세하게」 */
   {h:'가속',m:['.pedal.gas','#spd'],line:1,
    s:()=>tk(autoGas?'가속은 자동이에요. 그대로 시속 100km까지 달려 보세요':gasAt()+' 「가속」을 누른 채 100km까지 달려 보세요','↑ 키를 누른 채 시속 100km까지 달려 보세요'),
    t:()=>tk(autoGas?'자동 가속이라 손대지 않아도 앞으로 나가요. 계기판의 큰 숫자가 속도(km/h)예요. 시속 100km까지 달려 보세요.'
@@ -7523,6 +7530,8 @@ function tutShow(){if(TUT.wait){$('tut').hidden=true;tutMark(null);return;}   /*
   const s=TUT.steps[TUT.i],n=TUT.steps.length-1,last=TUT.i===n,bk=last&&TUT.back!=null;
   const basicDone=last&&!bk&&!TUT.advanced;
   $('tut').classList.toggle('basicDone',basicDone);
+  $('tut').classList.toggle('reading',!!TUT.more);
+  $('tutT').scrollTop=0;
   $('tutAdvanced').hidden=!basicDone;
   $('tutN').textContent=last?'':(TUT.i+1)+' / '+n;$('tutH').textContent=last?(bk?'튜토리얼을 여기서 끝낼까요?':basicDone?'기본 연습 끝!':'튜토리얼 끝!'):s.h;
   $('tutP').innerHTML=TUT.steps.slice(0,n).map((x,j)=>'<i'+(j<TUT.i||last&&!bk?' class="d"':j===TUT.i?' class="c"':'')+'></i>').join('');
@@ -7545,12 +7554,20 @@ function tutEnd(){if(!TUT)return;TUT=null;$('tut').hidden=true;tutMark(null);doc
 function tutTick(dt){if(!TUT||TUT.more||state!=='race'||TUT.i>=TUT.steps.length-1)return;const p=race.player,s=TUT.steps[TUT.i];
   if(TUT.wait){if(!p.pit){TUT.wait=false;tutShow();}return;}   /* on the track: step 1 */
   if(TUT.ok){if((TUT.ok-=dt)<=0){TUT.ok=0;tutGo();}return;}
-  if(s.done(p,TUT)){TUT.ok=1.1;$('tut').classList.add('ok');$('tutN').textContent='✓';$('tutH').textContent='잘했어요 · '+s.h;}}
+  const done=s.done(p,TUT);
+  if(!TUT.advanced&&TUT.i===0&&!done&&(TUT.sl||TUT.sr)&&!TUT.hinted){
+    TUT.hinted=true;
+    $('tutH').textContent=TUT.sl?'오른쪽으로 한 번 더':'왼쪽으로 한 번 더';
+  }
+  if(done){TUT.ok=1.1;$('tut').classList.add('ok');$('tutN').textContent='✓';$('tutH').textContent='잘했어요 · '+s.h;if(!TUT.advanced&&TUT.i===0)$('tutT').textContent='이제 출발해요!';}}
 /* 카드 자리: 폰은 오른쪽 위 둥근 버튼 아래(폭 280), 아래 끝은 PIT 묶음 위. 끝 카드는 버튼이 두 줄이라 조금 넓게(300) */
 function tutPlace(){const el=$('tut');if(el.hidden)return;const W=VW(),H=VH(),end=el.classList.contains('end');let top,right,w,bot=H-16;
   if(isTouch){const tb=bcr($('topBtns'));top=tb.bottom+6;right=W-tb.right;w=end?Math.min(300,Math.max(240,W*0.36)):Math.min(280,Math.max(220,W*0.33));
     const mb=bcr($('miniBtns'));if(mb.width&&mb.top>top+120)bot=mb.top-8;}
   else{const ht=bcr($('hudTime'));top=ht.width?ht.top:14;right=ht.width?W-ht.right:14;w=320;}
+  if(TUT&&TUT.more){
+    w=Math.min(480,W-36);right=(W-w)/2;top=Math.max(14,(H-290)/2);bot=H-top;
+  }
   Object.assign(el.style,{top:Math.round(top)+'px',right:Math.round(right)+'px',width:Math.round(w)+'px',maxHeight:Math.round(bot-top)+'px'});tutMarkPos();}
 addEventListener('resize',()=>setTimeout(tutPlace,150));
 /* 「다음 단계」 = 이 단계만 건너뜀(끝 카드에선 「계속 연습」 = 튜토리얼을 끝내고 혼자 연습).
@@ -7563,14 +7580,14 @@ const tutAdvanced=()=>{
   TUT.advanced=true;TUT.steps=TUT_STEPS.slice(4);TUT.i=-1;TUT.ok=0;
   document.body.classList.remove('tutBasic');tutGo();
 };
-const tutDetails=()=>{if(TUT){TUT.more=!TUT.more;tutShow();}};
+const tutDetails=()=>{if(TUT){TUT.more=!TUT.more;TUT.hinted=false;tutShow();if(TUT.more)tutMark(null);}};
 const tutRace=()=>{if(!TUT)return;tutEnd();startRace({mode:'race',noForm:true});};   /* 11-14 (T5): from the last card straight into a first race (on the grid, no formation lap) */
 const tutGuide=()=>{setPause(true);guideOpen();};   /* 끝 카드 「규칙 가이드」: 멈춘 뒤 목차로(닫으면 일시정지 카드 → 「계속 달리기」) */
 /* pointerdown, not click: on an iPhone a tap makes no click while another finger is down (holding the pedal or steering) - like the race buttons.
    2차: 카드 글자를 눌러도 아무 일도 없다(전엔 「다음」 — 페달을 누르던 엄지가 카드에 닿으면 단계가 넘어갔다). 버튼만 반응. */
-$('tut').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+$('tut').addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.id==='tutT')return;e.preventDefault();const b=e.target.closest('button');if(!b)return;
   if(b.id==='tutMore')tutDetails();else ({tutAdvanced,tutSkip,tutRace,tutGuide,tutNext,tutBack})[b.id]?.();});
-$('tut').addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();},{passive:false});   /* 카드는 pointerdown으로 다 처리 — 손을 뗄 때 오는 click이 막 연 가이드(끝 카드 「규칙 가이드」)의 목차 칸·배경에 떨어지지 않게 */
+$('tut').addEventListener('touchstart',e=>{if(e.target.id!=='tutT'&&e.cancelable)e.preventDefault();},{passive:false});   /* 카드는 pointerdown으로 다 처리 — 손을 뗄 때 오는 click이 막 연 가이드(끝 카드 「규칙 가이드」)의 목차 칸·배경에 떨어지지 않게 */
 for(const [id,f] of [['tutMore',tutDetails],['tutAdvanced',tutAdvanced],['tutNext',tutNext],['tutSkip',tutSkip],['tutRace',tutRace],['tutGuide',tutGuide],['tutBack',tutBack]])$(id).addEventListener('click',e=>{if(e.detail===0)f();});   /* keyboard (Enter/Space) only */
 $('tutBtn').addEventListener('click',tutStart);
 /* 11-15 UI 개편 TG(튜토리얼가이드_설계.md 4~6장): 규칙 가이드 목차 + 15쪽, 「버튼 사용법」 그림 화면. 목차 = guideShow(-1), 쪽 0~12 순서는 그대로(guideOpen(4)·(6)·(11)) */
@@ -9750,7 +9767,8 @@ function frameBody(now){
   else if(state==='race'||state==='done'){
     mobileInput(dt);
     // Let players read or choose an activity without driving into a wall.
-    const reading=TUT&&(TUT.more||TUT.i===TUT.steps.length-1);
+    const reading=TUT&&(TUT.more||TUT.i===TUT.steps.length-1||
+      (!TUT.wait&&!TUT.advanced&&TUT.i===0));
     const driveDt=TUT&&!TUT.wait&&!TUT.advanced?dt*.55:dt;
     if(FF)ffStep();
     else if(!reading)for(let s=0;s<2;s++){if(race.form){formStep(race,dt/2,key);if(race.form.done)break;}else if(!(race.sess&&race.sess.over))stepRace(race,driveDt/2,key);}
