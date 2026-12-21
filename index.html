@@ -4410,18 +4410,22 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   const roofM=new THREE.MeshStandardMaterial({color:0xe6e9ec,roughness:0.5,metalness:0.4}),steelM=new THREE.MeshStandardMaterial({color:0x7d858e,roughness:0.4,metalness:0.8});
   const concM=new THREE.MeshStandardMaterial({color:0xb9bcc0,roughness:0.85});
   // braking-distance boards (150 / 100 / 50 m) on the outside before the heavy-braking corners
-  {const bT=t=>{const c=mkCanvas(128,128),g=c.getContext('2d');g.fillStyle='#f4f4f2';g.fillRect(0,0,128,128);g.strokeStyle='#15171b';g.lineWidth=10;g.strokeRect(5,5,118,118);
-     g.fillStyle='#15171b';g.font='800 70px "Saira Condensed",Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,64,70);return new THREE.MeshStandardMaterial({map:texFrom(c),roughness:0.6});};
-   const bms={150:bT('150'),100:bT('100'),50:bT('50')},poleG=new THREE.CylinderGeometry(0.035,0.035,1.1,6);poleG.translate(0,0.55,0);const bdG=new THREE.BoxGeometry(0.04,0.66,0.66);
+  {const bT=t=>{const c=mkCanvas(256,192),g=c.getContext('2d');
+     g.fillStyle='#111822';g.fillRect(0,0,256,192);g.fillStyle='#fffef3';g.fillRect(8,8,240,176);
+     g.fillStyle='#0b1118';g.font='900 139px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(t,128,90,222);
+     g.fillStyle=t==='50'?'#ed382c':t==='100'?'#ffb000':'#202935';g.fillRect(8,159,240,25);
+     return new THREE.MeshBasicMaterial({map:texFrom(c),toneMapped:false});};
+   const bms={150:bT('150'),100:bT('100'),50:bT('50')},poleG=new THREE.CylinderGeometry(0.046,0.052,1.16,6);poleG.translate(0,0.58,0);
+   const bdG=new THREE.PlaneGeometry(1.44,1.08);
    const spots=[];let last=-999;for(let i=0;i<N;i++){const m=i;if(!(PROF[m]<PROF[wrap(m-1)]&&PROF[m]<=PROF[wrap(m+1)]))continue;let mx=0;for(let k=1;k<120;k++)mx=Math.max(mx,PROF[wrap(m-k)]);if(mx-PROF[m]<22||wrap(m-last)<150||zoneR(m)>=0)continue;
      let ti=m;for(let k=0;k<60;k++){if(TR.K[wrap(m-k)]<0.006){ti=wrap(m-k);break;}}   // turn-in: where the corner starts
      const side=TR.KS[m]>0?-1:1;last=m;
-     for(const d of[150,100,50]){const j=wrap(ti-Math.round(d/STEP)),lim=side>0?TR.LP[j]:TR.LN[j],lat=Math.min(HALF+2.8,lim-0.9);if(PZ(j,side))continue;spots.push([frameAt(j,side*lat),d]);}}
+     for(const d of[150,100,50]){const j=wrap(ti-Math.round(d/STEP)),lim=side>0?TR.LP[j]:TR.LN[j],lat=Math.min(TR.HW[j]+2.55,lim-0.93);if(lat<TR.HW[j]+1.1||PZ(j,side))continue;spots.push([frameAt(j,side*lat),d]);}}
    // instanced: one draw call for the posts, one per number
    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
    const poles=new THREE.InstancedMesh(poleG,steelM,Math.max(1,spots.length));poles.count=spots.length;spots.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot);m4.compose(v.set(f.x,0,f.z),q,one);poles.setMatrixAt(k,m4);});scene.add(poles);
    for(const d of[150,100,50]){const ss=spots.filter(x=>x[1]===d);if(!ss.length)continue;const im=new THREE.InstancedMesh(bdG,bms[d],ss.length);im.castShadow=true;
-     ss.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot+Math.PI/2);m4.compose(v.set(f.x,1.35,f.z),q,one);im.setMatrixAt(k,m4);});scene.add(im);}}
+     ss.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot-Math.PI/2-side*0.11);m4.compose(v.set(f.x,1.58,f.z),q,one);im.setMatrixAt(k,m4);});scene.add(im);}}
   // painted crowd (seated / standing) with alpha
   const SHIRTS=['#e63946','#f1faee','#a8dadc','#ffb703','#219ebc','#fb8500','#ffffff','#2b2d42','#ff4fa3','#e10600','#3ddc84','#1f55c8','#f5c518','#6c757d','#8ecae6','#ff006e'];
   const SKIN=['#f1c7a5','#e0ac80','#c68642','#8d5524','#f5d6c0','#d9a37f'];
@@ -5609,16 +5613,28 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
      im.count=k;scene.add(im);}}
   // start line + gantry + grid
   {const f=frameAt(0,0),g=new THREE.Group();g.position.set(f.x,0,f.z);g.rotation.y=f.rot;scene.add(g);
-   const chkC=mkCanvas(32,4),cx2=chkC.getContext('2d');for(let i=0;i<32;i++)for(let j=0;j<4;j++){cx2.fillStyle=(i+j)%2?'#111':'#f4f4f4';cx2.fillRect(i,j,1,1);}const chkT=texFrom(chkC);chkT.magFilter=THREE.NearestFilter;
-   const chk=new THREE.Mesh(new THREE.PlaneGeometry(1.0,HALF*2),new THREE.MeshStandardMaterial({map:chkT,polygonOffset:true,polygonOffsetFactor:-5}));chk.rotation.x=-Math.PI/2;chk.rotation.z=Math.PI/2;chk.position.y=0.06;g.add(chk);
+   const chkC=mkCanvas(32,4),cx2=chkC.getContext('2d');for(let i=0;i<32;i++)for(let j=0;j<4;j++){cx2.fillStyle=(i+j)%2?'#111':'#f4f4f4';cx2.fillRect(i,j,1,1);}const chkT=texFrom(chkC);chkT.minFilter=THREE.NearestMipmapLinearFilter;chkT.magFilter=THREE.NearestFilter;
+   const chk=new THREE.Mesh(new THREE.PlaneGeometry(TR.HW[0]*2,1.6),new THREE.MeshStandardMaterial({map:chkT,polygonOffset:true,polygonOffsetFactor:-5}));chk.rotation.x=-Math.PI/2;chk.rotation.z=Math.PI/2;chk.position.y=0.06;g.add(chk);
    const pm=new THREE.MeshStandardMaterial({color:0x22262c,roughness:0.4,metalness:0.6}),w2=HALF+RUN*0.35;
    const zP=PIT.side*(PIT.wallIn+0.3),zN=-PIT.side*(HALF+4.9);for(const z of[zP,zN]){const pp=new THREE.Mesh(new THREE.BoxGeometry(0.6,7.6,0.6),pm);pp.position.set(3,3.8,z);pp.castShadow=true;g.add(pp);}
    const beam=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.2,Math.abs(zP-zN)),pm);beam.position.set(3,7.2,(zP+zN)/2);beam.castShadow=true;g.add(beam);
+   // Track-specific timing bridge facing approaching drivers.
+   const panel=mkCanvas(1024,96),pen=panel.getContext('2d');
+   pen.fillStyle='#101927';pen.fillRect(0,0,1024,96);
+   for(let k=0;k<7;k++)for(const s of [-1,1]){
+     pen.fillStyle=k<3?'#f73529':'#344356';pen.beginPath();
+     const x=s===1?1024-k*26:k*26;
+     pen.moveTo(x,0);pen.lineTo(x+18*s,0);pen.lineTo(x+48*s,96);pen.lineTo(x+30*s,96);pen.fill();}
+   pen.fillStyle='#fff';pen.textAlign='center';pen.textBaseline='middle';pen.font='italic 900 73px Arial';pen.fillText(EVT_NM,512,51,680);
+   const plate=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(15,Math.abs(zP-zN)-1),1.25),new THREE.MeshBasicMaterial({map:texFrom(panel),toneMapped:false}));
+   plate.rotation.y=-Math.PI/2;plate.position.set(2.56,7.22,0);g.add(plate);
    W.gantry=[];for(let c=0;c<5;c++){const z=(c-2)*1.1,pod=new THREE.Mesh(new THREE.BoxGeometry(0.4,1.6,0.9),pm);pod.position.set(2.6,5.9,z);g.add(pod);
      const bm=new THREE.MeshBasicMaterial({color:0x2a0505,toneMapped:false});for(const y of[6.3,5.55]){const b=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,10),bm);b.position.set(2.38,y,z);g.add(b);}W.gantry.push(bm);}
    const gm=new THREE.MeshStandardMaterial({color:0xf2f2f2,polygonOffset:true,polygonOffsetFactor:-5});
    g.userData.batch=true;   // v12h: one mesh per material (the 10 lamps keep one material per column: they light up in turn)
+   const stopM=new THREE.MeshStandardMaterial({color:0xffc324,polygonOffset:true,polygonOffsetFactor:-6});
    for(let k=0;k<22;k++){const bs=Math.round((10+k*8)/STEP),i=wrap(-bs),side=(k%2?3.2:-3.2),ff=frameAt(i,side),gg=new THREE.Group();gg.position.set(ff.x,0.06,ff.z);gg.rotation.y=ff.rot;gg.userData.batch=true;
+     const axle=new THREE.Mesh(new THREE.PlaneGeometry(0.12,0.82),stopM);axle.rotation.x=-Math.PI/2;axle.position.set(1.75,0,-Math.sign(side)*1.63);gg.add(axle);
      const l1=new THREE.Mesh(new THREE.PlaneGeometry(0.18,2.4),gm);l1.rotation.x=-Math.PI/2;l1.position.x=3.4;gg.add(l1);
      for(const s of[-1.2,1.2]){const l=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.14),gm);l.rotation.x=-Math.PI/2;l.position.set(2.9,0,s);gg.add(l);}scene.add(gg);}}
   {const c=mkCanvas(64,128),g=c.getContext('2d');
