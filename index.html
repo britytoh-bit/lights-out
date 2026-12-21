@@ -1140,6 +1140,28 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
 #tut.ok{border-color:var(--green)} #tut.ok .th,#tut.ok .th b{color:var(--green)}
 #tutMark{position:absolute;z-index:4;border:2px solid #fff;border-radius:14px;pointer-events:none;box-shadow:0 0 0 2000px rgba(4,6,10,.34);transition:box-shadow .6s}
 #tutMark.lite{box-shadow:0 0 0 2000px rgba(4,6,10,0)} #tutMark[hidden]{display:none}
+
+/* One task at a time during the introductory drive. */
+#skill .card{width:min(670px,100%);border-radius:14px;background:#15171df5}
+#skill #skSub{font-size:15px;color:#e0e5ee;line-height:1.45}
+#skill .skAct button{justify-content:center;min-height:80px}
+#skill .skAct span{opacity:1}
+#skill .skBot{gap:8px}
+#skill #skDif small{color:#c6cbd6}
+#skill #skLater{color:#e1e5ec}
+body.tutBasic :is(#tower,#mini,#miniBtns,#camTag,#hudTime,#toast,#mLook,#mMap){visibility:hidden}
+#tut .tp i.c{background:#51e8ab}
+#tut .tt{font-size:14px;line-height:1.4}
+#tut:not(.end) .tb button{padding:0 6px;min-height:44px}
+#tut:not(.end) #tutSkip{flex:1}
+#tut #tutMore{height:36px;color:#c9d8ed}
+#tut #tutMore::after{inset:-4px -8px}
+#tut.end #tutAdvanced{background:var(--mfill);color:#fff;grid-column:1/-1}
+#tut.end.basicDone #tutAdvanced{grid-column:auto}
+#tut.end.basicDone #tutSkip{order:2}
+#tut.end.basicDone #tutAdvanced{order:3}
+#tut.end.basicDone #tutNext{grid-column:auto;order:4}
+#tut.end.basicDone .tb{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (prefers-reduced-motion:reduce){#tutMark{transition:none}}
 </style>
 <script>
@@ -1218,10 +1240,10 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
     <div id="pedals"><button class="pedal brk" data-k="brake" aria-label="브레이크">브레이크</button><button class="pedal gas" data-k="gas" aria-label="가속">가속</button></div>
   </div>
   <div id="tutMark" hidden></div>
-  <div id="tut" hidden role="status"><p class="th"><b id="tutN"></b><span id="tutH"></span></p><div class="tp" id="tutP"></div><p class="tt" id="tutT"></p><button id="tutMore" type="button" hidden>자세히</button><div class="tb"><button id="tutBack" type="button" hidden></button><button id="tutRace" type="button" hidden>첫 레이스 시작</button><button id="tutGuide" type="button" hidden>규칙 가이드</button><button id="tutSkip" type="button">튜토리얼 끝내기</button><button id="tutNext" type="button">다음 단계 ›</button></div></div>
+  <div id="tut" hidden role="status"><p class="th"><b id="tutN"></b><span id="tutH"></span></p><div class="tp" id="tutP"></div><p class="tt" id="tutT"></p><button id="tutMore" type="button" hidden>자세히</button><div class="tb"><button id="tutBack" type="button" hidden></button><button id="tutRace" type="button" hidden>첫 레이스 시작</button><button id="tutAdvanced" type="button" hidden>더 배우기</button><button id="tutGuide" type="button" hidden>규칙 가이드</button><button id="tutSkip" type="button">튜토리얼 끝내기</button><button id="tutNext" type="button">다음 단계 ›</button></div></div>
   <div id="ctlHelp" hidden><div id="chMarks"></div></div>
-  <div class="overlay" id="skill" hidden><div class="card"><h2>처음이세요?</h2><p class="sub" id="skSub">가장 쉬운 조작으로 맞춰 뒀어요. 나중에 「설정」의 「운전」에서 바꿀 수 있어요.</p>
-    <div class="row2 skAct"><button class="go" id="skTut" type="button"><b>튜토리얼</b><span>직접 달리며 조작 익히기 · 약 3분</span></button><button id="skGo" type="button"><b>바로 레이스</b><span id="skGoS">서울 3랩 · AI 쉬움</span></button></div>
+  <div class="overlay" id="skill" hidden><div class="card"><h2>처음이라면 연습부터</h2><p class="sub" id="skSub">가장 쉬운 조작으로 맞춰 뒀어요. 나중에 「설정」의 「운전」에서 바꿀 수 있어요.</p>
+    <div class="row2 skAct"><button class="go" id="skTut" type="button"><b>운전 배우기</b><span>기본 4단계 · 혼자 천천히</span></button><button id="skGo" type="button"><b>바로 레이스</b><span id="skGoS">서울 3랩 · AI 쉬움</span></button></div>
     <div class="skBot"><span class="dLab skDL"><b>AI 상대</b><span>바로 레이스에 적용</span></span><div class="seg" id="skDif"><button data-v="easy" type="button" aria-pressed="true">쉬움<small>AI가 느려요</small></button><button data-v="normal" type="button" aria-pressed="false">보통<small>AI가 꽤 빨라요</small></button><button data-v="hard" type="button" aria-pressed="false">어려움<small>AI가 최고 속도</small></button></div>
     <button id="skLater" type="button">메뉴 먼저 둘러보기</button></div></div></div>
   <div id="livEd" hidden><div class="lecard">
@@ -7196,10 +7218,10 @@ function menuSum(){const set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},d={ea
   {const pw=mk('div','mPlateW',R),pl=mk('div','mPlate',pw),nb=d=>{const b=$('teamSel').querySelector('[data-v="'+((teamSel+d+TEAMS.length)%TEAMS.length)+'"]');if(b)b.click();};
    pl.innerHTML='<button type="button" class="pArr" aria-label="이전 팀"><i></i></button><button type="button" id="mTmMid"><span class="pName"><i class="pStp"></i><b id="mTmName"></b><span class="pNo" id="mTmNo"></span><i class="pDn"></i></span><span class="pSub" id="mTmSub"></span></button><button type="button" class="pArr r" aria-label="다음 팀"><i></i></button><i class="pV"></i><button type="button" id="mTmLiv" aria-label="내 팀 차 꾸미기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5l5 5L10 19H5v-5z"/><path d="M12.5 6.5l5 5"/></svg><span>꾸미기</span></button>';
    const [pv,mid,nx,lv]=pl.querySelectorAll('button');pv.onclick=()=>nb(-1);nx.onclick=()=>nb(1);mid.onclick=()=>mOpen('team');lv.onclick=()=>$('livBtn').click();mk('div','mDots',pw).setAttribute('aria-hidden','true');}
-  {const act=mk('div','mAct',R),sec=mk('div','mSec',act),b1=mk('button','mTut',sec),b2=mk('button','mGuide',sec);b1.type=b2.type='button';b1.textContent='튜토리얼';b2.textContent='규칙 가이드';
+  {const act=mk('div','mAct',R),sec=mk('div','mSec',act),b1=mk('button','mTut',sec),b2=mk('button','mGuide',sec);b1.type=b2.type='button';b1.textContent='운전 배우기';b2.textContent='규칙 가이드';
    b1.onclick=()=>tutStart();b2.onclick=()=>guideOpen();act.appendChild(st);}   /* 11-13: the tutorial and the rules guide from the home screen */
   /* 11-16 S4: 튜토리얼 「처음이면」 꼬리표, 시작 부제는 글자 노드·(Enter) 뒤 - updStartBtn이 firstChild 글자만 바꿈 */
-  R.querySelector('#mTut').insertAdjacentHTML('beforeend','<span id="mTutTag" hidden>처음이면</span>');st.insertAdjacentHTML('beforeend','<small id="startSub"></small>');
+  R.querySelector('#mTut').insertAdjacentHTML('beforeend','<span id="mTutTag" hidden>4단계</span>');st.insertAdjacentHTML('beforeend','<small id="startSub"></small>');
   const hd=mk('div','mPgH',page),bk=mk('button','mBack',hd);bk.type='button';bk.setAttribute('aria-label','뒤로');bk.innerHTML='<i></i>';bk.onclick=()=>mOpen(null);mk('div','mPgT',hd);
   /* 11-16 S5: 설정 시트 머리 오른쪽 닫기(×) + 왼쪽 탭 4개(운전 · 레이스 규칙 · 그래픽과 기타 · 도움말) - 다른 쪽에선 CSS로 숨김 */
   {const x=mk('button','mX',hd);x.type='button';x.setAttribute('aria-label','닫기');x.onclick=()=>mOpen(null);const tb=mk('div','mTabs',page);tb.setAttribute('role','tablist');
@@ -7381,7 +7403,7 @@ $('skLater').addEventListener('click',skClose);$('skTut').addEventListener('clic
 // 11-14 (UI 개편 #1, 윤택님 「처음 하는 사용자가 했을 때도 이해하기 쉽게」): the first run starts on the easiest set-up (초보, AI 쉬움) - only when nothing is saved yet,
 // a player's own settings are never replaced. The card: 튜토리얼 / 바로 레이스 / 메뉴 먼저 둘러보기
 function firstRunSetup(){applySkill('easy');diff='easy';saveLS('lightsout3d-diff','easy');segPick(['difSel'],'easy');saveLS('lightsout3d-coach','0');menuSum();}
-function skCard(){$('skSub').textContent=FIRST_RUN?'가장 쉬운 조작으로 맞춰 뒀어요. 나중에 홈의 「실력」에서 바꿀 수 있어요.':'조작과 보조는 홈의 「실력」에서 바꿀 수 있어요.';segPick(['skDif'],diff);
+function skCard(){$('skSub').textContent=FIRST_RUN&&isTouch?'가속은 자동이에요. 왼쪽 아래 패드로 방향을 바꿔 보세요.':'혼자 연습하고 준비가 되면 레이스를 시작해요.';segPick(['skDif'],diff);
   $('skGoS').textContent=TRK.name.replace(/\s*\(.*\)$/,'').split(' ')[0]+' '+laps+'랩 · '+({easy:'AI 쉬움',normal:'AI 보통',hard:'AI 어려움'}[diff]||'');}
 seg('skSel',applySkill);seg('pSkSel',applySkill);seg('basSel',v=>setBrakeAs(+v));
 seg('skDif',v=>{const b=$('difSel').querySelector('[data-v="'+v+'"]');if(b)b.click();skCard();});   /* 11-17 S8: 카드의 AI 3칸 = 홈 difSel 같은 값 버튼(diff·저장 키 그대로), 「바로 레이스」 부제도 고른 값으로 */
@@ -7396,8 +7418,8 @@ const TUT_TRK='seoul';let TUT=null;
    문장은 tk(폰 문장, PC 문장)으로 문장째 고른다(조각을 붙이면 「E 키으로」 같은 조사 오류가 난다). */
 const tk=(t,k)=>isTouch?t:k;
 const TUT_STEPS=[
-  {h:'조향',m:['#steerPad','#btnSteer','#tiltGauge'],line:1,
-   s:()=>tk({tilt:'폰을 핸들처럼 좌우로 기울여 보세요',buttons:'왼쪽 아래 ◀ ▶를 눌러 보세요'}[steerMode]||'왼쪽 아래 패드를 좌우로 끌어 보세요','← → 키로 좌우로 꺾어 보세요'),
+  {h:'좌우로 한 번씩',m:['#steerPad','#btnSteer','#tiltGauge'],line:1,
+   s:()=>tk({tilt:'폰을 핸들처럼 좌우로 기울여 보세요',buttons:'왼쪽 아래 ◀ ▶를 눌러 보세요'}[steerMode]||'왼쪽 아래 패드를 왼쪽, 오른쪽으로 한 번씩 끌어 보세요','← → 키로 좌우로 꺾어 보세요'),
    t:()=>tk({tilt:'폰을 핸들처럼 기울이면 꺾여요. 계기판 아래 막대의 노란 표시가 기울기예요. 똑바로 들어도 한쪽으로 가면 위쪽 「영점」을 눌러요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.',
              buttons:'왼쪽 아래 ◀ ▶를 누르는 동안 그쪽으로 꺾여요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.'}[steerMode]
             ||'왼쪽 아래 패드를 좌우로 끌면 핸들이 돌고, 놓으면 가운데로 돌아와요. 왼쪽, 오른쪽으로 한 번씩 꺾어 보세요.',
@@ -7453,17 +7475,25 @@ function whenCar(fn,n=0){if(THREE.GLTFLoader&&!window.__CARGLB&&n<300){$('loadin
 function tutStart(force){if(TRK.id!==TUT_TRK){saveLS('lightsout3d-tutgo','1');saveLS('lightsout3d-tutret',TRK.id);saveLS('lightsout3d-track',TUT_TRK);
     $('loading').style.display='flex';$('loading').textContent='튜토리얼 서킷을 불러오는 중';setTimeout(()=>location.reload(),30);return;}
   if(force!==true){whenCar(()=>tutStart(true));return;}
-  const wx=weather;weather='dry';TUT={i:0,ok:0,wait:true};startRace({mode:'practice'});weather=wx;document.body.classList.add('tutOn');tutShow();}
+  const wx=weather;weather='dry';
+  TUT={i:0,ok:0,wait:true,steps:[...TUT_STEPS.slice(0,4),TUT_STEPS[TUT_STEPS.length-1]]};
+  document.body.classList.add('tutBasic');startRace({mode:'practice'});weather=wx;document.body.classList.add('tutOn');tutShow();}
 /* ===== ② 카드 ===== */
 const tutTxt=s=>TUT&&TUT.more||!s.s?s.t():s.s();
 function tutShow(){if(TUT.wait){$('tut').hidden=true;tutMark(null);return;}   /* 11-14 (T1): no card while the car is still leaving the pit lane (the strip says so) */
-  const s=TUT_STEPS[TUT.i],n=TUT_STEPS.length-1,last=TUT.i===n,bk=last&&TUT.back!=null;
-  $('tutN').textContent=last?'':(TUT.i+1)+' / '+n;$('tutH').textContent=last?(bk?'튜토리얼을 여기서 끝낼까요?':'튜토리얼 끝!'):s.h;
-  $('tutP').innerHTML=TUT_STEPS.slice(0,n).map((x,j)=>'<i'+(j<TUT.i||last&&!bk?' class="d"':j===TUT.i?' class="c"':'')+'></i>').join('');
-  $('tutT').textContent=tutTxt(s);$('tutMore').hidden=!!TUT.more||!s.s;
-  $('tutNext').textContent=last?'계속 연습':'다음 단계 ›';$('tutSkip').textContent=last?'메뉴로':'튜토리얼 끝내기';
+  const s=TUT.steps[TUT.i],n=TUT.steps.length-1,last=TUT.i===n,bk=last&&TUT.back!=null;
+  const basicDone=last&&!bk&&!TUT.advanced;
+  $('tut').classList.toggle('basicDone',basicDone);
+  $('tutAdvanced').hidden=!basicDone;
+  $('tutN').textContent=last?'':(TUT.i+1)+' / '+n;$('tutH').textContent=last?(bk?'튜토리얼을 여기서 끝낼까요?':basicDone?'기본 연습 끝!':'튜토리얼 끝!'):s.h;
+  $('tutP').innerHTML=TUT.steps.slice(0,n).map((x,j)=>'<i'+(j<TUT.i||last&&!bk?' class="d"':j===TUT.i?' class="c"':'')+'></i>').join('');
+  $('tutT').textContent=basicDone?'레이스를 시작하거나 직선·타이어·피트 등을 더 배워요.':tutTxt(s);
+  $('tutMore').hidden=!s.s;
+  $('tutMore').textContent=TUT.more?'계속 달리기':'자세히';
+  $('tutMore').setAttribute('aria-expanded',String(!!TUT.more));
+  $('tutNext').textContent=last?'계속 연습':'건너뛰기';$('tutSkip').textContent=last?'메뉴로':'끝내기';
   $('tutBack').hidden=!bk;if(bk)$('tutBack').textContent='‹ '+(TUT.back+1)+'단계로';
-  $('tutRace').hidden=$('tutGuide').hidden=!last;$('tut').classList.toggle('end',last);
+  $('tutRace').hidden=!last;$('tutGuide').hidden=!last||basicDone;$('tut').classList.toggle('end',last);
   $('tut').classList.remove('ok');$('tut').hidden=false;
   if(WORLD&&WORLD.rlCorn&&rlMode==='off')WORLD.rlCorn.visible=!!s.line;   /* 2차: 단계 번호(TUT.i<=2)가 아니라 단계 표시로 — 4단계에서 띠가 사라지던 것 */
   tutPlace();tutMark(typeof s.m==='function'?s.m():s.m);}
@@ -7471,9 +7501,9 @@ let tutMarkT=0;function tutMark(sels){const m=$('tutMark');clearTimeout(tutMarkT
   if(isTouch&&sels)for(const q of sels){const e=document.querySelector(q);if(e&&e.offsetWidth>0&&getComputedStyle(e).display!=='none'){el=e;break;}}
   m._el=el;if(!el){m.hidden=true;return;}m.hidden=false;m.classList.remove('lite');tutMarkPos();tutMarkT=setTimeout(()=>m.classList.add('lite'),1800);}   /* the rest of the screen dimmed for a moment, the frame stays */
 function tutMarkPos(){const m=$('tutMark'),el=m._el;if(!el||m.hidden)return;const r=bcr(el);Object.assign(m.style,{left:Math.round(r.left-5)+'px',top:Math.round(r.top-5)+'px',width:Math.round(r.width+10)+'px',height:Math.round(r.height+10)+'px'});}
-function tutGo(){TUT.i=Math.min(TUT_STEPS.length-1,TUT.i+1);TUT.cs=0;TUT.more=false;TUT.pitTap=0;TUT.pz=0;const p=race&&race.player;TUT.c0=p?p.nextComp||p.ty.comp:null;tutShow();}   /* c0: the tyre chosen when the step opens */
-function tutEnd(){if(!TUT)return;TUT=null;$('tut').hidden=true;tutMark(null);document.body.classList.remove('tutOn');applyRL();}
-function tutTick(dt){if(!TUT||state!=='race'||TUT.i>=TUT_STEPS.length-1)return;const p=race.player,s=TUT_STEPS[TUT.i];
+function tutGo(){TUT.i=Math.min(TUT.steps.length-1,TUT.i+1);TUT.cs=0;TUT.more=false;TUT.pitTap=0;TUT.pz=0;const p=race&&race.player;TUT.c0=p?p.nextComp||p.ty.comp:null;tutShow();}   /* c0: the tyre chosen when the step opens */
+function tutEnd(){if(!TUT)return;TUT=null;$('tut').hidden=true;tutMark(null);document.body.classList.remove('tutOn','tutBasic');applyRL();}
+function tutTick(dt){if(!TUT||TUT.more||state!=='race'||TUT.i>=TUT.steps.length-1)return;const p=race.player,s=TUT.steps[TUT.i];
   if(TUT.wait){if(!p.pit){TUT.wait=false;tutShow();}return;}   /* on the track: step 1 */
   if(TUT.ok){if((TUT.ok-=dt)<=0){TUT.ok=0;tutGo();}return;}
   if(s.done(p,TUT)){TUT.ok=1.1;$('tut').classList.add('ok');$('tutN').textContent='✓';$('tutH').textContent='잘했어요 · '+s.h;}}
@@ -7486,17 +7516,23 @@ function tutPlace(){const el=$('tut');if(el.hidden)return;const W=VW(),H=VH(),en
 addEventListener('resize',()=>setTimeout(tutPlace,150));
 /* 「다음 단계」 = 이 단계만 건너뜀(끝 카드에선 「계속 연습」 = 튜토리얼을 끝내고 혼자 연습).
    「튜토리얼 끝내기」 = 바로 나가지 않고 끝 카드로(TUT.back에 단계를 기억 → 끝 카드 「‹ N단계로」로 돌아감) */
-const tutNext=()=>{if(!TUT)return;TUT.wait=false;if(TUT.i<TUT_STEPS.length-1){TUT.ok=0;tutGo();}else tutEnd();};
+const tutNext=()=>{if(!TUT)return;TUT.wait=false;if(TUT.i<TUT.steps.length-1){TUT.ok=0;tutGo();}else tutEnd();};
 const tutBack=()=>{if(!TUT||TUT.back==null)return;TUT.i=TUT.back-1;TUT.back=null;TUT.ok=0;tutGo();};
-const tutSkip=()=>{if(!TUT)return;const n=TUT_STEPS.length-1;if(TUT.i===n){toMenu();return;}TUT.back=TUT.i;TUT.i=n;TUT.ok=0;TUT.more=false;tutShow();};
+const tutSkip=()=>{if(!TUT)return;const n=TUT.steps.length-1;if(TUT.i===n){toMenu();return;}TUT.back=TUT.i;TUT.i=n;TUT.ok=0;TUT.more=false;tutShow();};
+const tutAdvanced=()=>{
+  if(!TUT||TUT.advanced||TUT.back!=null||TUT.i!==TUT.steps.length-1)return;
+  TUT.advanced=true;TUT.steps=TUT_STEPS.slice(4);TUT.i=-1;TUT.ok=0;
+  document.body.classList.remove('tutBasic');tutGo();
+};
+const tutDetails=()=>{if(TUT){TUT.more=!TUT.more;tutShow();}};
 const tutRace=()=>{if(!TUT)return;tutEnd();startRace({mode:'race',noForm:true});};   /* 11-14 (T5): from the last card straight into a first race (on the grid, no formation lap) */
 const tutGuide=()=>{setPause(true);guideOpen();};   /* 끝 카드 「규칙 가이드」: 멈춘 뒤 목차로(닫으면 일시정지 카드 → 「계속 달리기」) */
 /* pointerdown, not click: on an iPhone a tap makes no click while another finger is down (holding the pedal or steering) - like the race buttons.
    2차: 카드 글자를 눌러도 아무 일도 없다(전엔 「다음」 — 페달을 누르던 엄지가 카드에 닿으면 단계가 넘어갔다). 버튼만 반응. */
 $('tut').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const b=e.target.closest('button');if(!b)return;
-  if(b.id==='tutMore'){TUT.more=true;tutShow();}else ({tutSkip,tutRace,tutGuide,tutNext,tutBack})[b.id]?.();});
+  if(b.id==='tutMore')tutDetails();else ({tutAdvanced,tutSkip,tutRace,tutGuide,tutNext,tutBack})[b.id]?.();});
 $('tut').addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();},{passive:false});   /* 카드는 pointerdown으로 다 처리 — 손을 뗄 때 오는 click이 막 연 가이드(끝 카드 「규칙 가이드」)의 목차 칸·배경에 떨어지지 않게 */
-for(const [id,f] of [['tutNext',tutNext],['tutSkip',tutSkip],['tutRace',tutRace],['tutGuide',tutGuide],['tutBack',tutBack]])$(id).addEventListener('click',e=>{if(e.detail===0)f();});   /* keyboard (Enter/Space) only */
+for(const [id,f] of [['tutMore',tutDetails],['tutAdvanced',tutAdvanced],['tutNext',tutNext],['tutSkip',tutSkip],['tutRace',tutRace],['tutGuide',tutGuide],['tutBack',tutBack]])$(id).addEventListener('click',e=>{if(e.detail===0)f();});   /* keyboard (Enter/Space) only */
 $('tutBtn').addEventListener('click',tutStart);
 /* 11-15 UI 개편 TG(튜토리얼가이드_설계.md 4~6장): 규칙 가이드 목차 + 15쪽, 「버튼 사용법」 그림 화면. 목차 = guideShow(-1), 쪽 0~12 순서는 그대로(guideOpen(4)·(6)·(11)) */
 /* ── 폰 가로 844×390(안전 여백 0) 기준 HUD 자리 [x,y,w,h] — CSS 243~372행 + layoutTouchHUD(7224~)의 계산을 옮긴 것.
@@ -9674,8 +9710,11 @@ function frameBody(now){
     if(cdT>=5+cdHold){setLights(0);sfx('lightsOut');state='race';if(race.restart)race.restart=false;else race.t=0;race.startT=race.t;toast('라이츠 아웃!','#3ddc84');setTimeout(()=>{$('lights').style.opacity=0;},800);}}
   else if(state==='race'||state==='done'){
     mobileInput(dt);
+    // Let players read or choose an activity without driving into a wall.
+    const reading=TUT&&(TUT.more||TUT.i===TUT.steps.length-1);
+    const driveDt=TUT&&!TUT.wait&&!TUT.advanced?dt*.55:dt;
     if(FF)ffStep();
-    else for(let s=0;s<2;s++){if(race.form){formStep(race,dt/2,key);if(race.form.done)break;}else if(!(race.sess&&race.sess.over))stepRace(race,dt/2,key);}
+    else if(!reading)for(let s=0;s<2;s++){if(race.form){formStep(race,dt/2,key);if(race.form.done)break;}else if(!(race.sess&&race.sess.over))stepRace(race,driveDt/2,key);}
     handleEvents();
     if(race.form&&race.form.done)endForm();
     if(race.sess&&race.sess.over&&state==='race')showSess();
