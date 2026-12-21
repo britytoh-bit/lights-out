@@ -4425,7 +4425,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
    const poles=new THREE.InstancedMesh(poleG,steelM,Math.max(1,spots.length));poles.count=spots.length;spots.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot);m4.compose(v.set(f.x,0,f.z),q,one);poles.setMatrixAt(k,m4);});scene.add(poles);
    for(const d of[150,100,50]){const ss=spots.filter(x=>x[1]===d);if(!ss.length)continue;const im=new THREE.InstancedMesh(bdG,bms[d],ss.length);im.castShadow=true;
-     ss.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot-Math.PI/2-side*0.11);m4.compose(v.set(f.x,1.58,f.z),q,one);im.setMatrixAt(k,m4);});scene.add(im);}}
+     ss.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot-Math.PI/2);m4.compose(v.set(f.x,1.58,f.z),q,one);im.setMatrixAt(k,m4);});scene.add(im);}}
   // painted crowd (seated / standing) with alpha
   const SHIRTS=['#e63946','#f1faee','#a8dadc','#ffb703','#219ebc','#fb8500','#ffffff','#2b2d42','#ff4fa3','#e10600','#3ddc84','#1f55c8','#f5c518','#6c757d','#8ecae6','#ff006e'];
   const SKIN=['#f1c7a5','#e0ac80','#c68642','#8d5524','#f5d6c0','#d9a37f'];
