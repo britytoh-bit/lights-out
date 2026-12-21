@@ -2098,17 +2098,17 @@ function pickCompound(race,c){
 
 // ---------------- teams ----------------
 const TEAMS=[
- {name:'VELUNE',short:'VELUNE',p:'#7d43db',s:'#62ffd5',d:[['에릭 솔베르','SOL'],['루카 페라즈','FRZ']]},
- {name:'ORVEX',short:'ORVEX',p:'#e7eb38',s:'#481a45',d:[['니코 할스텐','HAL'],['테오 마르셀','MRC']]},
- {name:'NIMORA',short:'NIMORA',p:'#008e93',s:'#ffb882',d:[['다리오 벤투리','VEN'],['쥘 로랑','LRN']]},
- {name:'KAVIRO',short:'KAVIRO',p:'#931e50',s:'#f6cd52',d:[['오웬 크레인','CRN'],['사샤 이바노','IVA']]},
- {name:'SOLVIA',short:'SOLVIA',p:'#52c9ff',s:'#79206f',d:[['파블로 오르테가','ORT'],['카이 닐센','NIL']]},
- {name:'ZERENO',short:'ZERENO',p:'#ff604e',s:'#122654',d:[['라파 코스타','COS'],['위고 베른','BRN']]},
- {name:'DRAELO',short:'DRAELO',p:'#a4e326',s:'#582696',d:[['아르네 달','DAL'],['미로 칼리오','KAL']]},
- {name:'TALVON',short:'TALVON',p:'#b86235',s:'#55f2bc',d:[['토비 렌','REN'],['야누 사리','SAR']]},
- {name:'ELYRA',short:'ELYRA',p:'#f65da9',s:'#461940',d:[['엘리아스 폰테','FON'],['이안 로크','ROK']]},
- {name:'ROVANI',short:'ROVANI',p:'#293568',s:'#c6aaff',d:[['제이 오카베','OKA'],['도윤 서','SEO']]},
- {name:'IVORIN',short:'IVORIN',p:'#fff0c6',s:'#006f71',d:[['벤 애쉬포드','ASH'],['레미 뒤발','DUV']]}
+ {name:'VELUNE',short:'VELUNE',p:'#4934ad',s:'#66ffe0',d:[['에릭 솔베르','SOL'],['루카 페라즈','FRZ']]},
+ {name:'ORVEX',short:'ORVEX',p:'#ff8a1e',s:'#282039',d:[['니코 할스텐','HAL'],['테오 마르셀','MRC']]},
+ {name:'NIMORA',short:'NIMORA',p:'#006850',s:'#b8f541',d:[['다리오 벤투리','VEN'],['쥘 로랑','LRN']]},
+ {name:'KAVIRO',short:'KAVIRO',p:'#ca163e',s:'#ffe08c',d:[['오웬 크레인','CRN'],['사샤 이바노','IVA']]},
+ {name:'SOLVIA',short:'SOLVIA',p:'#124ab4',s:'#8feaff',d:[['파블로 오르테가','ORT'],['카이 닐센','NIL']]},
+ {name:'ZERENO',short:'ZERENO',p:'#faf6ef',s:'#df3046',d:[['라파 코스타','COS'],['위고 베른','BRN']]},
+ {name:'DRAELO',short:'DRAELO',p:'#d6ea45',s:'#371881',d:[['아르네 달','DAL'],['미로 칼리오','KAL']]},
+ {name:'TALVON',short:'TALVON',p:'#aeb6c1',s:'#fa4f31',d:[['토비 렌','REN'],['야누 사리','SAR']]},
+ {name:'ELYRA',short:'ELYRA',p:'#1268cf',s:'#ff75bd',d:[['엘리아스 폰테','FON'],['이안 로크','ROK']]},
+ {name:'ROVANI',short:'ROVANI',p:'#172364',s:'#c6aaff',d:[['제이 오카베','OKA'],['도윤 서','SEO']]},
+ {name:'IVORIN',short:'IVORIN',p:'#fff6df',s:'#007976',d:[['벤 애쉬포드','ASH'],['레미 뒤발','DUV']]}
 ];
 const DIFF={easy:[0.80,0.90],normal:[0.87,0.965],hard:[0.975,1.0]};   // a driver's pace (skill x the speed plan). 11-11 hard 0.93-1.0 -> 0.975-1.0: skill also caps the top speed, the slowest hard car was 7 % off the fastest
 // AI pace on the racing line: a lap this fraction of the old (v9.1, centreline) AI lap at the same skill - game values
@@ -6520,29 +6520,18 @@ function brandBlit(dst,sp,cx,cy,w,h,col,flipH,flipV,sx){const c=mkCanvas(Math.ce
 // flap / endp / rflap wing colours (front flaps, endplates, rear flap), fin finish.
 // 11-04: each team's scheme in bands, sampled off pictures of this season's cars (no marks, no sponsors). B: body, P: sidepod, each [u from, u to, top from, top to, bottom from, bottom to, colour]; u 0 nose .. 1 tail, h 0 lower edge .. 1 top line. Fd: darkening towards the tail [u from, u to, colour]
 const LIV=[
- {D:'#7d43db',W:null,wt:null,K:'#151622',A:'#62ffd5',M:'none',cut:'solid',flap:'#62ffd5',endp:'#62ffd5',rflap:'#62ffd5',fin:'gloss',art:'tbl',Fd:[0.5,0.97,'#62ffd5'],
-  B:[[0.09,0.42,1.03,1.03,0.62,0.6,'#62ffd5'],[0.56,0.72,0.5,0.46,0.22,0.26,'#62ffd5'],[0.74,0.88,0.92,0.84,0.46,0.5,'#62ffd5'],[0.03,0.99,0.13,0.2,0,0,'#151622']],P:[[0.5,0.9,0.72,0.66,0.26,0.32,'#62ffd5'],[0,1,0.2,0.28,0,0,'#151622']]},
- {D:'#e7eb38',W:null,wt:null,K:'#151622',A:'#481a45',M:'none',cut:'solid',flap:'#e7eb38',endp:'#e7eb38',rflap:'#151622',fin:'gloss',art:'tbl',
-  B:[[0.6,0.7,1.03,1.03,0.76,0.76,'#481a45'],[0.7,0.87,1.03,1.03,0.68,0.64,'#481a45'],[0.52,0.92,0.46,0.58,0.4,0.48,'#481a45'],[0.36,0.54,0.44,0.3,0,0,'#151622'],[0,0.1,1.03,1.03,0,0,'#481a45'],[0.1,0.16,1.03,1.03,0,0,'#481a45'],[0.16,0.22,0.86,0.72,0.26,0.32,'#481a45'],[0.03,0.99,0.1,0.18,0,0,'#151622']],P:[[0,1,0.62,0.56,0,0,'#481a45'],[0,1,0.24,0.3,0,0,'#151622']]},
- {D:'#008e93',W:null,wt:null,K:'#151622',A:'#ffb882',M:'none',cut:'solid',flap:'#151622',endp:'#ffb882',rflap:'#151622',fin:'gloss',art:'tbl',
-  B:[[0.42,0.62,0.58,0.56,0.36,0.34,'#ffb882'],[0.6,0.84,0.52,0.4,0.22,0.24,'#ffb882'],[0.34,0.99,0.24,0.2,0,0,'#151622'],[0.03,0.34,0.2,0.22,0,0,'#151622']],P:[[0.04,0.96,0.84,0.8,0.24,0.3,'#ffb882'],[0,1,0.2,0.26,0,0,'#151622']]},
- {D:'#931e50',W:null,wt:null,K:'#151622',A:'#f6cd52',M:'none',cut:'solid',flap:'#931e50',endp:'#f6cd52',rflap:'#f6cd52',fin:'gloss',art:'tbl',
-  B:[[0.1,0.42,0.72,0.8,0.66,0.74,'#f6cd52'],[0.58,0.72,1.03,1.03,0.62,0.62,'#f6cd52'],[0.1,0.99,0.2,0.3,0,0,'#151622']],P:[[0,1,0.5,0.62,0,0,'#151622'],[0.1,0.7,0.66,0.7,0.62,0.66,'#f6cd52']]},
- {D:'#52c9ff',W:null,wt:null,K:'#151622',A:'#79206f',M:'none',cut:'solid',flap:'#52c9ff',endp:'#52c9ff',rflap:'#79206f',fin:'gloss',art:'tbl',
-  B:[[0.52,0.99,1.03,1.03,0.86,0.84,'#79206f'],[0.28,0.99,0.3,0.74,0,0,'#79206f']],P:[[0,1,0.42,0.72,0,0,'#79206f']]},
- {D:'#ff604e',W:null,wt:null,K:'#151622',A:'#122654',M:'none',cut:'solid',flap:'#151622',endp:'#151622',rflap:'#151622',fin:'gloss',art:'tbl',
-  B:[[0.42,0.82,1.03,1.03,0.74,0.68,'#122654'],[0.84,0.88,0.72,0.72,0.6,0.6,'#122654'],[0.03,0.99,0.12,0.16,0,0,'#151622']],P:[[0,0.55,1.03,1.03,0.86,0.9,'#122654'],[0,1,0.16,0.22,0,0,'#151622']]},
- {D:'#a4e326',W:null,wt:null,K:'#151622',A:'#582696',M:'none',cut:'solid',flap:'#a4e326',endp:'#a4e326',rflap:'#a4e326',fin:'gloss',art:'tbl',
-  B:[[0.03,0.44,1.03,1.03,0.86,0.78,'#582696'],[0.46,0.74,0.84,0.8,0.66,0.64,'#582696'],[0.05,0.62,0.54,0.74,0.47,0.69,'#582696'],[0.1,0.5,0.46,0.6,0.43,0.57,'#582696']],P:[[0,0.86,0.72,0.78,0.65,0.71,'#582696'],[0,0.7,0.62,0.66,0.59,0.63,'#582696']]},
- {D:'#b86235',W:null,wt:null,K:'#151622',A:'#55f2bc',M:'none',cut:'solid',flap:'#55f2bc',endp:'#151622',rflap:'#151622',fin:'metal',art:'tbl',
-  B:[[0.64,0.99,1.03,1.03,0,0,'#151622'],[0.6,0.66,1.03,1.03,0.68,0.68,'#55f2bc'],[0.03,0.64,0.14,0.28,0,0,'#151622'],[0.56,0.8,0.54,0.44,0.12,0.14,'#55f2bc']],P:[[0.66,1,1.03,1.03,0,0,'#151622'],[0.58,0.84,0.95,0.86,0.2,0.32,'#55f2bc'],[0,0.66,0.22,0.3,0,0,'#151622']]},
- {D:'#f65da9',W:null,wt:null,K:'#151622',A:'#461940',M:'none',cut:'solid',flap:'#461940',endp:'#f65da9',rflap:'#461940',fin:'satin',art:'tbl',
-  B:[[0.05,0.33,0.62,0.66,0.58,0.62,'#461940'],[0.74,0.9,0.86,0.8,0.82,0.76,'#461940'],[0.5,0.74,0.62,0.6,0.58,0.56,'#461940'],[0.24,0.99,0.22,0.38,0,0,'#151622']],P:[[0.08,0.92,0.82,0.78,0.76,0.72,'#461940'],[0,1,0.3,0.38,0,0,'#151622']]},
- {D:'#293568',W:null,wt:null,K:'#151622',A:'#c6aaff',M:'none',cut:'solid',flap:'#293568',endp:'#293568',rflap:'#c6aaff',fin:'gloss',art:'tbl',
-  B:[[0,0.1,1.03,1.03,0,0,'#c6aaff'],[0.1,0.16,1.03,1.03,0,0,'#c6aaff'],[0.16,0.21,0.84,0.74,0.3,0.34,'#c6aaff'],[0.6,0.7,1.03,1.03,0.76,0.76,'#c6aaff'],[0.7,0.87,1.03,1.03,0.68,0.64,'#c6aaff'],[0.28,0.99,0.14,0.22,0,0,'#c6aaff']],P:[[0.1,0.86,0.5,0.56,0.44,0.5,'#c6aaff'],[0,1,0.22,0.28,0,0,'#c6aaff']]},
- {D:'#fff0c6',W:null,wt:null,K:'#151622',A:'#006f71',M:'none',cut:'solid',flap:'#006f71',endp:'#006f71',rflap:'#006f71',fin:'gloss',art:'tbl',
-  B:[[0.03,0.99,0.3,0.42,0,0,'#006f71'],[0.56,0.99,1.03,1.03,0.88,0.84,'#006f71'],[0.2,0.56,0.46,0.5,0.44,0.48,'#006f71']],P:[[0,1,0.42,0.5,0,0,'#006f71'],[0.1,0.8,0.56,0.58,0.53,0.55,'#006f71']]}];
-const artTbl=(g,X,V,W,H,L,list)=>{for(const s of[1,-1]){if(L.Fd&&list===L.B){const [u0,u1,c]=L.Fd,y0=Math.min(V(s,0),V(s,1.03)),hh=Math.abs(V(s,1.03)-V(s,0)),gr=g.createLinearGradient(X(u0),0,X(u1),0);gr.addColorStop(0,c+'00');gr.addColorStop(1,c);g.fillStyle=gr;g.fillRect(X(u0),y0,X(1)-X(u0),hh);}
+ {"D":"#4934ad","W":null,"wt":null,"K":"#151622","A":"#66ffe0","M":"none","cut":"solid","flap":"#66ffe0","endp":"#66ffe0","rflap":"#66ffe0","fin":"metal","art":"tbl","B":[[0.09,0.42,1.03,1.03,0.62,0.6,"#66ffe0"],[0.56,0.72,0.5,0.46,0.22,0.26,"#66ffe0"],[0.74,0.88,0.92,0.84,0.46,0.5,"#66ffe0"],[0.03,0.99,0.13,0.2,0,0,"#151622"],[0.12,0.91,0.14,0.84,0.1,0.62,"#a9bcd0"],[0.43,0.96,0.2,0.55,0.18,0.5,"#66ffe0"]],"P":[[0.5,0.9,0.72,0.66,0.26,0.32,"#66ffe0"],[0,1,0.2,0.28,0,0,"#151622"],[0.12,0.91,0.14,0.84,0.1,0.62,"#a9bcd0"],[0.43,0.96,0.2,0.55,0.18,0.5,"#66ffe0"]],"Fd":[0.43,0.97,"#a9bcd0"]},
+ {"D":"#ff8a1e","W":null,"wt":null,"K":"#151622","A":"#282039","M":"none","cut":"solid","flap":"#ff8a1e","endp":"#ff8a1e","rflap":"#151622","fin":"gloss","art":"tbl","B":[[0.6,0.7,1.03,1.03,0.76,0.76,"#282039"],[0.7,0.87,1.03,1.03,0.68,0.64,"#282039"],[0.52,0.92,0.46,0.58,0.4,0.48,"#282039"],[0.36,0.54,0.44,0.3,0,0,"#151622"],[0,0.1,1.03,1.03,0,0,"#282039"],[0.1,0.16,1.03,1.03,0,0,"#282039"],[0.16,0.22,0.86,0.72,0.26,0.32,"#282039"],[0.03,0.99,0.1,0.18,0,0,"#151622"],[0.32,0.83,0.06,0.74,0.04,0.29,"#fcf348"],[0.35,0.88,0.1,0.78,0.08,0.75,"#282039"]],"P":[[0,1,0.62,0.56,0,0,"#282039"],[0,1,0.24,0.3,0,0,"#151622"],[0.32,0.83,0.06,0.74,0.04,0.29,"#fcf348"],[0.35,0.88,0.1,0.78,0.08,0.75,"#282039"]]},
+ {"D":"#006850","W":null,"wt":null,"K":"#151622","A":"#b8f541","M":"none","cut":"solid","flap":"#151622","endp":"#b8f541","rflap":"#151622","fin":"metal","art":"tbl","B":[[0.42,0.62,0.58,0.56,0.36,0.34,"#b8f541"],[0.6,0.84,0.52,0.4,0.22,0.24,"#b8f541"],[0.34,0.99,0.24,0.2,0,0,"#151622"],[0.03,0.34,0.2,0.22,0,0,"#151622"],[0.15,1,0.21,0.5,0.1,0.4,"#00bcaf"],[0.15,0.9,0.25,0.49,0.225,0.46,"#b8f541"]],"P":[[0.04,0.96,0.84,0.8,0.24,0.3,"#b8f541"],[0,1,0.2,0.26,0,0,"#151622"],[0.15,1,0.21,0.5,0.1,0.4,"#00bcaf"],[0.15,0.9,0.25,0.49,0.225,0.46,"#b8f541"]]},
+ {"D":"#ca163e","W":null,"wt":null,"K":"#151622","A":"#ffe08c","M":"none","cut":"solid","flap":"#ca163e","endp":"#ffe08c","rflap":"#ffe08c","fin":"gloss","art":"tbl","B":[[0.1,0.42,0.72,0.8,0.66,0.74,"#ffe08c"],[0.58,0.72,1.03,1.03,0.62,0.62,"#ffe08c"],[0.1,0.99,0.2,0.3,0,0,"#151622"],[0.52,0.96,1.03,1.03,0.75,0.54,"#fff5e9"],[0.51,0.88,0.72,0.55,0.69,0.52,"#ffe08c"]],"P":[[0,1,0.5,0.62,0,0,"#151622"],[0.1,0.7,0.66,0.7,0.62,0.66,"#ffe08c"],[0.52,0.96,1.03,1.03,0.75,0.54,"#fff5e9"],[0.51,0.88,0.72,0.55,0.69,0.52,"#ffe08c"]]},
+ {"D":"#124ab4","W":null,"wt":null,"K":"#151622","A":"#8feaff","M":"none","cut":"solid","flap":"#124ab4","endp":"#124ab4","rflap":"#8feaff","fin":"metal","art":"tbl","B":[[0.52,0.99,1.03,1.03,0.86,0.84,"#8feaff"],[0.28,0.99,0.3,0.74,0,0,"#8feaff"],[0.35,0.96,0.64,0.94,0.27,0.66,"#f4fcff"],[0.21,0.92,0.24,0.69,0.18,0.61,"#8feaff"]],"P":[[0,1,0.42,0.72,0,0,"#8feaff"],[0.35,0.96,0.64,0.94,0.27,0.66,"#f4fcff"],[0.21,0.92,0.24,0.69,0.18,0.61,"#8feaff"]]},
+ {"D":"#faf6ef","W":null,"wt":null,"K":"#151622","A":"#df3046","M":"none","cut":"solid","flap":"#151622","endp":"#151622","rflap":"#151622","fin":"satin","art":"tbl","B":[[0.42,0.82,1.03,1.03,0.74,0.68,"#df3046"],[0.84,0.88,0.72,0.72,0.6,0.6,"#df3046"],[0.03,0.99,0.12,0.16,0,0,"#151622"],[0.48,0.95,0.1,0.97,0,0.68,"#242743"],[0.34,0.97,0.15,0.92,0.11,0.86,"#df3046"]],"P":[[0,0.55,1.03,1.03,0.86,0.9,"#df3046"],[0,1,0.16,0.22,0,0,"#151622"],[0.48,0.95,0.1,0.97,0,0.68,"#242743"],[0.34,0.97,0.15,0.92,0.11,0.86,"#df3046"]]},
+ {"D":"#d6ea45","W":null,"wt":null,"K":"#151622","A":"#371881","M":"none","cut":"solid","flap":"#d6ea45","endp":"#d6ea45","rflap":"#d6ea45","fin":"gloss","art":"tbl","B":[[0.03,0.44,1.03,1.03,0.86,0.78,"#371881"],[0.46,0.74,0.84,0.8,0.66,0.64,"#371881"],[0.05,0.62,0.54,0.74,0.47,0.69,"#371881"],[0.1,0.5,0.46,0.6,0.43,0.57,"#371881"],[0.1,0.76,0.14,0.95,0.09,0.78,"#8d67fc"],[0.14,0.69,0.12,0.75,0.1,0.67,"#371881"]],"P":[[0,0.86,0.72,0.78,0.65,0.71,"#371881"],[0,0.7,0.62,0.66,0.59,0.63,"#371881"],[0.1,0.76,0.14,0.95,0.09,0.78,"#8d67fc"],[0.14,0.69,0.12,0.75,0.1,0.67,"#371881"]]},
+ {"D":"#aeb6c1","W":null,"wt":null,"K":"#151622","A":"#fa4f31","M":"none","cut":"solid","flap":"#fa4f31","endp":"#151622","rflap":"#151622","fin":"metal","art":"tbl","B":[[0.64,0.99,1.03,1.03,0,0,"#151622"],[0.6,0.66,1.03,1.03,0.68,0.68,"#fa4f31"],[0.03,0.64,0.14,0.28,0,0,"#151622"],[0.56,0.8,0.54,0.44,0.12,0.14,"#fa4f31"],[0.45,1,0.28,1.03,0.1,0.21,"#312738"],[0.41,0.85,0.28,0.96,0.2,0.62,"#fa4f31"]],"P":[[0.66,1,1.03,1.03,0,0,"#151622"],[0.58,0.84,0.95,0.86,0.2,0.32,"#fa4f31"],[0,0.66,0.22,0.3,0,0,"#151622"],[0.45,1,0.28,1.03,0.1,0.21,"#312738"],[0.41,0.85,0.28,0.96,0.2,0.62,"#fa4f31"]]},
+ {"D":"#1268cf","W":null,"wt":null,"K":"#151622","A":"#ff75bd","M":"none","cut":"solid","flap":"#ff75bd","endp":"#1268cf","rflap":"#ff75bd","fin":"satin","art":"tbl","B":[[0.05,0.33,0.62,0.66,0.58,0.62,"#ff75bd"],[0.74,0.9,0.86,0.8,0.82,0.76,"#ff75bd"],[0.5,0.74,0.62,0.6,0.58,0.56,"#ff75bd"],[0.24,0.99,0.22,0.38,0,0,"#151622"],[0.4,0.94,0.62,1.02,0.38,0.72,"#ffc4de"],[0.28,0.93,0.52,0.93,0.36,0.78,"#ff75bd"]],"P":[[0.08,0.92,0.82,0.78,0.76,0.72,"#ff75bd"],[0,1,0.3,0.38,0,0,"#151622"],[0.4,0.94,0.62,1.02,0.38,0.72,"#ffc4de"],[0.28,0.93,0.52,0.93,0.36,0.78,"#ff75bd"]]},
+ {"D":"#172364","W":null,"wt":null,"K":"#151622","A":"#c6aaff","M":"none","cut":"solid","flap":"#172364","endp":"#172364","rflap":"#c6aaff","fin":"metal","art":"tbl","B":[[0,0.1,1.03,1.03,0,0,"#c6aaff"],[0.1,0.16,1.03,1.03,0,0,"#c6aaff"],[0.16,0.21,0.84,0.74,0.3,0.34,"#c6aaff"],[0.6,0.7,1.03,1.03,0.76,0.76,"#c6aaff"],[0.7,0.87,1.03,1.03,0.68,0.64,"#c6aaff"],[0.28,0.99,0.14,0.22,0,0,"#c6aaff"],[0.1,0.93,0.16,0.91,0.1,0.45,"#4c7fff"],[0.36,0.96,0.37,0.93,0.35,0.91,"#c6aaff"]],"P":[[0.1,0.86,0.5,0.56,0.44,0.5,"#c6aaff"],[0,1,0.22,0.28,0,0,"#c6aaff"],[0.1,0.93,0.16,0.91,0.1,0.45,"#4c7fff"],[0.36,0.96,0.37,0.93,0.35,0.91,"#c6aaff"]]},
+ {"D":"#fff6df","W":null,"wt":null,"K":"#151622","A":"#007976","M":"none","cut":"solid","flap":"#007976","endp":"#007976","rflap":"#171c26","fin":"gloss","art":"tbl","B":[[0.03,0.99,0.3,0.42,0,0,"#007976"],[0.56,0.99,1.03,1.03,0.88,0.84,"#007976"],[0.2,0.56,0.46,0.5,0.44,0.48,"#007976"],[0.02,0.94,0.22,0.47,0.1,0.15,"#171c26"],[0.22,0.92,0.31,0.52,0.29,0.48,"#007976"]],"P":[[0,1,0.42,0.5,0,0,"#007976"],[0.1,0.8,0.56,0.58,0.53,0.55,"#007976"],[0.02,0.94,0.22,0.47,0.1,0.15,"#171c26"],[0.22,0.92,0.31,0.52,0.29,0.48,"#007976"]],"split":"#171c26"}];
+const artTbl=(g,X,V,W,H,L,list)=>{for(const s of[1,-1]){if(L.split&&s<0){artBand(g,X,V,s,()=>1.01,u=>.12+.24*u,.03,1,L.split);}if(L.Fd&&list===L.B){const [u0,u1,c]=L.Fd,y0=Math.min(V(s,0),V(s,1.03)),hh=Math.abs(V(s,1.03)-V(s,0)),gr=g.createLinearGradient(X(u0),0,X(u1),0);gr.addColorStop(0,c+'00');gr.addColorStop(1,c);g.fillStyle=gr;g.fillRect(X(u0),y0,X(1)-X(u0),hh);}
     for(const b of list||[])artBand(g,X,V,s,u=>b[2]+(b[3]-b[2])*(u-b[0])/(b[1]-b[0]),u=>b[4]+(b[5]-b[4])*(u-b[0])/(b[1]-b[0]),b[0],b[1],b[6]);}};
 // KC: the dark areas are bare carbon (a twill weave) instead of paint - many 2026 cars leave carbon showing to save weight
 let CARBON_PAT=null;
@@ -6655,12 +6644,12 @@ function liveryTex(tm,num,ti,code,g26){
   const txt=(t,x,y,size,flipH,flipV,col,maxW,wt)=>{for(const [q,cl] of R?[[g,col],[R.g,R.decal]]:[[g,col]]){q.save();q.translate(x,y);q.scale(flipH?-0.5:0.5,flipV?-1:1);q.font=`italic ${wt||800} ${size}px "Saira Condensed",Arial,sans-serif`;q.textAlign='center';q.textBaseline='middle';
     const w=q.measureText(t).width,k=Math.min(1,(maxW||400)/w);q.scale(k,1);q.fillStyle=cl;q.fillText(t,0,0);q.restore();}};   // numbers and names: vinyl (glossier than matte paint)
   const bb=(sp,cx,cy,w,h,col,fh,fv,sx)=>{brandBlit(g,sp,cx,cy,w,h,col,fh,fv,sx);if(R)brandBlit(R.g,sp,cx,cy,w,h,R.decal,fh,fv,sx);};
-  const noseBg=L.wt==='nose'&&L.W?L.W:D,numC=L.art?A:lumOf(A)>0.5&&lumOf(noseBg)<0.5?A:inkOn(noseBg);
-  const nS=L.art?84:g26?150:108,nU=L.art?0.235:0.19;txt(String(num),nU*W,V(1,0.62),nS,true,false,numC);txt(String(num),nU*W,V(-1,0.62),nS,false,true,numC);   // race number on the nose
+  const noseBg=L.wt==='nose'&&L.W?L.W:D,numC=L.art?(Math.abs(lumOf(A)-lumOf(D))<.24?inkOn(D):A):lumOf(A)>0.5&&lumOf(noseBg)<0.5?A:inkOn(noseBg);
+  const nS=L.art?84:g26?150:108,nU=L.art?0.235:0.19;txt(String(num),nU*W,V(1,0.62),nS,true,false,numC);txt(String(num),nU*W,V(-1,0.62),nS,false,true,L.art&&L.split?inkOn(L.split):numC);   // race number on the nose
   txt(String(num),(L.art?0.2:0.12)*W,0.5*H,L.art?64:g26?104:74,false,false,numC);
-  const onD=L.art==='cobalt'?'#101218':inkOn(D);txt(tm.short,0.3*W,V(1,0.42),34,true,false,onD,260);txt(tm.short,0.3*W,V(-1,0.42),34,false,true,onD,260);   // maker's name on the nose
+  const onD=L.art==='cobalt'?'#101218':inkOn(D);txt(tm.short,0.3*W,V(1,0.42),34,true,false,onD,260);txt(tm.short,0.3*W,V(-1,0.42),34,false,true,L.art&&L.split?inkOn(L.split):onD,260);   // maker's name on the nose
   if(code){const cb=L.wt==='cockpit'&&L.W?L.W:D;const cs=g26?44:30;txt(code,0.47*W,V(1,0.86),cs,true,false,inkOn(cb),120,700);txt(code,0.47*W,V(-1,0.86),cs,false,true,inkOn(cb),120,700);}   // driver on the cockpit side
-  if(ti!=null&&L.art){const sp=TEAM_SP[ti],two=(q,u,h,w,hh,col)=>{bb(SPONSORS[q],u*W,V(1,h),w,hh,col,true,false,0.5);bb(SPONSORS[q],u*W,V(-1,h),w,hh,col,false,true,0.5);};   // on the white band in dark, on the blue in white
+  if(ti!=null&&L.art){const sp=TEAM_SP[ti],two=(q,u,h,w,hh,col)=>{bb(SPONSORS[q],u*W,V(1,h),w,hh,col,true,false,0.5);bb(SPONSORS[q],u*W,V(-1,h),w,hh,L.split?inkOn(L.split):col,false,true,0.5);};   // on the white band in dark, on the blue in white
     two(sp[0],0.64,0.62,210,32,'#101218');two(sp[2],0.35,0.36,190,34,'#101218');two(sp[1],0.235,0.28,130,26,'#101218');two(sp[3],0.88,0.72,110,20,'#101218');two(sp[3],0.5,0.8,130,24,'#ffffff');
     bb(SPONSORS[sp[0]],0.7*W,0.5*H,214,40,'#ffffff',false,false,0.5);}
   if(ti!=null&&!L.art){const sp=TEAM_SP[ti];
