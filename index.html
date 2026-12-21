@@ -4753,7 +4753,14 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const span=len-(e0?2:0)-(e1?2:0),mid=(e0?1:0)-(e1?1:0);
       if(span>1){
         for(let j=-2;j<=2;j++)box(bG,0.16,5,0.32,mid+j*span/5,10.5,-PS*4.08,f);
-        box(bG,span,0.23,1.1,mid,8.13,-PS*4.4,f);
+        // Recessed upper glazing behind a balcony, with a shadow gap at each floor.
+        box(bG,span,.24,4.45,mid,8.09,-PS*6.1,f);
+        box(uG,span,.45,.22,mid,7.78,-PS*8.15,f);
+        box(uG,span,.86,.08,mid,8.66,-PS*8.23,f);
+        box(bG,span,.085,.12,mid,9.14,-PS*8.23,f);
+        for(let j=-2;j<=2;j++)box(bG,.085,1,.11,mid+j*span/5,8.66,-PS*8.26,f);
+        box(bG,span,.17,.68,mid,11.55,-PS*4.23,f);
+        box(uG,span,.14,1.05,mid,12.74,-PS*10.47,f);
         box(uG,span,0.32,0.22,mid,13.25,-PS*11.04,f);
       }
       box(rG,len+(e0?3:0)+(e1?3:0),0.6,20,(e1?1.5:0)-(e0?1.5:0),13.3,-PS*1,f);                         // roof
@@ -4770,6 +4777,31 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
      {const fm=frameAt(bi,PS*face),dp=PS*3.5,face2=PS>0?Math.PI:0,GW=PIT.BS*STEP,IW=GW-3;   // v12i: a garage as wide as its box (GW: 14 m before, 20 m now)
       for(const sd of[-1,1])put(shellG,new THREE.BoxGeometry(1.5,5.2,7),fm,sd*(GW/2-0.75),2.6,dp);
       put(shellG,new THREE.BoxGeometry(GW,2.8,7),fm,0,6.6,dp);
+      // Build the shutter frame, safety guards, tool cases and spares in the same
+      // vertex-colour batch as the carts. Nothing extends into the pit lane.
+      const metal=0x485564,black=0x11151c,white=0xdde4e9,yellow=0xffae0e;
+      const prop=(geo,x,y,z,col)=>put(trolG,tintGeo(geo,new THREE.Color(col).convertSRGBToLinear()),fm,x,y,PS*z);
+      const boxPart=(x,y,z,w,h,d,c)=>prop(new THREE.BoxGeometry(w,h,d),x,y,z,c);
+      boxPart(0,5.09,-.09,IW+.27,.24,.36,metal);
+      boxPart(0,7.01,-.24,GW,.14,.76,black);
+      for(const sd of [-1,1]){
+        const x=sd*(IW*.5+.08);
+        boxPart(x,2.52,-.075,.18,5.04,.2,black);
+        boxPart(x+sd*.6,.36,-.055,1.08,.72,.16,metal);
+        for(let j=0;j<4;j++)boxPart(x+sd*.6,.98+j*.23,-.16,.36,.23,.34,j%2?black:yellow);
+        boxPart(x+sd*.59,3.45,-.065,.74,1,.18,black);
+        boxPart(x+sd*.59,3.64,-.165,.48,.34,.04,0xd6332c);
+        boxPart(x+sd*.59,3.19,-.165,.48,.13,.04,white);
+        const cart=sd*IW*.35;
+        for(let j=0;j<4;j++)boxPart(cart,.29+j*.19,5.585,1.06,.035,.05,black);
+        boxPart(cart,1.03,5.9,1.27,.08,.69,metal);
+        const rack=sd*(IW*.5-.78);
+        if(IW>7)for(let j=0;j<3;j++){
+          prop(new THREE.CylinderGeometry(.39,.39,.31,16),rack,.17+j*.325,2.15,black);
+          prop(new THREE.CylinderGeometry(.393,.393,.024,16),rack,.26+j*.325,2.15,j===2?yellow:white);
+        }
+        put(lightG,new THREE.PlaneGeometry(IW*.38,.14),fm,sd*IW*.25,4.92,PS*.18,0,face2);
+      }
       put(floorG,new THREE.PlaneGeometry(IW,7),fm,0,0.021,dp,-Math.PI/2);
       put(innerG,new THREE.PlaneGeometry(IW,7),fm,0,5.2,dp,Math.PI/2);
       for(const lx of[-0.33,0,0.33])put(lightG,new THREE.PlaneGeometry(0.28,6.3),fm,lx*IW,5.16,dp,Math.PI/2);
@@ -4788,8 +4820,10 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const tc=new THREE.Color(tm.s).convertSRGBToLinear();
       for(const sd of[-1,1]){const q=put(trolG,new THREE.BoxGeometry(1.2,0.95,0.6),fm,sd*IW*0.35,0.52,PS*5.9);const cl=[];for(let i=0;i<q.attributes.position.count;i++)cl.push(tc.r,tc.g,tc.b);q.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));}}
      const hx=hdC.getContext('2d');hx.save();hx.translate(0,t*64);hx.fillStyle=tm.p;hx.fillRect(0,0,512,64);hx.fillStyle=tm.s;hx.fillRect(0,54,512,10);
-     hx.fillStyle=lumOf(tm.p)>0.55?'#111':'#fff';hx.font='italic 800 44px "Saira Condensed",Arial,sans-serif';hx.textAlign='center';hx.textBaseline='middle';fitText(hx,tm.short,256,30,440);hx.restore();
-     const hdG=new THREE.PlaneGeometry(12.5,1.5),huv=hdG.attributes.uv;for(let q=0;q<huv.count;q++)huv.setY(q,1-(t*64+(1-huv.getY(q))*64)/1024);
+     hx.fillStyle=lumOf(tm.p)>0.55?'#111':'#fff';hx.font='italic 800 44px "Saira Condensed",Arial,sans-serif';hx.textAlign='center';hx.textBaseline='middle';fitText(hx,tm.short,256,30,362);
+     hx.fillStyle='#141e29';hx.fillRect(0,0,64,54);hx.fillStyle='#f7f8fb';hx.font='800 33px Arial';hx.fillText(String(t+1).padStart(2,'0'),32,28);
+     hx.fillStyle='rgba(255,255,255,.33)';for(let j=0;j<3;j++){hx.beginPath();const x=458+j*16;hx.moveTo(x,46);hx.lineTo(x+10,46);hx.lineTo(x+24,8);hx.lineTo(x+14,8);hx.fill();}hx.restore();
+     const hdG=new THREE.PlaneGeometry(Math.min(12.5,PIT.BS*STEP-.45),1.5),huv=hdG.attributes.uv;for(let q=0;q<huv.count;q++)huv.setY(q,1-(t*64+(1-huv.getY(q))*64)/1024);
      const hd=new THREE.Mesh(hdG,hdM);hd.position.y=6.1;hd.rotation.y=PS>0?Math.PI:0;g.add(hd);
      // pit box marking in the working lane
      const bf=frameAt(bi,PS*(PIT.OFF+4.5)),bgp=new THREE.Group();bgp.position.set(bf.x,0.05,bf.z);bgp.rotation.y=bf.rot;bgp.userData.batch=true;scene.add(bgp);
@@ -4837,20 +4871,58 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   {const camM=new THREE.MeshStandardMaterial({color:0x1b1c1f,roughness:0.4}),lensM=new THREE.MeshStandardMaterial({color:0x111111,roughness:0.2,metalness:0.6});   // (shared, so the towers batch together)
    const hutM=new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}),orM=new THREE.MeshStandardMaterial({color:0xff7a00,roughness:0.6}),flagM=new THREE.MeshStandardMaterial({color:0x2fbf4a,side:THREE.DoubleSide,roughness:0.8});W.posts=[];W.tv=[];   // v14b: W.tv - the TV view's camera sites
    let k=0;for(let i=40;i<N;i+=150){if(zoneR(i)>=0||inTun(i)||inTun(wrap(i+30)))continue;const side=k++%2?1:-1,lim=side>0?TR.LP[i]:TR.LN[i],f=frameAt(i,side*(lim+2.4)),g=new THREE.Group();g.position.set(f.x,0,f.z);g.rotation.y=f.rot;
-     g.userData.batch=true;const hut=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.4,1.8),hutM);hut.position.y=1.2;hut.castShadow=true;g.add(hut);
+     g.userData.batch=true;
+     const part=(group,mat,w,h,d,x,y,z,rx=0)=>{
+       const piece=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+       piece.position.set(x,y,z);piece.rotation.x=rx;group.add(piece);return piece;
+     };
+     part(g,hutM,2.2,1.22,1.8,0,.61,0).castShadow=true;
+     part(g,lensM,2.12,1.13,1.72,0,1.78,0);
+     part(g,steelM,2.32,.11,1.98,0,1.19,0);
+     part(g,camM,2.31,.15,1.92,0,.08,0);
+     for(const s of [-1,1]){
+       for(const x of [-1.05,0,1.05])part(g,hutM,.08,1.24,.1,x,1.82,s*.86);
+       part(g,steelM,.12,.13,2.06,s,2.36,0);
+       part(g,camM,.11,1.38,.11,s*.99,.69,-side*.96);
+     }
+     part(g,camM,.055,1.16,.055,-.85,3.13,.36);
+     part(g,orM,.1,.13,.1,-.85,3.74,.36);
+     // Two high-visibility extinguisher bottles against the service side.
+     for(const z of [-.32,.05]){
+       const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.79,8),orM);
+       bottle.position.set(-1.3,.43,z);g.add(bottle);
+       part(g,camM,.19,.14,.19,-1.3,.88,z);
+       part(g,hutM,.22,.21,.22,-1.33,.55,z);
+     }
      const band=new THREE.Mesh(new THREE.BoxGeometry(2.25,0.35,1.85),orM);band.position.y=2.1;g.add(band);
      const rf=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.15,2.2),orM);rf.position.y=2.5;g.add(rf);
      const num=mkCanvas(64,64),nx=num.getContext('2d');nx.fillStyle='#fff';nx.fillRect(0,0,64,64);nx.fillStyle='#111';nx.font='800 40px "Saira Condensed",Arial';nx.textAlign='center';nx.textBaseline='middle';nx.fillText(String(k),32,34);
-     const np2=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.9),new THREE.MeshBasicMaterial({map:texFrom(num)}));np2.position.set(0,1.4,-side*0.91);np2.rotation.y=side>0?Math.PI:0;g.add(np2);
+     const np2=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.9),new THREE.MeshBasicMaterial({map:texFrom(num)}));np2.position.set(0,.65,-side*.922);np2.rotation.y=side>0?Math.PI:0;g.add(np2);
      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.6,5),steelM);pole.position.set(1.3,2.2,-side*0.6);g.add(pole);
      const fm=flagM.clone(),fl=new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.8),fm);fl.geometry.translate(0.6,0,0);fl.position.set(1.32,2.7,-side*0.6);fl.visible=false;fl.userData.keep=true;g.add(fl);W.posts.push({i,m:fm,mesh:fl});
      scene.add(g);W.tv.push({i,x:f.x,z:f.z,g});
      if(k%2===0){const tf=frameAt(wrap(i+30),side*(lim+9)),tg=new THREE.Group();W.tv[W.tv.length-1]={i:wrap(i+30),x:tf.x,z:tf.z,g:tg};tg.position.set(tf.x,0,tf.z);tg.rotation.y=tf.rot;tg.userData.batch=true;
        for(const [x,z] of[[-1,-1],[1,-1],[-1,1],[1,1]]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,7,5),steelM);leg.position.set(x*1,3.5,z*1);tg.add(leg);}
+       for(const s of [-1,1]){
+         // Diagonal bracing on the two end frames and a guard rail around the deck.
+         for(const h of [1.75,5.25])part(tg,steelM,.085,4.03,.085,s,h,0,(h<3?1:-1)*.519);
+         for(const z of [-1.17,1.17])part(tg,steelM,.07,1.12,.07,s*1.17,7.63,z);
+         part(tg,steelM,.07,.075,2.42,s*1.17,8.18,0);
+         part(tg,steelM,2.42,.075,.07,0,8.18,s*1.17);
+       }
+       part(tg,camM,.15,.5,.15,0,7.3,-side*.3);
+       part(tg,hutM,.62,.18,.68,0,7.89,-side*.55);
        const pf=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.2,2.6),steelM);pf.position.y=7;tg.add(pf);
        const cam=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.5,0.4),camM);cam.position.set(0,7.6,-side*0.3);tg.add(cam);
        const lens=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.5,10),lensM);lens.rotation.x=Math.PI/2;lens.position.set(0,7.6,-side*0.7);tg.add(lens);
-       const op=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.22,1.6,8),orM);op.position.set(0.6,7.9,0.3);tg.add(op);
+       for(const dx of [-.11,.11]){
+         part(tg,camM,.15,.76,.2,.55+dx,7.47,.27);
+         part(tg,orM,.12,.14,.48,.55+dx,8.25,0);
+       }
+       part(tg,orM,.45,.64,.28,.55,8.14,.27);
+       part(tg,hutM,.46,.09,.29,.55,8.12,.27);
+       const head=new THREE.Mesh(new THREE.SphereGeometry(.185,8,6),camM);head.position.set(.55,8.62,.24);tg.add(head);
+       part(tg,hutM,.36,.115,.39,.55,8.74,.21);
        scene.add(tg);}}}
   // (the older second set of distance boards is gone: it doubled up the braking boards above at most corners)
   // ===== v11g Monaco: the harbour (quay, yachts), the tunnel under the hotel, Casino Square, the chapel at Sainte-Devote, the
