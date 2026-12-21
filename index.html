@@ -7144,7 +7144,7 @@ function buildSteeringWheel(kit,c){
      hd.push(T(tube(th,.011)),T(el(.0108,.011,.011,-.024,.041,-.033,0)));
      hd.push(T(el(.049,.038,.022,-.038,-.001,.028,s*.12)));
      pads.push(T(el(.034,.028,.012,-.043,.001,.042,s*.16)));
-     seams.push(T(tube([[-.068,.021,.032],[-.053,.032,.021],[-.041,.04,.001],[-.033,.047,-.016],[-.024,.05,-.031]],.00115)));
+     seams.push(T(tube([[-.061,.026,.027],[-.048,.033,.009],[-.039,.041,-.006],[-.032,.048,-.022],[-.024,.051,-.033]],.00115)));
      for(let j=0;j<4;j++){
        const y=.025-j*.017;
        pads.push(T(el(.016,.0075,.009,-.013,y,.033,0)));
@@ -7213,7 +7213,7 @@ function buildSafetyCar(scene){
     ...arch(-1.3,1.0,0.965),[-1.95,0.95,0.24,0.985,3.2,3.2,0.1],[-2.12,0.88,0.27,1.005,3,3,0.08],[-2.24,0.84,0.3,0.97,3,3,0.08],[-2.3,0.72,0.42,0.86,2.8,2.8,0.06],[-2.33,0.6,0.56,0.64,2.4,2.4,0]];   // a flat Kamm tail (ends closed down to slits)
   const pg=[loftCapped(body,64,32,U),
     loftCapped([[0.14,0.62,1.11,1.15,3],[-0.35,0.735,1.19,1.263,3.2],[-1.0,0.68,1.13,1.21,3],[-1.3,0.6,1.08,1.125,3]],18,24,U)];   // the painted roof over the glasshouse
-  for(const sd of[-1,1]){pg.push(box(0.13,0.06,0.12,0.4,0.93,sd*0.99,-sd*0.15));}   // door mirrors (their caps take the black of the map)
+  for(const sd of[-1,1]){pg.push(box(0.17,0.082,0.144,0.4,0.93,sd*0.99,-sd*0.15));}   // door mirrors (their caps take the black of the map)
   mk(mergeGeos(pg),paint);
   // glasshouse: windscreen, side glass, the long fastback rear window
   mk(loftCapped([[0.52,0.74,0.84,0.89,2.4],[0.12,0.775,0.86,1.14,2.6],[-0.35,0.775,0.88,1.25,2.8],[-0.95,0.725,0.9,1.19,2.6],[-1.55,0.6,0.93,1.03,2.4],[-1.92,0.48,0.95,0.98,2.2]],30,24),glass);
@@ -7221,16 +7221,16 @@ function buildSafetyCar(scene){
   const dg=[box(4.2,0.5,1.3,0,0.45,0),box(0.26,0.025,1.4,2.1,0.15,0),box(0.26,0.12,1.2,-2.1,0.3,0)];
   for(const f of[-0.42,-0.14,0.14,0.42])dg.push(box(0.26,0.1,0.02,-2.12,0.26,f));
   for(const [wx,wz] of[[1.42,0.83],[-1.3,0.835]])for(const sd of[-1,1]){const w=new THREE.CylinderGeometry(0.41,0.41,0.3,20,1,true,-Math.PI/2,Math.PI);w.rotateX(Math.PI/2);dg.push(w.translate(wx,0.36,sd*wz));}
-  for(const sd of[-1,1])dg.push(box(0.05,0.04,0.09,0.42,0.92,sd*0.94));
+  for(const sd of[-1,1])dg.push(box(0.056,0.065,0.29,0.42,0.904,sd*0.835));
   dg.push(box(.29,.042,1.14,-.3,1.277,0),box(.26,.015,1.06,-.3,1.362,0));
   // Rear aerofoil, twin supports, black lens surround and diffuser vanes.
   dg.push(box(.22,.033,1.83,-2.07,1.131,0,0,-.08),box(.07,.115,1.37,-2.295,.734,0));
   for(const sd of [-1,1]){
     dg.push(box(.086,.175,.035,-2.03,1.045,sd*.48,0,.16),box(.246,.102,.02,-2.075,1.14,sd*.91));
-    dg.push(box(1.58,.074,.085,.044,.177,sd*.94),box(.14,.028,.026,-.58,.665,sd*.965));
-    for(let j=0;j<3;j++)dg.push(box(.34,.017,.039,1.34+j*.08,.798,sd*(.41+j*.068),sd*.11,-.04));
+    dg.push(box(1.68,.087,.43,.044,.211,sd*.765),box(.14,.028,.026,-.58,.665,sd*.965));
+    for(let j=0;j<3;j++)dg.push(box(.34,.038,.039,1.34+j*.08,.789,sd*(.41+j*.068),sd*.11,-.04));
   }
-  for(let j=-5;j<=5;j++)dg.push(box(.26,.105,.018,-2.234,.316,.12*j));
+  for(let j=-5;j<=5;j++)dg.push(box( .28,.131,.018,-2.209,.325,.12*j));
   for(let j=-4;j<=4;j++)dg.push(box(.253,.061,.013,-.3,1.327,.12*j));
   mk(mergeGeos(dg),dark);
   // quad exhausts, brake discs
