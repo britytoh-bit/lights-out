@@ -9,9 +9,9 @@
   (font-lo-sans-kr-*.woff2, font-lo-grid-*.woff2: 게임 화면에 쓰는 한글·기호만 남겨 줄인 판. 라이선스의 Reserved Font Name 조항 때문에 글꼴 이름을 바꿈)
 
 실제 서킷 데이터 (가공해서 사용)
-- 실제 기반 24개 코스 출발선 주변 건물과 관중석 자료 © OpenStreetMap contributors (ODbL 1.0).
-  index.html의 SITE_SURVEY(건물·관중석, 마지막 숫자가 way ID) 및 SITE_EDGES(울타리·벽·가드레일, 두 번째 숫자가 way ID)는 ODbL 1.0으로 제공합니다.
-  위치는 코스에 맞춰 근사 변환했고 건물은 회전한 직사각형으로 단순화했습니다. 높이 0은 자료 없음입니다.
+- 실제 기반 24개 코스 전 구간 주변 건물·관중석·랜드마크 자료 © OpenStreetMap contributors (ODbL 1.0).
+  index.html의 SITE_SURVEY(건물·관중석, 8번째 값이 way ID, 선택 항목은 외곽선 또는 가까운 코스 좌표) 및 SITE_MARKS(시설별 좌표, 음수는 node ID의 음수), SITE_EDGES(울타리·벽·가드레일, 두 번째 숫자가 way ID)는 ODbL 1.0으로 제공합니다.
+  위치는 코스에 맞춰 근사 변환했고 건물은 외곽선 또는 회전한 직사각형으로 단순화했습니다. 높이 0은 자료 없음입니다.
   https://opendatacommons.org/licenses/odbl/1-0/
 - 서킷 형상: (c) OpenStreetMap contributors - Open Database License (ODbL) 1.0
   https://www.openstreetmap.org/copyright
