@@ -1231,6 +1231,37 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
  #menu #mAct{gap:4px}
  #menu #startBtn{min-height:54px}
 }
+/* Circuit picker and compact touch controls. Keep sources below every filter. */
+#menu #mPage[data-tracks]{width:100%;padding-right:var(--sar)}
+#mPage:not([data-tracks]) #trackFilters,#trackFilters[hidden]{display:none}
+#trackFilters{display:flex;align-items:center;gap:5px;margin-left:16px}
+#menu #trackFilters button{background:#202e40;min-height:40px;min-width:70px;padding:0 12px;margin:0;border-radius:7px;color:#e7eff9;font:700 14px/1 var(--ff-ui)}
+#menu #mPage[data-tracks] #trkSel{grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:9px}
+#menu #trkSel[data-filter=virtual] :is([data-kind=real],[data-group=real]),
+#menu #trkSel[data-filter=real] :is([data-kind=virtual],[data-group=virtual]),
+#menu #trkSel.chLock [data-group]{display:none}
+#menu #trkSel .trkC{padding:9px 12px;background:#1c2838;border-radius:9px;row-gap:2px}
+#menu #trkSel .trkC .trkS{height:46px;margin:0 0 5px}
+#menu #trkSel .trkC span{font-size:13px;line-height:1.25;color:#c1cfe0}
+#menu #trkSel .trkC b{font-size:16px}
+#menu #trkSel .trkC[aria-pressed=true]{background:#304258}
+#menu #mPage[data-gear] #mP_drive .mRow{padding:1px 0;min-height:51px}
+#menu #mPage[data-gear] #mP_drive .seg{padding:2px}
+#menu #mPage[data-gear] #mP_drive .seg button{min-height:44px}
+#menu #mPage[data-gear] #mP_drive .mB:has(#dvNote){margin:0;padding:0}
+#menu #mPage[data-gear] #dvNote{margin:0;line-height:18px}
+#menu #mHome #difSel small{color:#bbc7d6}
+#menu #mHome #mPlate #mTmLiv span{display:block}
+#menu #mPage[data-gear] .mPg{padding-bottom:max(4px,var(--sab))}
+#menu #mPage[data-gear] .mC button{font-weight:500}
+#menu #mPage[data-gear] .mC button[aria-pressed=true]{font-weight:700}
+#menu #mPage[data-gear] .mL small{margin-top:3px}
+@container (max-height:405px){
+ #menu #mPage[data-gear] #mP_drive .mB:has(#dvNote){display:none}
+ #menu #mHome #mPlateW{gap:0}
+ #menu #mHome #mDots{display:none}
+}
+@container (max-width:740px){#menu #trackFilters button{min-width:60px;padding:0 8px}#trackFilters{margin-left:4px}}
 /* One task at a time during the introductory drive. */
 #skill .card{width:min(670px,100%);border-radius:14px;background:#15171df5}
 #skill #skSub{font-size:15px;color:#e0e5ee;line-height:1.45}
@@ -7291,14 +7322,14 @@ let CH=null;try{CH=JSON.parse(loadLS('lightsout3d-champ')||'null');}catch(e){CH=
 // 11-04: 일반 / 대회 at the top of the menu. 대회 takes over the start button; the settings are shared.
 let mMode=loadLS('lightsout3d-mmode')||(CH?'champ':'normal'),chLen=+loadLS('lightsout3d-chlen')||8;
 // 11-04: the menu: a short list at home, one topic per page. The controls keep their ids and handlers; they are only moved to their row.
-const MPAGES={track:[[null,[['chBox','대회','서킷을 이어 달리며 순위별 점수를 합산해요'],['chTrkNote'],['trkSel']]],['도로',[['wdSel','도로 폭']]]],
+const MPAGES={track:[[null,[['chBox','대회','서킷을 이어 달리며 순위별 점수를 합산해요'],['chTrkNote'],['trkSel']]]],
   team:[[null,[['teamSel'],['livBtn']]]],
   q_race:[[null,[['modeSel','진행 방식'],['lapSel','랩 수'],['scSel','스타트 타이어']]]],
   q_wx:[[null,[['wxSel','날씨','변덕은 도중에 비가 와요'],['rainSel','비 강도','약한 비는 인터, 폭우는 풀웻'],['todSel','시간대','바꾸면 서킷을 다시 불러와요']]]],
   q_sk:[[null,[['skSel'],['skNote'],['mSkMore']]]],
   drive:[[null,[['dvNote']]],['조작',[['smSel','조향 방식'],['agSel','가속'],['sensSel','조향 감도','1이 가장 부드러워요'],['pedSel','페달 위치','양쪽: 브레이크는 왼쪽'],['stSel','스타트','수동은 부정 출발을 판정해요'],['mKeys']]]],
   assist:[[null,[['asSel','주행 보조','스핀·잠김을 잡아줘요'],['basSel','브레이크 보조','빠르면 대신 밟아요'],['rlSel','레이싱 라인'],['aeroSel','직선 모드 날개']]]],
-  rules:[[null,[['fmlSel','포메이션 랩','출발 전에 한 바퀴 돌아요'],['incSel','사고와 세이프티카'],['dmgSel','차량 손상','리얼: 크게 부서지면 리타이어']]]],
+  rules:[[null,[['wdSel','도로 폭'],['fmlSel','포메이션 랩','출발 전에 한 바퀴 돌아요'],['incSel','사고와 세이프티카'],['dmgSel','차량 손상','리얼: 크게 부서지면 리타이어']]]],
   audio:[[null,[['bgmSel','메뉴 음악','메뉴 화면에서 흐르는 음악'],['sndPrev','엔진 소리'],['sndTune','소리 튜닝','모드와 울림을 귀로 맞춰요']]]],
   screen:[],set:[[null,[['qSel','그래픽'],['aqSel','자동 화질 조절','프레임이 떨어지면 효과를 줄여요'],['dropSel','빗방울','비 올 때 화면에 맺히는 물방울'],['crowdSel','관중 표시','끄면 조금 가벼워져요']]]],
   help:[[null,[['ctlGuide'],['touchHelp'],['tutBtn'],['guideBtn']]]]};
@@ -7310,19 +7341,18 @@ const MCI={flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
   cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.1 4.5 4.5 0 0 0 7 18z"/></svg>',
   rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 5.1 4.5 4.5 0 0 0 7 14z"/><path d="M8 17.5l-1 3M12.5 17.5l-1 3M17 17.5l-1 3"/></svg>',
   wheel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M3.5 10.5h6.3M14.2 10.5h6.3M12 14.2V21"/></svg>'};
-/* 11-16 S5: 운전 · 레이스 규칙 · 그래픽과 기타 · 도움말은 오른쪽 「설정」 시트의 탭 - 홈은 왼쪽에 그대로 보이고 바깥을 누르면 닫힘, 같은 세션에선 마지막 탭(저장 안 함) */
+// Home shortcuts and settings tabs share the same order.
 const MGEAR=['drive','assist','rules','set','audio','screen','help'];
-/* 11-16 S6: q_* = 홈 칩 위 작은 창(data-pop) - 홈은 그대로, 누른 칩은 aria-expanded(화살표 ⌄). mCurK = 지금 열린 쪽 */
+// q_* pages open as centered dialogs.
 let mCurK=null;
-function mOpen(k){const side=k==='track'||k==='team',gear=MGEAR.includes(k),pop=!!k&&k.startsWith('q_'),pg=$('mPage');mCurK=k||null;$('mHome').hidden=!!k&&!side&&!gear&&!pop;pg.hidden=!k;pg.toggleAttribute('data-side',side);pg.toggleAttribute('data-gear',gear);pg.toggleAttribute('data-pop',pop);
+function mOpen(k){const side=k==='track'||k==='team',gear=MGEAR.includes(k),pop=!!k&&k.startsWith('q_'),pg=$('mPage');mCurK=k||null;$('mHome').hidden=!!k&&!side&&!gear&&!pop;pg.hidden=!k;pg.toggleAttribute('data-side',side);pg.toggleAttribute('data-tracks',k==='track');pg.toggleAttribute('data-gear',gear);pg.toggleAttribute('data-pop',pop);
   for(const n in MPAGES){const on=n===k;$('mP_'+n).hidden=!on;if(on)$('mP_'+n).scrollTop=0;}document.querySelectorAll('#mTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k?'true':'false'));
   $('mHome').inert=!!k;$('mShield').hidden=!k||gear;
   if(k&&!gear) $('mBack').setAttribute('aria-label','홈으로');
   if(k)$('mPgT').textContent=gear?MNAMES[k]:k==='track'&&mMode==='champ'?'대회와 서킷':MNAMES[k];if(gear)setSync();
   document.querySelectorAll('.mChip').forEach(c=>c.setAttribute('aria-expanded',c.dataset.k===k?'true':'false'));
-  if(!pop){for(const p of ['left','width','bottom','max-height'])pg.style.removeProperty(p);return;}
+  if(!pop)return;
   const q=$('mPopQ'),g={q_race:[4,'타이어 규칙'],q_wx:[11,'비']}[k];q.hidden=!g;if(g){q.lastChild.textContent=g[1];q.setAttribute('aria-label',g[1]+' 보기(규칙 가이드)');q.onclick=()=>{mOpen(null);guideOpen(g[0]);};}}
-/* 창 자리: 칩 줄 바로 위, 칩 줄과 같은 폭, 꼬리(--tx)는 누른 칩 가운데. offset 값이라 화면을 돌려 놓은 폰에서도 같음 */
 function menuSum(){const set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},d={easy:'AI 쉬움',normal:'AI 보통',hard:'AI 어려움'}[diff]||'',w=weather==='rain'?{light:'약한 비',heavy:'폭우'}[rainInt]||'비(랜덤)':{dry:'맑음',mixed:'변덕'}[weather]||'';
   /* 11-16 S6: 칩 글자 「예선+3랩」 「맑음 · 한낮」 「초보」(실력은 SKILLS가 준비된 뒤), 날씨 칩 아이콘, 모드 알약 부제 */
   set('mV_race',gameMode==='practice'?'연습 주행':(gameMode==='quali'?'예선+':'')+laps+'랩');set('mV_wx',(weather==='rain'?{light:'약한 비',heavy:'폭우'}[rainInt]||'비':w)+' · '+({day:'한낮',sunset:'석양',night:'야간'}[tod]||''));
@@ -7384,6 +7414,17 @@ function menuSum(){const set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},d={ea
       for(const [id,lb,sm] of rows){const e=$(id);if(!e)continue;const w=e.closest('.touchOnly,.keyOnly'),box=e.parentElement.classList.contains('row2')?e.parentElement:e;
         if(!lb){const r=mk('div',null,pg,'mB');if(w&&!e.matches('.touchOnly,.keyOnly'))r.classList.add(w.classList.contains('touchOnly')?'touchOnly':'keyOnly');r.appendChild(box);continue;}
         const r=mk('div',null,pg,'mRow');if(w)r.classList.add(w.classList.contains('touchOnly')?'touchOnly':'keyOnly');const l=mk('div',null,r,'mL');mk('b',null,l).textContent=lb;if(sm)mk('small',null,l).textContent=sm;mk('div',null,r,'mC').appendChild(box);}}}
+  const filters=mk('div','trackFilters',hd);
+  for(const [key,label] of [['all','전체'],['virtual','가상'],['real','실제']]){
+    const button=mk('button',null,filters);button.type='button';button.dataset.kind=key;
+    button.textContent=label+' '+TRACKS.filter(t=>key==='all'||!!t.real===(key==='real')).length;
+    button.setAttribute('aria-pressed',String(key==='all'));
+    button.onclick=()=>{
+      for(const other of filters.children)other.setAttribute('aria-pressed',String(button===other));
+      $('trkSel').dataset.filter=key;
+      $('mP_track').scrollTop=0;
+    };
+  }
   old.forEach(e=>{if(e.parentElement===card)e.remove();});card.appendChild(home);
   const shield=mk('button','mShield',card);shield.type='button';shield.hidden=true;shield.setAttribute('aria-label','닫기');shield.onclick=()=>mOpen(null);
   card.appendChild(page);$('menu').addEventListener('click',()=>setTimeout(menuSum,0));})();
@@ -7426,10 +7467,10 @@ function trkRec(){const box=$('trkSel');if(!box)return;let n=0;
   for(const t of TRACKS){const v=parseFloat(loadLS('lightsout3d-best-'+t.id)),e=box.querySelector('[data-best="'+t.id+'"]');if(v>0)n++;if(e){e.textContent=v>0?fmt(v):'기록 없음';e.className=v>0?'b':'';}}
   const c=$('trkCnt');if(c){c.hidden=!n;c.innerHTML='기록 있는 서킷 <b>'+n+'</b> / '+TRACKS.length;}}
 {const btn=t=>{const m=/^(.*?)\s*\((.*)\)$/.exec(t.name),nm=m?m[1]:t.name,rg=t.real?(m?m[2]:t.name):'가상 서킷';
-    return `<button class="trkC" data-v="${t.id}" aria-pressed="${t.id===TRK.id}" title="${t.desc}">${trkSvg(t)}<b>${nm}</b><span>${rg}</span><span class="trkL">약 ${trkShp(t).km}km · <i data-best="${t.id}">기록 없음</i></span></button>`;},
-  hd=x=>`<p style="grid-column:1/-1;margin:2px 0 0;font-size:12px;font-weight:700;color:var(--dim)">${x}</p>`;
+    return `<button class="trkC" data-kind="${t.real?'real':'virtual'}" data-v="${t.id}" aria-pressed="${t.id===TRK.id}" title="${t.desc}">${trkSvg(t)}<b>${nm}</b><span>${rg}</span><span class="trkL">약 ${trkShp(t).km}km · <i data-best="${t.id}">기록 없음</i></span></button>`;},
+  hd=(x,kind)=>`<p data-group="${kind}" style="grid-column:1/-1;margin:2px 0 0;font-size:12px;font-weight:700;color:var(--dim)">${x}</p>`;
  $('mPgH').insertAdjacentHTML('beforeend','<span id="trkCnt" hidden></span>');
- $('trkSel').innerHTML=hd('가상 서킷')+TRACKS.filter(t=>!t.real).map(btn).join('')+hd('실제 서킷 (실제 레이아웃·길이)')+TRACKS.filter(t=>t.real).map(btn).join('')+
+ $('trkSel').innerHTML=hd('가상 서킷','virtual')+TRACKS.filter(t=>!t.real).map(btn).join('')+hd('실제 서킷 (실제 레이아웃·길이)','real')+TRACKS.filter(t=>t.real).map(btn).join('')+
   `<p style="grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--dim)">실제 서킷 형상과 스파의 방호벽·자갈밭·관중석 위치: © OpenStreetMap contributors(ODbL, 서킷 형상은 mvoof/F1TrackDownloader 경유) · TUM racetrack-database(LGPL-3.0) · bacinger/f1-circuits(MIT)를 가공. 높낮이·출발선·피트 레인 일부: 2025·2026 F1 위치 데이터(TracingInsights, Apache-2.0)를 가공 — 높낮이는 부드럽게 다듬어 실제보다 완만한 곳이 있어요.</p>
   <div style="grid-column:1/-1;border-left:3px solid var(--team);background:#ffffff0b;padding:9px 12px;font-size:13px;line-height:1.5">
     <strong>차량 3D 모델 · © TheoDev</strong> &nbsp; CC BY 4.0<br>
@@ -8069,7 +8110,7 @@ function mApply(){const c=mMode==='champ',lock=c&&CH&&CH.rd<CH.list.length,n=$('
   if(c&&gameMode==='practice'){gameMode='race';saveLS('lightsout3d-mode','race');document.querySelectorAll('#modeSel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='race'?'true':'false'));}
   $('modeSel').querySelector('[data-v="practice"]').style.display=c?'none':'';$('chBox').closest('.mRow').style.display=c?'':'none';
   n.style.display=c?'':'none';n.textContent=lock?'대회 중에는 서킷이 정해져 있어요. 이번 라운드는 '+chTrk(CH.list[CH.rd]).name+'. 다른 서킷을 달리려면 일반 모드로 바꾸세요(대회 점수는 그대로 남아요).':(chLen>=TRACKS.length?'정규 일정 순서대로 달려요. 1라운드는 '+TRACKS[0].name+', 마지막에 자체 서킷 4곳을 달려요.':'지금 고른 서킷이 1라운드예요. 나머지 라운드는 무작위로 정해져요.');
-  $('trkSel').classList.toggle('chLock',!!lock);updStartBtn();updateMenuBest();chHome();}
+  $('trkSel').classList.toggle('chLock',!!lock);$('trackFilters').hidden=!!lock;updStartBtn();updateMenuBest();chHome();}
 // Changing circuit reloads the page (the track is built at load), so the next round starts from the menu after the reload.
 function chSave(){saveLS('lightsout3d-champ',CH?JSON.stringify(CH):'');}
 function chEnd(){CH=null;chSave();chMenu();}
