@@ -414,6 +414,11 @@ body.touch #toast{font-size:15px; white-space:normal; text-align:center; line-he
    it changes; in portrait a short note takes the pill's line for a moment (no fade there, so the two never overlap) */
 body.touch #toast{font-size:13px; font-weight:800; padding:4px 12px; border-radius:6px; background:rgba(9,11,15,.82); text-shadow:none; z-index:5}
 body.touch.ph-port #toast{font-size:12px; padding:3px 10px; transition:none}
+body.touch.ph-land.lapSide #toast.lap{
+  left:var(--lap-x)!important; top:var(--lap-y)!important; max-width:var(--lap-width)!important;
+  width:max-content; box-sizing:border-box; text-align:center; background:rgba(9,11,15,.92);
+  border-left:3px solid currentColor; padding:4px 6px; text-wrap:balance;
+}
 body.touch #toast.lap{font-size:12px; font-weight:700; padding:2px 9px; background:rgba(9,11,15,.42)}   /* 12-02: the lap-time note - smaller, the road shows through */
 body.touch #flag.tuck{visibility:hidden}
 body.touch #flag.pulse{animation:flagPulse .55s ease-in-out 4}
@@ -8055,6 +8060,14 @@ function layoutTouchHUD(){if(!isTouch)return;
   const C=(a,b)=>Math.round((a+b)/2)+'px';
   // 10-31: the dashboard only bounds the message row when it sits on the right under the timing panel - moved up over the
   // steering control (left), its left edge became the row's right end and the pit note was squeezed onto the tower
+  // Lap times belong with the timing panel. Other messages keep their shared row.
+  BC.toggle('lapSide',!port&&htr.width>0);
+  if(!port&&htr.width>0){
+    const st=$('toast').style;
+    st.setProperty('--lap-x',Math.round(htr.left+htr.width/2)+'px');
+    st.setProperty('--lap-y',Math.ceil(htr.bottom+4)+'px');
+    st.setProperty('--lap-width',Math.floor(htr.width)+'px');
+  }
   if(!port){const L=Math.max(twr.right,mr?mr.right:0)+10,Rf=tbr.left-10,Rm=Math.min(htr.left,hsr.left>W/2&&hsr.top<htr.bottom+80?hsr.left:1e9)-10;
     // v12j: 룸미러를 화면 맨 위 가운데로 올리고(실제 룸미러 자리), 메시지 줄을 그 아래로 내린다.
     // 예전에는 미러가 메시지 아래라서 가로로 든 휴대폰에서는 앞을 보는 자리 한가운데에 걸렸다.
