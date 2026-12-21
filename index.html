@@ -3858,6 +3858,39 @@ function monLayout(){
   L.water=(x,z)=>at(QR,x,z);L.sink=(x,z)=>at(SR,x,z);
   L.deepWater=(x,z)=>at(QR,x,z)&&at(QR,x+7,z)&&at(QR,x-7,z)&&at(QR,x,z+7)&&at(QR,x,z-7);   // at least 7 m out from the quay edge
   MONL=L;return L;}
+// Visual profiles only. Relief beyond the barriers is illustrative, never lap physics.
+// accent, canopy, distant silhouette, outer terrain rise (m), horizon scale, skyline position
+const VENUE={
+ melbourne:['#167a68','tent','lake',1,0.35,.22],
+ shanghai:['#b92c3e','wing','pearl',2,0.32,.53],
+ suzuka:['#2865af','arch','ridge',13,1.14,.67],
+ sakhir:['#cf2637','tent','minaret',6,.74,.28],
+ jeddah:['#17a7aa','wave','coast',0,.56,.18],
+ miami:['#08aeb0','tent','palms',0,.42,.83],
+ montreal:['#c7353c','open','bridge',2,.42,.73],
+ monaco:['#bd3343','open','terraces',0,1,.63],
+ barcelona:['#b83035','arch','serra',12,1.24,.8],
+ spielberg:['#2b6e5b','wing','alps',32,1.36,.66],
+ silverstone:['#204e8f','wing','hangar',3,.4,.52],
+ spa:['#246450','arch','pines',26,.87,.75],
+ hungaroring:['#b83343','wing','village',17,.95,.15],
+ zandvoort:['#ef651c','arch','dunes',11,.37,.44],
+ monza:['#ac2432','flat','park',2,.42,.83],
+ madring:['#e53b38','tent','expo',5,.54,.61],
+ baku:['#2399ac','flat','flame',0,.64,.22],
+ singapore:['#2458b1','flat','bay',0,.85,.71],
+ austin:['#a92835','wing','texas',13,.79,.38],
+ mexico:['#187d66','arch','volcano',2,1.48,.32],
+ interlagos:['#2866a8','wave','blocks',10,.89,.74],
+ vegas:['#cb4090','open','strip',1,.71,.36],
+ lusail:['#972f59','tent','doha',2,.3,.3],
+ yas:['#00a89d','wave','sails',1,.27,.77],
+ seoul:['#187bc9','wave','needle',8,1.15,.52],
+ harbor:['#008b90','flat','crane',0,.83,.6],
+ desert:['#bf5823','tent','mesa',13,1.33,.85],
+ alpine:['#2d6a8a','arch','snow',38,1.55,.79]
+};
+const [venueColor,canopy,landform,rise,horizonScale,sector]=VENUE[TRK.id];
 function buildHeights(renderer){
   HD.on=false;HD.dist=null;HD.cross=[];HDU.hdS.value.z=0;
   if(!TR.hasElev)return;
@@ -3906,6 +3939,12 @@ function buildHeights(renderer){
   const hm=new Float32Array(NN),dist=new Float32Array(NN);
   for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx,d=Math.sqrt(d0[k]),fa=farAt(x0+gx*cell,z0+gz*cell);dist[k]=d;
     if(sw[k]>0){const wf=smooth((d-14)/40),e=smooth((d-11)/9),near=d0[k]<1e11?nh[k]*(1-e)+(shw[k]/sw[k])*e:shw[k]/sw[k];hm[k]=near*(1-wf)+fa*wf;}else hm[k]=fa;
+    // Ease in relief behind the run-off. Keep the measured road, escape routes and pits.
+    if(rise&&d>100){
+      const x=x0+gx*cell,z=z0+gz*cell;
+      const ridge=.52+.24*Math.sin(x/88+sector*6)*Math.cos(z/102)+.2*Math.cos((x-z)/147);
+      hm[k]+=rise*smooth((d-100)/175)*ridge*smooth((Math.min(gx,gz,nx-1-gx,nz-1-gz)*cell)/140);
+    }
     if(nbk[k])hm[k]+=nbk[k]*(1-smooth((d-20)/26));}   // v13: a banked turn: the ground keeps the bank's height out past the barriers (an embankment), then eases back
   if(PIT&&PIT.Z){for(let r=-12;r<=PIT.Z+12;r++){const PS=pitSideR(Math.max(0,Math.min(PIT.Z,r))),i=wrap(PIT.E+r),q=P[i],t=T[i],ex=-t[1]*PS,ez=t[0]*PS,h=TR.H[i]+pitDv(i);   // (v12d: the side the lane is on)
       for(let o=HALF+1;o<=PIT.OFF+30;o+=cell*0.5){const gx=Math.round((q[0]+ex*o-x0)/cell),gz=Math.round((q[1]+ez*o-z0)/cell);if(gx<0||gz<0||gx>=nx||gz>=nz)continue;
@@ -4336,7 +4375,7 @@ function buildWorld(scene,renderer,opt){
       const u=x/W2;let h=hc[x];if(h!==h)h=hc[x]=base+amp*(0.55*fbm(u*6,seed,6,5,seed)+0.45*Math.pow(fbm(u*22,seed+3,22,4,seed+9),1.6));const yy=1-y/H2;
       if(yy>h)return [0,0,0,0];const d=(h-yy)/Math.max(0.05,h),n=fbm(u*60,yy*8,60,3,seed+5);
       const c=[0,1,2].map(k=>colTop[k]*(1-d)+colBot[k]*d+(n-0.5)*18);const e=Math.min(1,(h-yy)*H2/3);return [clamp8(c[0]),clamp8(c[1]),clamp8(c[2]),clamp8(255*e*haze)];},false);};
-   const mk=(tex,r,h,y)=>{tex.wrapS=THREE.RepeatWrapping;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,96,1,true),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.position.set(cx,y,cz);m.renderOrder=-1;scene.add(m);W.far.push(m.material);};
+   const mk=(tex,r,h,y)=>{h*=horizonScale;y*=horizonScale;tex.wrapS=THREE.RepeatWrapping;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,96,1,true),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.position.set(cx,y,cz);m.renderOrder=-1;scene.add(m);W.far.push(m.material);};
    if(TH==='forest'){mk(ring(2048,256,11,0.5,0.5,SS?[190,160,170]:[235,240,248],SS?[120,100,120]:[110,130,150],1),2400,700,300);mk(ring(2048,256,23,0.2,0.45,[40,60,50],[80,100,95],1),2200,380,150);}
    else if(TH==='desert'){mk(ring(2048,256,11,0.28,0.4,SS?[190,120,90]:[200,140,100],SS?[220,170,140]:[225,190,160],1),2500,380,140);mk(ring(2048,256,23,0.1,0.25,[160,95,60],[200,150,110],1),2350,220,80);}
    else if(ML){   // Monaco: steep hills behind the town on the land side (south-west), open sea on the other side
@@ -4346,7 +4385,7 @@ function buildWorld(scene,renderer,opt){
        const c=town?[205+30*n,190+26*n,170+20*n]:[98+40*d+30*(n-0.5),112+34*d+26*(n-0.5),96+30*d+20*(n-0.5)];
        return [clamp8(c[0]*(SS?1.05:1)),clamp8(c[1]*(SS?0.9:1)),clamp8(c[2]*(SS?0.82:1)),clamp8(255*Math.min(1,(h-yy)*85))];},false);
      mk(hill,2300,700,250);}
-   else if(TH==='city'){const sky=pixTex(2048,256,(x,y)=>{const b=Math.floor(x/14),h=0.18+0.55*Math.pow(hash2(b,0,91),2)+(hash2(b,1,92)<0.08?0.25:0),yy=1-y/256;if(yy>h)return [0,0,0,0];const win=(x%14<10)&&((y>>3)%2)&&hash2(x>>2,y>>3,93)<0.35;if(NT)return win?[235,200,140,255]:[16,18,26,255];const v=win?(SS?200:150):(SS?95:120);return [clamp8(v*0.95),clamp8(v),clamp8(v*1.1),255];},false);mk(sky,2300,500,200);if(NT)W.far[W.far.length-1].userData.nightLit=true;   // (night: lit windows in a dark skyline)
+   else if(TH==='city'){const sky=pixTex(2048,256,(x,y)=>{const b=Math.floor(x/(10+Math.floor(sector*9))),h=0.11+0.45*Math.pow(hash2(b,0,91+Math.floor(sector*100)),2)+(hash2(b,1,92)<0.08?0.25:0),yy=1-y/256;if(yy>h)return [0,0,0,0];const win=(x%14<10)&&((y>>3)%2)&&hash2(x>>2,y>>3,93)<0.35;if(NT)return win?[235,200,140,255]:[16,18,26,255];const v=win?(SS?200:150):(SS?95:120);return [clamp8(v*0.95),clamp8(v),clamp8(v*1.1),255];},false);mk(sky,2300,500,200);if(NT)W.far[W.far.length-1].userData.nightLit=true;   // (night: lit windows in a dark skyline)
 mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
    else{mk(ring(2048,256,11,0.35,0.55,SS?[150,120,130]:[150,170,192],SS?[205,160,140]:[178,194,210],1),2500,420,150);
    mk(ring(2048,256,23,0.12,0.4,SS?[70,62,66]:[98,122,112],SS?[150,120,110]:[140,160,160],1),2350,260,90);}}
@@ -4475,7 +4514,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   function stand(i,side,len,tiers,seatCol,off){off=off||6;   // off: metres behind the barrier
     const g=new THREE.Group(),lim=side>0?TR.LP[i]:TR.LN[i],f=frameAt(i,side*(lim+off));g.position.set(f.x,0,f.z);g.rotation.y=f.rot;g.userData.stand={i,side,len,depth:tiers*1.5+0.5,off};g.userData.batch=true;
     const TD=1.5,RS=1.0,H0=1.2,depth=tiers*TD,top=H0+tiers*RS,face=side>0?Math.PI:0;
-    const st=seatTex(seatCol||'#1f55c8');st.repeat.set(len/4,1);const seatM=new THREE.MeshStandardMaterial({map:st,roughness:0.8});
+    const st=seatTex(len>=78?venueColor:seatCol||'#1f55c8');st.repeat.set(len/4,1);const seatM=new THREE.MeshStandardMaterial({map:st,roughness:0.8});
     // stepped concrete body (solid)
     const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(0,H0);for(let k=0;k<tiers;k++){shape.lineTo(k*TD+0.001,H0+k*RS);shape.lineTo((k+1)*TD,H0+k*RS);if(k<tiers-1)shape.lineTo((k+1)*TD,H0+(k+1)*RS);}shape.lineTo(depth,top+0.8);shape.lineTo(depth+0.4,top+0.8);shape.lineTo(depth+0.4,0);shape.lineTo(0,0);
     const sg=new THREE.ExtrudeGeometry(shape,{depth:len,bevelEnabled:false});sg.translate(0,0,-len/2);sg.rotateY(side>0?-Math.PI/2:Math.PI/2);
@@ -4483,22 +4522,67 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     for(let k=0;k<tiers;k++){const y=H0+k*RS,z0=side*(k*TD);
       const seat=new THREE.Mesh(new THREE.PlaneGeometry(len,0.5),seatM);seat.rotation.y=face;seat.position.set(0,y+0.25,z0+side*(TD*0.55));g.add(seat);
       // v12h: the crowd rows share three materials (one per crowd texture); each row's tiling and random start is in its UVs
-      const pg=new THREE.PlaneGeometry(len,1.05),uvA=pg.attributes.uv,ox=Math.random(),rx=len/18;for(let q=0;q<uvA.count;q++)uvA.setX(q,uvA.getX(q)*rx+ox);
-      const pp=new THREE.Mesh(pg,crowdM[k%3]);pp.rotation.y=face;pp.position.set(0,y+0.5,z0+side*(TD*0.45));g.add(pp);}
+      const rows=Math.max(3,Math.round(len/18)),pieces=[],ox=Math.random();
+      for(let j=0;j<rows;j++){
+        const piece=new THREE.PlaneGeometry(len/rows-1.24,1.15),uv=piece.attributes.uv;
+        piece.translate((j+.5)*len/rows-len/2,0,0);
+        for(let q=0;q<uv.count;q++)uv.setX(q,uv.getX(q)*(len/rows-1.24)/18+ox+j*.37);
+        pieces.push(piece);
+      }
+      const pg=mergeGeos(pieces);
+      const pp=new THREE.Mesh(pg,crowdM[k%3]);pp.rotation.y=face;pp.position.set(0,y+0.59,z0+side*(TD*0.22));g.add(pp);}
     // front fascia boards
     const fbM=new THREE.MeshStandardMaterial({map:fascia(len),roughness:0.5});if(NT){fbM.emissiveMap=fbM.map;fbM.emissive.set(0xffffff);fbM.emissiveIntensity=0.5;}   // (night: LED boards)
     const fb=new THREE.Mesh(new THREE.PlaneGeometry(len,1.1),fbM);fb.rotation.y=face;fb.position.set(0,H0-0.55,-side*0.02);g.add(fb);
     // cantilever roof + trusses + columns
-    const RH=top+6.5;
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(len+3,0.3,depth+6),roofM);roof.position.set(0,RH,side*(depth/2-1.5));roof.rotation.x=side*0.06;roof.castShadow=true;g.add(roof);
-    for(let x=-len/2;x<=len/2+0.1;x+=len/Math.max(3,Math.round(len/18))){
-      const col=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.35,RH+0.5,10),steelM);col.position.set(x,(RH+0.5)/2,side*(depth+0.8));g.add(col);
-      const tr=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.9,depth+6),steelM);tr.position.set(x,RH-0.55,side*(depth/2-1.5));tr.rotation.x=side*0.06;g.add(tr);
-      const br=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,Math.hypot(depth*0.6,5),6),steelM);br.position.set(x,RH-2.5,side*(depth*0.7));br.rotation.x=side*Math.atan2(depth*0.6,5);g.add(br);}
-    // flags on the roof edge
-    for(let x=-len/2+4;x<len/2;x+=12){const fp=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,3,5),steelM);fp.position.set(x,RH+1.6,-side*1.4);g.add(fp);
-      const fl=new THREE.Mesh(tintGeo(new THREE.PlaneGeometry(1.6,1),new THREE.Color(SHIRTS[Math.floor(Math.random()*SHIRTS.length)])),flagVC);fl.position.set(x+0.8,RH+2.6,-side*1.4);g.add(fl);(W.flags=W.flags||[]).push(fl);}
-    // side walls (concrete ends)
+    // Offset the spectator rows in front of the concrete risers. Keep aisles free.
+    const RH=top+6.5,main=len>=78,covered=canopy!=='open'&&(main||canopy==='flat'||canopy==='arch'||TRK.gs);
+    const bays=Math.max(3,Math.round(len/18)),span=len/bays;
+    const accent=new THREE.MeshStandardMaterial({color:venueColor,roughness:.48});
+    const block=(w,h,d,x,y,z,mat,angle=0)=>{
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,side*z);m.rotation.z=angle;g.add(m);return m;};
+    const lift=u=>canopy==='wave'?1.65*Math.sin(u*2*Math.PI):canopy==='arch'?2.5*Math.sin(u*Math.PI):canopy==='wing'?Math.abs(u-.45)*5:0;
+    if(covered){
+      const parts=canopy==='tent'?bays*2:bays;
+      const height=j=>RH+(canopy==='tent'?(j%2?2.55:0):lift(j/parts));
+      for(let j=0;j<parts;j++){
+        const dx=len/parts,x=(j+.5)*dx-len/2,y=(height(j)+height(j+1))/2;
+        const a=Math.atan2(height(j+1)-height(j),dx),w=dx/Math.cos(a)+.08;
+        const slab=block(w,.32,depth+6,x,y,depth/2-1.5,roofM,a);slab.castShadow=true;
+        block(w,.68,.22,x,y-.16,-4.5,accent,a);
+        block(w,.12,.25,x,y-.52,-4.5,roofM,a);
+        block(w,.25,.36,x,y-1,depth+.7,steelM,a);
+      }
+      for(let j=0;j<=bays;j++){
+        const x=-len/2+j*span,h=height(canopy==='tent'?2*j:j);
+        block(.52,h,.52,x,h*.5,depth+.75,steelM);
+        block(.38,.6,depth+6,x,h-.42,depth/2-1.5,steelM);
+        const strut=block(.22,.24,Math.hypot(depth*.7,4.5),x,h-2.65,depth*.65+.6,steelM);
+        strut.rotation.x=side*Math.atan2(4.5,depth*.7);
+      }
+    }
+    if(main){
+      // Rear hospitality gallery with recessed tinted windows and balcony rails.
+      const glass=new THREE.MeshStandardMaterial({color:0x284456,metalness:.52,roughness:.23,emissive:NT?0x885532:0x071019});
+      block(len,3.9,3.8,0,top+1.9,depth+2.4,glass);
+      for(let k=0;k<=bays*3;k++)block(.17,3.9,.28,-len/2+k*span/3,top+1.9,depth+.38,roofM);
+      block(len,.48,4.7,0,top+3.98,depth+2.1,roofM);
+      block(len,.64,.38,0,top+.52,depth+.22,accent);
+      block(len,.09,.11,0,top+1.22,depth+.12,steelM);
+    }
+    for(let j=1;j<bays;j++){
+      const x=-len/2+j*span;
+      for(let k=0;k<tiers;k++){
+        block(1.18,.12,TD,x,H0+k*RS+.05,k*TD+TD*.5,concM);
+        block(1.18,.09,.12,x,H0+k*RS+.1,k*TD,accent);
+      }
+    }
+    for(let j=0;j<bays;j++){
+      const x=-len/2+(j+.5)*span,y=covered?RH+lift((j+.5)/bays)+(canopy==='tent'?2.55:0):top+4.35;
+      const z=covered?-1.4:depth+1;
+      block(.08,3,.08,x,y+1.45,z,steelM);
+      const fl=new THREE.Mesh(tintGeo(new THREE.PlaneGeometry(1.85,1.1),new THREE.Color(j%2?venueColor:'#f1f4fa')),flagVC);
+      fl.position.set(x+.92,y+2.45,side*z);g.add(fl);(W.flags=W.flags||[]).push(fl);}
     for(const e of[-1,1]){const w=new THREE.Mesh(new THREE.ShapeGeometry(shape),concM);w.rotation.y=side>0?-Math.PI/2:Math.PI/2;w.position.set(e*len/2,0,0);if(e<0)w.scale.x=1;g.add(w);}
     // v11g: the back is clad (ribbed panels between steel columns, a banner band on top) - it was one blank white wall
     {const bt=standBackT.clone();bt.needsUpdate=true;bt.repeat.set(len/16,1);const bw=new THREE.Mesh(new THREE.PlaneGeometry(len,top+0.8),new THREE.MeshStandardMaterial({map:bt,roughness:0.8,metalness:0.2}));
