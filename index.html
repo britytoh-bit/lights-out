@@ -2862,13 +2862,16 @@ function crashKick(race,c,ix,iz,off,vn){const ca=Math.cos(c.a),sa=Math.sin(c.a),
   if(c.va!=null&&c.spd>=0&&!c.pit){const wx=Math.cos(c.va)*c.spd+ix,wz=Math.sin(c.va)*c.spd+iz,sp=Math.hypot(wx,wz);c.spd=sp;if(sp>0.01)c.va=Math.atan2(wz,wx);c.r=(c.r||0)+dr;return;}
   const h=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,ch=Math.cos(h),sh=Math.sin(h),al=ix*ch+iz*sh;c.spd=Math.max(0,c.spd+al);c.px+=Math.max(-8,Math.min(8,(ix-al*ch)*0.7));c.pz+=Math.max(-8,Math.min(8,(iz-al*sh)*0.7));
   if(!c.isP&&!c.pit&&!race.form&&race.dmg!=='off'&&vn>=8&&Math.abs(dr)>1.2&&c.spd>12&&!(c.spunT>0)){c.spunT=0.9+Math.abs(dr)*0.3;c.spunR=dr*1.6;c.spunV=h;}}
+// Fill the gaps along AI sidepods without changing player contact geometry.
+const CONTACT_OFFSETS=[-1.6,0,1.6], AI_CONTACT_OFFSETS=[-1.6,-0.8,0,0.8,1.6];
 function collide(race){
   const cs=race.cars;
   for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){
     const a=cs[i],b=cs[j];if(a.gone||b.gone||a.inGarage||b.inGarage)continue;if(!!a.pit!==!!b.pit&&!onRamp(a)&&!onRamp(b))continue;if(Math.abs(a.x-b.x)>7||Math.abs(a.z-b.z)>7)continue;{const di=Math.abs(a.idx-b.idx);if(Math.min(di,N-di)>60&&!a.pit&&!b.pit)continue;}
     if(a.pit&&b.pit&&(a.pit.state==='stop'||b.pit.state==='stop'||a.pit.state==='garage'||b.pit.state==='garage'))continue;let done=false;
     // v13j: a middle disc too - with two at +-1.6 the sidepods were hollow and cars side by side slid through each other
-    for(const sa of[-1.6,0,1.6]){if(done)break;for(const sb of[-1.6,0,1.6]){
+    const discs=a.isP||b.isP?CONTACT_OFFSETS:AI_CONTACT_OFFSETS;
+    for(const sa of discs){if(done)break;for(const sb of discs){
       const ax=a.x+Math.cos(a.a)*sa,az=a.z+Math.sin(a.a)*sa,bx=b.x+Math.cos(b.a)*sb,bz=b.z+Math.sin(b.a)*sb,dx=bx-ax,dz=bz-az,d=Math.hypot(dx,dz);
       if(d>0.001&&d<2.1){const nx=dx/d,nz=dz/d,ov=(2.1-d)/2;a.x-=nx*ov;a.z-=nz*ov;b.x+=nx*ov;b.z+=nz*ov;a.jx=(a.jx||0)-nx*ov;a.jz=(a.jz||0)-nz*ov;b.jx=(b.jx||0)+nx*ov;b.jz=(b.jz||0)+nz*ov;a.px-=nx*2.5;a.pz-=nz*2.5;b.px+=nx*2.5;b.pz+=nz*2.5;
         const ha=a.va!=null?a.va:a.spunT>0?a.spunV:a.a,hb=b.va!=null?b.va:b.spunT>0?b.spunV:b.a,ta=T[a.idx],tb=T[b.idx],sg=b.lat>=a.lat?1:-1,ua=(Math.sin(ha)*ta[0]-Math.cos(ha)*ta[1])*a.spd*sg,ub=-(Math.sin(hb)*tb[0]-Math.cos(hb)*tb[1])*b.spd*sg,clo=Math.max(0,ua+ub),rel=Math.max(0,(Math.cos(ha)*a.spd-Math.cos(hb)*b.spd)*nx+(Math.sin(ha)*a.spd-Math.sin(hb)*b.spd)*nz),inl=Math.abs(nx*ta[0]+nz*ta[1])>0.7,back=gapTo(a,b)>0?a:b,front=back===a?b:a;colJudge(race,a,b,sa,sb,rel,clo,ua,ub,nx,nz);   // 11-05: rel is how fast the two really close along the contact: a graze between cars at different speeds is small, a nose into a side is not
