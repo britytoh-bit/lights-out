@@ -7240,7 +7240,11 @@ function trkRec(){const box=$('trkSel');if(!box)return;let n=0;
   hd=x=>`<p style="grid-column:1/-1;margin:2px 0 0;font-size:12px;font-weight:700;color:var(--dim)">${x}</p>`;
  $('mPgH').insertAdjacentHTML('beforeend','<span id="trkCnt" hidden></span>');
  $('trkSel').innerHTML=hd('가상 서킷')+TRACKS.filter(t=>!t.real).map(btn).join('')+hd('실제 서킷 (실제 레이아웃·길이)')+TRACKS.filter(t=>t.real).map(btn).join('')+
-  `<p style="grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--dim)">실제 서킷 형상과 스파의 방호벽·자갈밭·관중석 위치: © OpenStreetMap contributors(ODbL, 서킷 형상은 mvoof/F1TrackDownloader 경유) · TUM racetrack-database(LGPL-3.0) · bacinger/f1-circuits(MIT)를 가공. 높낮이·출발선·피트 레인 일부: 2025·2026 F1 위치 데이터(TracingInsights, Apache-2.0)를 가공 — 높낮이는 부드럽게 다듬어 실제보다 완만한 곳이 있어요. 차량 3D 모델: “F1 Generic 2022” © TheoDev(CC BY 4.0)를 가공 — 바퀴·날개·로고를 빼고 가볍게 줄였어요.</p>`;}
+  `<p style="grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--dim)">실제 서킷 형상과 스파의 방호벽·자갈밭·관중석 위치: © OpenStreetMap contributors(ODbL, 서킷 형상은 mvoof/F1TrackDownloader 경유) · TUM racetrack-database(LGPL-3.0) · bacinger/f1-circuits(MIT)를 가공. 높낮이·출발선·피트 레인 일부: 2025·2026 F1 위치 데이터(TracingInsights, Apache-2.0)를 가공 — 높낮이는 부드럽게 다듬어 실제보다 완만한 곳이 있어요.</p>
+  <div style="grid-column:1/-1;border-left:3px solid var(--team);background:#ffffff0b;padding:9px 12px;font-size:13px;line-height:1.5">
+    <strong>차량 3D 모델 · © TheoDev</strong> &nbsp; CC BY 4.0<br>
+    <span style="color:var(--dim)">바퀴·날개·로고를 빼고 가볍게 줄였어요. · CREDITS.txt</span>
+  </div>`;}
 /* 11-16 S3: 팀 칸 = 색 막대(.sw, 위 주색·아래 보조색) / 이름 / 「#번호 · 동료 ○○」(번호는 그 팀을 고르면 내 번호 - 리버리에서 바꾼 번호 먼저). 머리에 「팀마다 차 성능은 같아요」(makeRace에서 AI 빠르기는 DIFF 범위 무작위, teamIdx는 내 자리만) */
 const teamNo=i=>'#'+((LIVC[i]&&LIVC[i].num)||i*2+2);
 $('teamSel').innerHTML=TEAMS.map((t,i)=>`<button data-v="${i}" aria-pressed="${i===teamSel}"><span class="sw" style="background:linear-gradient(${t.p} 0 50%,${t.s} 50%)"></span><b>${t.name}</b><span class="tmS"><i class="tmN">${teamNo(i)}</i> · 동료 ${t.d[1][0]}</span></button>`).join('');
@@ -9737,6 +9741,9 @@ if(!window.__NOBOOT){introStart();const go=()=>{if(!go.d){go.d=1;setTimeout(boot
 <script>
 /* installed web app: offline cache and automatic updates (sw.js). A new version is applied while the menu is showing, never during a race. */
 (function(){
+  const cap=window.Capacitor;
+  if(cap&&((typeof cap.isNativePlatform==='function'&&cap.isNativePlatform())||
+    (typeof cap.getPlatform==='function'&&['ios','android'].includes(cap.getPlatform()))))return;
   if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
   var had=!!navigator.serviceWorker.controller,pend=false;
   function apply(){ if(typeof state==='undefined'||state==='menu'){location.reload();return true;} return false; }
