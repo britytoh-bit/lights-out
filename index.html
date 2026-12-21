@@ -7099,9 +7099,9 @@ function buildSteeringWheel(kit,c){
    sh.lineTo(0.052,-0.084);sh.quadraticCurveTo(0,-0.096,-0.052,-0.084);sh.lineTo(-0.096,-0.068);sh.quadraticCurveTo(-0.119,-0.058,-0.12,-0.036);sh.lineTo(-0.12,0.044);sh.quadraticCurveTo(-0.118,0.062,-0.098,0.062);
    const b=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:0.026,bevelEnabled:true,bevelSize:0.005,bevelThickness:0.005,bevelSegments:3}),kit.carbonM);b.rotation.y=Math.PI/2;b.position.x=-0.0135;g.add(b);}
   // grips: rubber, oval section, tops leaning out a little
-  const rubM=std({color:0x16171a,roughness:0.97}),accM=std({color:lin(acc),roughness:0.35,metalness:0.15});
-  const gripG=new THREE.LatheGeometry([[0.006,-0.078],[0.017,-0.074],[0.025,-0.06],[0.028,-0.035],[0.028,0],[0.026,0.03],[0.023,0.05],[0.016,0.064],[0.005,0.07]].map(p=>new THREE.Vector2(p[0],p[1])),18);
-  for(const s of[-1,1]){const gr=add(gripG,rubM,-0.004,-0.004,s*0.146);gr.scale.set(1.15,1,0.85);gr.rotation.x=s*0.1;add(new THREE.CylinderGeometry(0.0262,0.0262,0.01,18),accM,0,0.045,0,gr);}
+  const rubM=std({color:0x08090a,roughness:0.97}),accM=std({color:lin(acc),roughness:0.35,metalness:0.15});
+  const gripG=new THREE.LatheGeometry([[0,-.077],[.016,-.074],[.024,-.067],[.027,-.058],[.025,-.048],[.027,-.034],[.028,0],[.025,.03],[.024,.042],[.026,.053],[.023,.061],[.016,.066],[0,.067]].map(p=>new THREE.Vector2(p[0],p[1])),18);
+  for(const s of[-1,1]){const gr=add(gripG,rubM,-0.004,-0.004,s*0.146);gr.scale.set(1.15,1,0.85);gr.rotation.x=s*0.1;add(new THREE.CylinderGeometry(0.0249,0.0254,0.003,24),accM,0,0.045,0,gr);}
   // display pod, screen, shift lights, a team-colour line under the screen
   add(new THREE.BoxGeometry(0.014,0.104,0.152),std({color:0x0b0c0e,roughness:0.5,metalness:0.2}),face-0.006,0.014,0);
   const dc=mkCanvas(512,256),dt=texFrom(dc);dt.anisotropy=4;
@@ -7126,11 +7126,11 @@ function buildSteeringWheel(kit,c){
     const a=(i-0.5)*0.9,t=add(tickG,tickM,face-0.0098,y+0.0055*Math.cos(a),z+0.0055*Math.sin(a));t.rotation.x=a;});
   add(mergeGeosC(rrs),std({vertexColors:true,roughness:0.4}),0,0,0);
   const arms=[];
-  {const gloveM=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.85}),cuffM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.7),roughness:0.8}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
+  {const gloveM=new THREE.MeshStandardMaterial({color:0x101215,roughness:0.94}),cuffM=new THREE.MeshStandardMaterial({color:0x08090b,roughness:0.88}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
    // v15: gloves that hold the grips (they were two blobs): four fingers curl round the outside of the grip to the back, where the
    // paddles are; the thumb lies along the front of the faceplate by the top buttons; the back of the hand runs into the cuff (team
    // colour). Built round the grip's own axis and tilt, all in the wheel group g, so they turn with the wheel. One mesh for both hands.
-   const hd=[];
+   const hd=[],seams=[],pads=[];
    for(const s of[-1,1]){const T=gg=>gg.rotateX(s*0.1).translate(-0.004,-0.004,s*0.146),el=(rx,ry,rz,x,y,z,ay)=>new THREE.SphereGeometry(1,12,9).scale(rx,ry,rz).rotateY(ay||0).translate(x,y,s*z);
      [[0.025,0.0084,0.88],[0.0075,0.0088,0.94],[-0.0105,0.0085,0.92],[-0.027,0.0076,0.84]].forEach(([y,tb,ar])=>{   // index .. little finger
        const rg=y>0?0.028-0.002*y/0.03:0.028,Rx=rg*1.15+tb,Rz=rg*0.85+tb,Rm=(Rx+Rz)/2,a1=1.92,a0=a1-ar*Math.PI;   // from the knuckles (~110 deg, outside) round the back
@@ -7138,12 +7138,22 @@ function buildSteeringWheel(kit,c){
        const at=(t,r)=>new THREE.SphereGeometry(r,8,6).translate(Rx*Math.cos(t),y,s*Rz*Math.sin(t));
        hd.push(T(f),T(at(a0,tb)),T(at(1.66,tb*1.18)));});
      hd.push(T(el(0.017,0.03,0.019,-0.036,0.004,0.004,0)));   // the ball of the thumb on the driver's side of the grip
-     {const th=[[-0.04,0.022,0.004,0.0105],[-0.036,0.04,-0.016,0.0094],[-0.031,0.045,-0.035,0.0086]];   // thumb: base, knuckle, tip (resting on the faceplate)
-      for(let k=0;k<3;k++){const [x,y,z,r]=th[k];hd.push(T(new THREE.SphereGeometry(r,8,6).translate(x,y,s*z)));if(k)hd.push(T(rod(th[k-1].slice(0,3).map((v,j)=>j===2?s*v:v),[x,y,s*z],r,7)));}}
-     hd.push(T(el(0.05,0.038,0.0155,-0.038,-0.001,0.033,s*0.12)));   // back of the hand, on the outside of the grip
-     const cf=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.042,0.05,14),cuffM);cf.rotation.z=Math.PI/2;cf.rotation.y=s*0.35;cf.position.set(-0.095,-0.02,s*0.17);g.add(cf);
+     // The thumb bends around the inner shoulder, separate from the index finger.
+     const tube=(pts,r,n=12)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new THREE.Vector3(x,y,s*z))),n,r,9,false);
+     const th=[[-.047,.008,.014],[-.042,.024,.003],[-.038,.033,-.011],[-.032,.039,-.024],[-.024,.041,-.033]];
+     hd.push(T(tube(th,.011)),T(el(.0108,.011,.011,-.024,.041,-.033,0)));
+     hd.push(T(el(.049,.038,.022,-.038,-.001,.028,s*.12)));
+     pads.push(T(el(.034,.028,.012,-.043,.001,.042,s*.16)));
+     seams.push(T(tube([[-.068,.021,.032],[-.053,.032,.021],[-.041,.04,.001],[-.033,.047,-.016],[-.024,.05,-.031]],.00115)));
+     for(let j=0;j<4;j++){
+       const y=.025-j*.017;
+       pads.push(T(el(.016,.0075,.009,-.013,y,.033,0)));
+       seams.push(T(tube([[-.027,y-.006,.042],[-.013,y-.006,.04],[.004,y-.006,.032]],.00065,6)));
+     }
+     const band=(r,h,x,mat)=>{const m=add(new THREE.CylinderGeometry(r,r+.001,h,24),mat,x,-.02,s*.17);m.rotation.z=Math.PI/2;m.rotation.y=s*.35;};
+     band(.038,.043,-.095,cuffM);band(.039,.0025,-.104,accM);band(.0388,.001,-.099,accM);
      const ag=new THREE.CylinderGeometry(0.034,0.044,1,14);ag.translate(0,0.5,0);const am=new THREE.Mesh(ag,suitM);am.userData.s=s;arms.push(am);}
-   g.add(new THREE.Mesh(mergeGeos(hd),gloveM));}
+   g.add(new THREE.Mesh(mergeGeos(hd),gloveM),new THREE.Mesh(mergeGeos(pads),cuffM),new THREE.Mesh(mergeGeos(seams),accM));}
   col.position.set(0.1,isTouch?0.63:0.66,0);col.scale.setScalar(0.8);col.rotation.z=-0.28;   // phones: a little lower, under the speed panel
   mergeStaticParts(g);   // v12h: the static parts that share a material become one mesh each (the wheel: ~49 draw calls -> 14)
   const SWo={g,col,leds,ledIM,dc,dt,last:'',acc:0,lastG:'',lastL:false,accC:acc,arms};
