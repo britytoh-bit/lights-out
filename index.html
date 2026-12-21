@@ -4390,6 +4390,58 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
    else{mk(ring(2048,256,11,0.35,0.55,SS?[150,120,130]:[150,170,192],SS?[205,160,140]:[178,194,210],1),2500,420,150);
    mk(ring(2048,256,23,0.12,0.4,SS?[70,62,66]:[98,122,112],SS?[150,120,110]:[140,160,160],1),2350,260,90);}}
 
+  // One transparent, locally drawn silhouette strip per venue. A visual cue, not a survey.
+  // Cylinder UV increases from +Z towards +X. Place the vignette beyond the pit straight.
+  {
+    const cv=mkCanvas(1024,256),p=cv.getContext('2d'),night=NT;
+    const ink=night?'#151d30':SS?'#896e74':'#627c90',lit=night?'#ffd88a':SS?'#e3ac88':'#bdd4dc';
+    const rect=(x,y,w,h,c=ink)=>{p.fillStyle=c;p.fillRect(x,256-y-h,w,h);};
+    const path=(pts,col=ink)=>{p.beginPath();for(const [x,y] of pts)p.lineTo(x,256-y);p.closePath();p.fillStyle=col;p.fill();};
+    const dot=(x,y,r,c=ink)=>{p.fillStyle=c;p.beginPath();p.arc(x,256-y,r,0,Math.PI*2);p.fill();};
+    const seed=Math.round(100*sector),rnd=i=>hash2(i,seed,57);
+    const tower=(x,h,w)=>{
+      rect(x,0,w,h);rect(x,h-2,w,2,lit);rect(x,0,w*.23,h,night?'#23293a':'#8ba2ad');
+      for(let j=38;j<h-4;j+=6)for(let k=2;k<w-2;k+=5)if(rnd(x+j+k)>.52)rect(x+k,j,3,2,lit);
+    };
+    const woods=['alps','snow','pines','park','ridge','serra','volcano','dunes','village','mesa'].includes(landform);
+    const peak=landform==='volcano'?215:landform==='mesa'?155:landform==='dunes'?80:landform==='park'?93:184;
+    if(woods){
+      const crest=x=>38+Math.sin(Math.PI*x/1024)*(peak-38)*(.65+.15*Math.sin(x/98+seed)+.14*Math.cos(x/36)+.06*rnd(x));
+      for(let x=0;x<1024;x+=2){const y=crest(x);rect(x,0,2,y,night?ink:landform==='mesa'?'#b68360':landform==='dunes'?'#cabb8d':'#758e92');
+        if(landform==='snow'&&y>132)rect(x,y-(y-132)*.63,2,(y-132)*.63,lit);
+        if(!['mesa','dunes'].includes(landform)){const h=y*.55+12*rnd(x+5);path([[x-6,0],[x,h],[x+6,0]],night?ink:'#526f6b');}}
+      if(landform==='volcano')path([[270,35],[448,146],[497,207],[528,207],[578,152],[710,35]]);
+      if(landform==='mesa')path([[170,30],[240,104],[296,109],[322,182],[418,182],[445,115],[556,111],[599,33]],'#af7858');
+      if(landform==='village'||landform==='alps')for(let x=340;x<730;x+=31){const h=55+15*rnd(x);rect(x,0,28,h,lit);path([[x-3,h],[x+14,h+12],[x+31,h]],'#945f53');}
+    }else{
+      const urban=['blocks','strip','coast','bay','terraces','lake','pearl','doha','needle','flame'].includes(landform);
+      for(let x=20;x<980;){const w=12+Math.floor(rnd(x)*27),h=25+Math.sin(Math.PI*x/1024)*(urban?106:46)*(.25+.75*rnd(x+2));tower(x,h,w);x+=w+Math.round(rnd(x+5)*13);}
+      if(['needle','pearl','minaret','texas'].includes(landform)){
+        rect(508,25,8,162);rect(511,180,2,58,lit);dot(512,238,2,'#ff5540');
+        if(landform==='pearl'){dot(512,112,24);dot(512,183,15);}
+        else{rect(494,166,36,18);rect(491,182,42,4,lit);rect(494,170,36,3,lit);}
+      }else if(landform==='bay'){
+        for(let x=395;x<665;x+=100)tower(x,163,58);
+        path([[360,183],[690,183],[659,164],[381,164]],lit);
+      }else if(landform==='flame'){
+        for(const [x,h] of [[411,162],[468,204],[530,171]]){p.fillStyle=ink;p.beginPath();p.moveTo(x,235);p.quadraticCurveTo(x-25,256-h,x+42,256-h);p.quadraticCurveTo(x+23,276-h,x+49,235);p.fill();}
+      }else if(landform==='strip'){
+        for(let j=0;j<6;j++){const x=322+j*68,h=119+48*rnd(j);tower(x,h,60);rect(x,h-7,60,5,j%2?'#fc6493':'#76dffe');}
+      }else if(landform==='bridge'||landform==='crane'){
+        for(const x of [330,630]){rect(x,0,8,155);if(landform==='crane'){rect(x-42,145,187,6);rect(x+110,95,2,52);}else for(let j=-4;j<=4;j++)path([[x,144],[x+j*35,69],[x+j*35+3,69]],lit);}
+        if(landform==='bridge')rect(135,65,710,7);
+      }else if(['sails','expo','hangar'].includes(landform)){
+        for(let x=290;x<720;x+=95)path([[x,50],[x+76,landform==='sails'?148:105],[x+95,50]],lit);
+      }else if(landform==='palms'){
+        for(let x=250;x<800;x+=63){const h=85+rnd(x)*55;rect(x,0,4,h);for(let j=-2;j<=2;j++)path([[x,h],[x+j*10,h+16],[x+j*18,h-7]]);}
+      }
+    }
+    const fade=p.createLinearGradient(0,0,1024,0);fade.addColorStop(0,'transparent');fade.addColorStop(.14,'white');fade.addColorStop(.86,'white');fade.addColorStop(1,'transparent');p.globalCompositeOperation='destination-in';p.fillStyle=fade;p.fillRect(0,0,1024,256);
+    const r=2050,az=Math.atan2(P[0][0]+T[0][0]*r-cx,P[0][1]+T[0][1]*r-cz)+(sector-.5)*.62;
+    const mat=new THREE.MeshBasicMaterial({map:texFrom(cv),side:THREE.BackSide,transparent:true,opacity:NT ? .96 : .83,depthWrite:false,fog:false});
+    const band=new THREE.Mesh(new THREE.CylinderGeometry(r,r,488,36,1,true,az-.5,1),mat);
+    band.position.set(cx,TR.H[0]+186,cz);band.renderOrder=-.5;scene.add(band);mat.userData.nightLit=true;mat.userData.baseOpacity=mat.opacity;W.far.push(mat);
+  }
   if(NT)for(const m of W.far)if(!m.userData.nightLit)m.color.setRGB(0.07,0.08,0.11);   // v12e: the far hills and dunes are dark shapes against the night sky
   // ---- theme helpers: water, pit exclusion, city, desert rocks ----
   W.inWater=ML?ML.water:TH==='city'?(x,z)=>z>bz1+100:null;
@@ -9481,7 +9533,7 @@ function syncRaceControl(dt){
    SPRV+=(sT-SPRV)*Math.min(1,dt*(sT>SPRV?3:1));if(SPRV>0.005){scene.fog.near*=1-0.7*SPRV;scene.fog.far*=1-0.45*SPRV;}}
   if(W.sky){const u=W.sky.material.uniforms;u.turbidity.value=W.skyT+(18-W.skyT)*rain;u.rayleigh.value=W.skyR+(0.25-W.skyR)*rain;u.mieCoefficient.value=W.skyM+(0.03-W.skyM)*rain;if(u.skyGain)u.skyGain.value=W.skyG+(0.45-W.skyG)*rain;}
   if(W.clouds){const u=W.clouds.uniforms;u.time.value+=dt;u.cover.value=W.cover0+(0.98-W.cover0)*Math.min(1,rain*1.5);u.dark.value=Math.min(1,rain*1.25);}
-  for(const m of W.far)m.opacity=1-0.8*rain;
+  for(const m of W.far)m.opacity=(m.userData.baseOpacity??1)*(1-0.8*rain);
   if(rain>0.35&&!W.envRain&&W.mkEnv)W.envRain=W.mkEnv(18,0.25,0.03,0x2a2e30);
   scene.environment=rain>0.35&&W.envRain?W.envRain:W.envClear;
   renderer.toneMappingExposure=EXPO*(1-0.06*rain);
