@@ -1154,7 +1154,10 @@ body.tutBasic :is(#tower,#mini,#miniBtns,#camTag,#hudTime,#toast,#mLook,#mMap){v
 #tut.reading:not([hidden]){display:flex;flex-direction:column;background:#15171d;box-shadow:0 0 0 2000px #0008}
 #tut.reading .tt{overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 #tut.reading :is(.th,.tp,.tb,#tutMore){flex-shrink:0}
-#tut.reading #tutMore{margin-top:8px;height:44px;border-radius:8px;color:white;background:#cc2a24;text-decoration:none}
+body.touch #miniBtns :is(#mPit,#mErs){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;background-color:rgba(11,14,22,.8)}
+body.touch #miniBtns :is(#mPit,#mErs) small{font-size:11px;font-weight:700;letter-spacing:-.02em;pointer-events:none}
+body.touch #miniBtns :is(#mPit,#mErs):is(.on,:active,[aria-pressed=true]){background:var(--yellow);border-color:var(--yellow);color:#141519}
+#tut.reading #tutMore{text-align:center;margin-top:8px;height:44px;border-radius:8px;color:white;background:#cc2a24;text-decoration:none}
 #tut .tt{font-size:14px;line-height:1.4}
 #tut:not(.end) .tb button{padding:0 6px;min-height:44px}
 #tut:not(.end) #tutSkip{flex:1}
@@ -1240,7 +1243,7 @@ body.tutBasic :is(#tower,#mini,#miniBtns,#camTag,#hudTime,#toast,#mLook,#mMap){v
     <div id="tiltGauge"><i id="tiltDot"></i></div>
     <div id="btnSteer"><button class="rbtn" data-k="left" aria-label="왼쪽">◀</button><button class="rbtn" data-k="right" aria-label="오른쪽">▶</button></div>
     <div id="topBtns"><button id="mPause" aria-label="일시정지">II</button><button id="mCam" aria-label="시점 전환">시점</button><button id="mCal" aria-label="기울기 영점">영점</button><button id="mLook" aria-label="누르는 동안 뒤 보기">뒤보기</button><button id="mMap" aria-label="미니맵 크기">맵</button></div>
-    <div id="miniBtns"><button id="mPit" aria-label="피트 요청">PIT</button><button id="mTyre" aria-label="다음 타이어 변경"><small>다음</small><i id="mTyreC">M</i></button><button id="mErs" data-k="ers" aria-label="ERS 부스트">ERS</button><button id="mAero" aria-label="직선 모드 날개 열기">직선</button></div>
+    <div id="miniBtns"><button id="mPit" aria-label="피트 요청">PIT<small id="pitAction">피트</small></button><button id="mTyre" aria-label="다음 타이어 변경"><small>다음</small><i id="mTyreC">M</i></button><button id="mErs" data-k="ers" aria-label="ERS 부스트">ERS<small>부스트</small></button><button id="mAero" aria-label="직선 모드 날개 열기">직선</button></div>
     <div id="pedals"><button class="pedal brk" data-k="brake" aria-label="브레이크">브레이크</button><button class="pedal gas" data-k="gas" aria-label="가속">가속</button></div>
   </div>
   <div id="tutMark" hidden></div>
@@ -7557,7 +7560,7 @@ function tutTick(dt){if(!TUT||TUT.more||state!=='race'||TUT.i>=TUT.steps.length-
   const done=s.done(p,TUT);
   if(!TUT.advanced&&TUT.i===0&&!done&&(TUT.sl||TUT.sr)&&!TUT.hinted){
     TUT.hinted=true;
-    $('tutH').textContent=TUT.sl?'오른쪽으로 한 번 더':'왼쪽으로 한 번 더';
+    $('tutH').textContent=TUT.sl?'이제 오른쪽으로':'이제 왼쪽으로';
   }
   if(done){TUT.ok=1.1;$('tut').classList.add('ok');$('tutN').textContent='✓';$('tutH').textContent='잘했어요 · '+s.h;if(!TUT.advanced&&TUT.i===0)$('tutT').textContent='이제 출발해요!';}}
 /* 카드 자리: 폰은 오른쪽 위 둥근 버튼 아래(폭 280), 아래 끝은 PIT 묶음 위. 끝 카드는 버튼이 두 줄이라 조금 넓게(300) */
@@ -8355,7 +8358,15 @@ function drawHUD(dt){
    else if(q&&q.state==='out'&&q.relT!=null&&q.stopT!=null&&race.t-q.relT<1.2){v=q.relT-q.stopT;const w=v-(q.pen||0);cls='show '+(w<2.6?'ok':w>4?'slow':'');lbl=q.pen?'정차 (페널티 '+q.pen+'초 포함)':'정차 시간';}
    if(el._c!==cls){el._c=cls;el.className=cls;}if(cls){setT('pitTl',lbl);setT('pitTv',v.toFixed(1)+'초');}}
   // 11-14 (UI 개편 #0 TOP5-1): while the dry race's two-compound rule is still open, a small 「필수」 tag over PIT (gone once a stop to another tyre is done or booked)
-  if(isTouch){const nk=pl.nextComp||pl.ty.comp,need=!S&&!race.form&&state==='race'&&pl.fin==null&&!pl.pit&&needsSecond(pl)&&!(pl.pitReq&&nk!==pl.ty.comp);if(hc.need2!==need){hc.need2=need;$('mPit').classList.toggle('need',need);}}
+  if(isTouch){
+    const requested=!!pl.pitReq&&!pl.pit;
+    if($('mPit')._requested!==requested){
+      $('mPit')._requested=requested;
+      $('pitAction').textContent=requested?'취소':'피트';
+      $('mPit').setAttribute('aria-pressed',String(requested));
+      $('mPit').setAttribute('aria-label',requested?'피트 요청 취소':'피트 요청');
+    }
+    const nk=pl.nextComp||pl.ty.comp,need=!S&&!race.form&&state==='race'&&pl.fin==null&&!pl.pit&&needsSecond(pl)&&!(pl.pitReq&&nk!==pl.ty.comp);if(hc.need2!==need){hc.need2=need;$('mPit').classList.toggle('need',need);}}
   tyreT-=dt;if(tyreT<=0){tyreT=0.15;const ty=pl.ty,C=COMP[ty.comp];
     if(isTouch){const nk=pl.nextComp||pickCompound(race,pl);if(hc.mTyre!==nk){hc.mTyre=nk;const e=$('mTyreC');e.textContent=nk;e.style.borderColor=COMP[nk].col;}}   // 11-14 (H6): the button shows the tyre the next stop fits - chosen, or the one a stop would pick
     $('tyC').textContent=ty.comp;$('tyC').style.borderColor=C.col;setT('tyName',C.name);setT('tyLaps',(ty.dist/(N*STEP)).toFixed(1)+'랩 사용');
