@@ -4792,7 +4792,14 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
    // v13j: but never further in than the track's own edge line - where the lane merges it crossed that line in an X and ran
    // on into the racing lane. It now runs along the edge line to the merge. The gap between the lane and the road (grass
    // slivers between two white lines - it looked like broken road) is paved with the lane's asphalt where it is narrow.
-   const plIn=i=>onExit(i)?Math.max(pl(i)-3.05,HWv(i)-2.9):Math.max(pl(i)-3.05,HWv(i)-0.42);[o1,o2]=sg(plIn,i=>plIn(i)+0.2);add(ribbon(o1,o2,0,k=>both(k)&&(!street||zoneR(k)<pitBL().a),i=>0.062+pitDv(i)),lineM,true);
+   const joinWeight=i=>street?smooth((zoneR(i)-pitBL().a+6)/6):0;
+   const plIn=i=>{
+     const w=joinWeight(i),inner=Math.max(pl(i)-3.05,HWv(i)-(onExit(i)?2.9:.42));
+     return inner*(1-w)+(HALF-2.9)*w;
+   };
+   [o1,o2]=sg(plIn,i=>plIn(i)+.2);
+   add(ribbon(o1,o2,0,k=>both(k)&&(!street||zoneR(k)<pitBL().a),
+     i=>(.062+pitDv(i))*(1-joinWeight(i))+.05*joinWeight(i)),lineM,true);
    {const g0=i=>HWv(i),gap=k=>{const w=paveIn(k)-g0(k);return w>0.05&&w<4;};   // a kerb, where there is one, sits higher and stays on top
     [o1,o2]=sg(g0,i=>Math.max(g0(i),paveIn(i)));add(ribbon(o1,o2,0,k=>both(k)&&(gap(k)||gap(wrap(k+1))),i=>0.028+pitDv(i)),plM,true);}
    [o1,o2]=sg(i=>pl(i)+2.9,i=>pl(i)+3.1);add(ribbon(o1,o2,0,k=>both(k)&&mid(k)&&(k%4<2),i=>0.045+pitDv(i)),lineM,true);
