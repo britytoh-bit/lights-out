@@ -7370,10 +7370,10 @@ function applyRot(){if(!(innerHeight>innerWidth)){const a=scrAng();if(a%180){con
 applyRot();
 let DROPON=loadLS('lightsout3d-drops')!=='0';let quality=loadLS('lightsout3d-q2')||'medium';if(!['high','medium','low'].includes(quality))quality='medium';document.body.classList.add('q-'+quality);let tod=loadLS('lightsout3d-tod')||'day';
 let sens=parseInt(loadLS('lightsout3d-sens'),10)||2;
-const LODD=(quality==='low'?[26,60,120]:[30,70,140]).map(d=>d*d);   // v12h: car detail steps (m); a little closer at the lowest setting
+const LODD=(quality==='low'?[26,60,120]:isTouch&&quality==='high'?[24,52,108]:[30,70,140]).map(d=>d*d);   // v12h: car detail steps (m); a little closer at the lowest setting
 // v13a: how many of the nearest cars may hold each detail step. Distance alone is not enough - in a
 // pack they are all near. Below these counts nothing changes, so a lone car on track looks as before.
-let LODN=quality==='low'?[3,6,10]:quality==='medium'?[5,9,14]:isTouch?[6,10,15]:[8,13,18];   // 10-30: phone high - the 7th/8th car in full detail is ~90 draw calls in a street-circuit pack (40 fps) and too far to see the difference
+let LODN=quality==='low'?[3,6,10]:quality==='medium'?[5,9,14]:isTouch?[4,8,12]:[8,13,18];   // 10-30: phone high - the 7th/8th car in full detail is ~90 draw calls in a street-circuit pack (40 fps) and too far to see the difference
 const LODN0=LODN.slice();
 
 let renderer;
@@ -10723,7 +10723,9 @@ function frameBody(now){
   if(WORLD.waterTex){WORLD.waterTex.offset.x+=dt*0.004;WORLD.waterTex.offset.y+=dt*0.0025;}
   // v12j: the whole shadow map is redrawn every frame; once the governor decides the device is struggling (PERF.shHalf) it is
   // redrawn every other frame instead - a shadow one frame behind is not visible, and it is a large slice of work.
-  SHF++;particles(dt);try{drawHUD(dt);}catch(e){errNote(e);}audioUpdate(dt);try{drawMini();}catch(e){errNote(e);}renderer.shadowMap.needsUpdate=(!PERF.shHalf||(SHF&1)===0);render();renderMirror();drawDrops(dt);drawHudMirror();perfGovernor(dt);   // (the drops before the HUD mirror: it stays on top of them)
+  SHF++;particles(dt);try{drawHUD(dt);}catch(e){errNote(e);}audioUpdate(dt);try{drawMini();}catch(e){errNote(e);}// Refresh mobile race shadows at most every other frame above 40 fps.
+  const shareShadow=isTouch&&quality==='high'&&state==='race'&&dt<.025;
+  renderer.shadowMap.needsUpdate=(!PERF.shHalf&&!shareShadow)||(SHF&1)===0;render();renderMirror();drawDrops(dt);drawHudMirror();perfGovernor(dt);   // (the drops before the HUD mirror: it stays on top of them)
 }
 // 11-14: an error (in the frame, any other script code or a promise) - once each in the console, and a small red note in the bottom-left corner:
 // 「오류 n · the start of the message」 (n different ones so far); a tap copies them all with where they happened, for a screenshot or a message.
