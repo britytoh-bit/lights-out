@@ -20,6 +20,8 @@
 @font-face{font-family:'LO Sans KR';font-style:normal;font-display:swap;font-weight:400;src:url(font-lo-sans-kr-400.woff2) format('woff2');unicode-range:U+00B7,U+2026,U+2190-21FF,U+2264,U+22EF,U+2460-24FF,U+25A0-25FF,U+2700-27BF,U+3000-303F,U+3130-318F,U+AC00-D7A3}
 @font-face{font-family:'LO Sans KR';font-style:normal;font-display:swap;font-weight:500;src:url(font-lo-sans-kr-500.woff2) format('woff2');unicode-range:U+00B7,U+2026,U+2190-21FF,U+2264,U+22EF,U+2460-24FF,U+25A0-25FF,U+2700-27BF,U+3000-303F,U+3130-318F,U+AC00-D7A3}
 @font-face{font-family:'LO Sans KR';font-style:normal;font-display:swap;font-weight:700;src:url(font-lo-sans-kr-700.woff2) format('woff2');unicode-range:U+00B7,U+2026,U+2190-21FF,U+2264,U+22EF,U+2460-24FF,U+25A0-25FF,U+2700-27BF,U+3000-303F,U+3130-318F,U+AC00-D7A3}
+@font-face{font-family:'LO Grid';font-weight:600;font-display:swap;src:url(font-lo-grid-600.woff2) format('woff2')}
+@font-face{font-family:'LO Grid';font-weight:800;font-display:swap;src:url(font-lo-grid-800.woff2) format('woff2')}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0d12">
@@ -1262,6 +1264,93 @@ body.touch #flag.sa.pulse{animation-name:flagPulseSa}
  #menu #mHome #mDots{display:none}
 }
 @container (max-width:740px){#menu #trackFilters button{min-width:60px;padding:0 8px}#trackFilters{margin-left:4px}}
+/* LO Grid is the optical hierarchy for the menu. Small captions stay in LO Sans KR. */
+#menu,#skill,#tut,#pause{--grid:"LO Grid","LO Sans KR",sans-serif;--muted:#bdc3cb;font-synthesis:none;letter-spacing:normal}
+#menu :is(button,.mL,.tbInfo,.mGrp),#skill button,#pause button,#tut button{font-family:var(--grid);font-weight:600;letter-spacing:-.015em}
+#menu :is(.mL small,.mGrp,.tbMeta,.tbDesc,.pSub,.cc),#skill .sub,#tut .tt{font-family:var(--ff-ui);font-weight:500;letter-spacing:0}
+#menu #mBar{background:#0a0b0e;border-bottom:1px solid #ffffff20}
+#menu #mBar h1{margin-right:24px;padding:0 0 0 12px;border:0;position:relative;isolation:isolate}
+#mBar h1::before{content:"";position:absolute;left:0;top:3px;height:18px;width:5px;transform:skew(-19deg);background:#ff4134;box-shadow:7px 0 #b1211b}
+#mBar .lgE{font:800 21px/1 var(--grid);letter-spacing:-1px;transform:skew(-11deg);padding-left:5px}
+#mBar .lgE em{font-style:normal;color:#ff493b}
+#mBar .lgK{font:500 12px/1 var(--ff-ui);color:#babec8;padding-left:4px;letter-spacing:1px}
+#menu #mQuick button{font:600 15px/1 var(--grid);color:#e7e9ed;letter-spacing:0}
+#mQuick svg{stroke:#b3b9c4}
+#menu #mQuick button:is(:hover,:active,:focus-visible){background:#26282e}
+#mHome::before{width:100%;background:linear-gradient(90deg,#0a0b0f 0%,#0c0e12f7 39%,#0a0b0f85 52%,transparent 72%),linear-gradient(0deg,#090b0fe6 0%,transparent 37%)}
+#menu #mHomeL{flex-basis:min(51%,530px);gap:7px;padding:8px 6px max(9px,var(--sab)) max(18px,var(--sal))}
+#menu #mHomeR{flex-basis:min(47%,480px);padding:8px max(16px,var(--sar)) max(9px,var(--sab)) 10px}
+#menu #mHome #mMode{border:none;padding:0;margin:0;background:none;box-shadow:inset 0 -1px #ffffff33;border-radius:0;gap:0}
+#menu #mHome #mMode button{flex:1;min-height:44px;border-radius:0;flex-direction:row;align-items:center;gap:9px;background:none;box-shadow:none;color:#aab0ba}
+#menu #mMode button b{font:600 16px/1.12 var(--grid)}
+#menu #mMode button small{font:400 12px/1.1 var(--ff-ui);color:#b6b9c1}
+#menu #mHome #mMode button[aria-pressed=true]{color:white;box-shadow:inset 0 -3px #ff4537}
+#menu #mMode button[aria-pressed=true] b{font-weight:800}
+#menu #mTrkB{padding:7px 4px 5px;min-height:128px;background:none;border:0;box-shadow:none;border-radius:0}
+#menu #mChB{min-height:134px;padding:3px 6px;background:#101215d9;border:0}
+#menu #mTbShp{flex-basis:36%;background:radial-gradient(#ffffff1e 1px,transparent 1px) center/11px 11px;padding:6px;position:relative}
+#menu #mTbShp .trkS path{stroke:#ff594b;stroke-width:3.4px;filter:drop-shadow(0 2px 4px #ff392340)}
+#menu #mTbShp .trkS circle{fill:white;stroke:#13161c;stroke-width:2px}
+#mHome #mTbCap{font:500 13px/1 var(--ff-ui);color:#c0c4cc}
+#mHome .tbMore{font:600 14px/1 var(--grid);color:#fff}
+#mHome #mTbEvt{font:700 14px/1 "Saira Condensed",sans-serif;color:#ff7164;letter-spacing:2.4px}
+#mHome #mN_track{font:800 clamp(23px,3.3vw,34px)/1.17 var(--grid);letter-spacing:-.045em;margin:3px 0 1px}
+#mHome .tbMeta{font-size:14px;color:#e5e6ea}
+#mHome .tbDesc{font-size:13px;color:#b5bac4}
+#mHome #bestMenu{margin-top:7px}
+#mHome #bestMenu .none{font:500 13px/1.2 var(--ff-ui);color:#d5d8de}
+#menu #mHome #difSel{background:#1d2026;border-radius:6px;padding:2px;gap:2px;border:none}
+#menu #mHome #difSel button{min-height:44px;border-radius:4px}
+#menu #mHome #difSel button[aria-pressed=true]{background:#eef0f4;color:#12151b;box-shadow:none}
+#menu #mHome #difSel button b{font:600 15px/1.15 var(--grid)}
+#menu #mHome #difSel button small{display:none}
+#menu #mHome .mChip{background:#1e2127;border:none;border-radius:5px;box-shadow:inset 0 1px #ffffff14;gap:5px;justify-content:center;height:58px}
+#mHome .mChip .cv{font:600 16px/1.12 var(--grid)}
+#mHome .mChip .cc{font:500 13px/1.1 var(--ff-ui)}
+#menu #mPlateW{margin-top:0}
+#menu #mDots{display:none}
+#menu #mPlate{background:#0b0d12ed;border-radius:6px;box-shadow:inset 0 1px #ffffff26}
+#menu #mPlate::after{height:2px}
+#menu #mPlate #mTmName{font:800 18px/1 var(--grid);letter-spacing:-.02em}
+#menu #mPlate .pNo{font:600 15px/1 "Saira",sans-serif;color:#ccd0d9}
+#menu #mPlate .pSub{font-size:13px;color:#d0d4dd}
+#menu #mSec button{font:600 15px/1.15 var(--grid);background:#13161be8;border:1px solid #ffffff29;border-radius:5px}
+#menu #startBtn{font:800 23px/1.15 var(--grid);letter-spacing:-.035em;border-radius:5px;background:linear-gradient(110deg,#ef3326 0%,#cf1e17 78%,#b6120a 78%);padding:0 48px 0 16px}
+#menu #startBtn::before{display:none}
+#menu #startBtn::after{right:20px}
+#menu #startBtn #startSub{font:500 13px/1.2 var(--ff-ui);letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
+#menu #mPage,#menu #mPage[data-gear]:not([hidden]),#menu #mPage[data-side],#menu #mPage[data-pop]{background:#111318}
+#menu #mPage #mPgH,#menu #mPage[data-gear] #mTabs{background:#0a0b0e}
+#menu #mPage #mPgT,#menu #mPage[data-gear] #mPgT,#skill h2{font:800 23px/1.15 var(--grid);letter-spacing:-.03em}
+#menu #mTabs button,#menu #mPage .mL b,#menu #mPage[data-gear] .mC button,#menu #trkSel .trkC b{font-family:var(--grid);font-weight:600}
+#menu #mPage #mTabs button[aria-selected=true]{background:#262930}
+#menu #mPage .seg button[aria-pressed=true]{background:#e8ecf3;color:#171a21;box-shadow:none}
+#menu #mPage #scSel button[aria-pressed=true]{background:#424650}
+#menu #mPage .mL small{color:#b9beca}
+#menu #mPage #teamSel b,#tut .th,#skill .skAct b,#pause h2{font-family:var(--grid);font-weight:800}
+@container (max-width:820px){
+ #menu #mQuick button{font-size:13px}
+ #menu #mBar h1{margin-right:10px}
+ #mBar .lgE{font-size:17px}
+ #menu #mHomeL{flex:0 0 52%;padding-left:max(12px,var(--sal))}
+ #menu #mHomeR{flex:1;padding-right:max(12px,var(--sar))}
+ #menu #mHome #mMode button{gap:4px;flex-direction:column}
+ #menu #mMode button b{font-size:15px}
+ #mHome .tbBody{gap:8px}
+ #mHome #mN_track{font-size:22px}
+ #mHome .mChip .cv{font-size:14px}
+ #menu #mSec button{font-size:14px}
+ #menu #mPlate #mTmName{font-size:16px}
+ #menu #startBtn #startSub{font-size:12px}
+}
+@container (max-height:400px){
+ #menu #mHomeL{gap:5px}
+ #menu #mTrkB{padding:4px 3px}
+ #menu #mHome .mChip{height:54px}
+ #menu #mChB .cbLen button{min-height:42px}
+ #menu #mChB .cbFirst{margin-top:3px}
+}
+@container (max-height:355px){#menu #mTbDesc{display:none}#menu #mTrkB{min-height:108px}}
 /* One task at a time during the introductory drive. */
 #skill .card{width:min(670px,100%);border-radius:14px;background:#15171df5}
 #skill #skSub{font-size:15px;color:#e0e5ee;line-height:1.45}
@@ -1393,7 +1482,7 @@ body.touch #miniBtns :is(#mPit,#mErs):is(.on,:active,[aria-pressed=true]){backgr
   </div></div>
   <div class="overlay" id="menu" hidden>
     <div class="card">
-      <h1><span class="lgE" aria-hidden="true">LIGHTS OUT</span><span class="lgK">라이츠 아웃 3D</span></h1>
+      <h1><span class="lgE" aria-hidden="true">LIGHTS <em>OUT</em></span><span class="lgK">라이츠 아웃 3D</span></h1>
       <p class="sub keyOnly">22대 그리드, 콕핏 시점. 레이스만 하면 P12 출발, 예선을 하면 예선 순위대로 출발해요. 건조한 레이스에선 2가지 드라이 컴파운드를 써야 해서 최소 한 번은 피트스톱이 필요해요 (인터·웻을 쓰면 면제). 옐로 플래그·VSC·세이프티카·레드 플래그·트랙 리밋 페널티가 적용돼요.</p>
       <p class="label">진행 방식</p>
       <div class="seg" id="modeSel"><button data-v="race" aria-pressed="true">레이스</button><button data-v="quali" aria-pressed="false">예선 → 레이스</button><button data-v="practice" aria-pressed="false">연습 주행</button></div>
@@ -7383,7 +7472,7 @@ function menuSum(){const set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},d={ea
     b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg><span>'+({rules:'규칙',assist:'보조'}[k]||MNAMES[k])+'</span>';
     b.setAttribute('aria-controls','mP_'+k);b.onclick=()=>mOpen(k);
   }
-  const top=mk('div','mTop',R),mm=mk('div','mMode',top,'seg');
+  const top=mk('div','mTop',L),mm=mk('div','mMode',top,'seg');
   /* 11-16 S6: 모드 알약 부제(「한 경기씩」 「점수 모아 순위」, 대회 중이면 「라운드 n / N」 - menuSum) */
   mm.innerHTML='<button type="button" data-v="normal"><b>일반 모드</b><small>한 경기씩</small></button><button type="button" data-v="champ"><b>대회 모드</b><small id="mModeSub">점수 모아 순위</small></button>';
 
@@ -7446,9 +7535,9 @@ function updateMenuBest(){menuSum();const ch=mMode==='champ',fin=CH&&CH.rd>=CH.l
   trkRec();
   $('mTbCap').innerHTML=!ch?'이번 레이스':'대회 · <em>'+(fin?'끝':CH?'라운드 '+(CH.rd+1)+' / '+N:N+'라운드')+'</em>';$('mTbMore').textContent=ch?'대회와 서킷':'서킷 바꾸기';
   $('mTbShp').innerHTML=trkSvg(tk);$('mTbShp').firstChild.setAttribute('preserveAspectRatio','xMidYMid meet');
-  $('mTbEvt').textContent='LIGHTS OUT '+(TRK_EN_MAP[tk.id]||tk.id.toUpperCase());$('mN_track').textContent=m?m[1]:tk.name;
+  $('mTbEvt').textContent=(TRK_EN_MAP[tk.id]||tk.id.toUpperCase());$('mN_track').textContent=m?m[1]:tk.name;
   $('mTbMeta').textContent=(tk.real?(m?m[2]:tk.name):'가상 서킷')+' · 약 '+trkShp(tk).km+'km';$('mTbDesc').textContent=tk.desc.replace(/^실제 레이아웃 약 [\d.]+km · /,'');
-  $('bestMenu').innerHTML=ch&&fin?'<span class="none">대회가 끝났어요</span>':'<em>내 기록</em>'+(bl>0?'<span class="num">'+fmt(bl)+'</span>':'<span class="none">아직 없음 · 첫 기록에 도전</span>');}
+  $('bestMenu').innerHTML=ch&&fin?'<span class="none">대회가 끝났어요</span>':'<em>내 기록</em>'+(bl>0?'<span class="num">'+fmt(bl)+'</span>':'<span class="none">기록 없음</span>');}
 
 // ---- menu ----
 /* 11-16 S2: 서킷 모양 - TRACKS[i].cp·start를 읽고 crp만 호출(SIM은 읽기만). 미니맵처럼 x → 오른쪽, z → 아래. 약 90점, id별로 한 번만 만듦. 가상 서킷 길이도 여기서(cp × sc) */
@@ -9943,7 +10032,7 @@ function frameBody(now){
   sync(dt);
   try{detailTick(dt);}catch(e){errNote(e);}   // 11-14 3단계-B: 현장감 디테일 (after sync: the camera is placed)
   if(state==='menu'){orbit+=dt*(LED?0.2:0.12);const pl=race.player;const mS=LED?null:menuShot(pl);if(mS)orbit=mS.a;const gy=roadY(pl.x,pl.z,pl.idx),od=LED?6.2:mS.d;camera.position.set(pl.x+Math.cos(orbit)*od,(LED?1.9:1.6)+gy,pl.z+Math.sin(orbit)*od);
-    if(camera.setViewOffset){const w=VW(),h=VH(),port=w<h;camera.setViewOffset(w,h,LED?(port?0:-Math.min(210,w*0.21)):-w*0.3,LED&&port?h*0.26:0,w,h);}camera.fov=45;camera.near=0.25;camera.lookAt(pl.x,0.5+gy,pl.z);camera.updateProjectionMatrix();meshes[race.cars.indexOf(pl)].helmet.visible=true;if(SW)SW.g.visible=false;}
+    if(camera.setViewOffset){const w=VW(),h=VH(),port=w<h;camera.setViewOffset(w,h,LED?(port?0:-Math.min(210,w*0.21)):-w*0.257,LED&&port?h*0.26:0,w,h);}camera.fov=LED?45:Math.max(45,Math.min(56,94*h/w));camera.near=0.25;camera.lookAt(pl.x,0.5+gy,pl.z);camera.updateProjectionMatrix();meshes[race.cars.indexOf(pl)].helmet.visible=true;if(SW)SW.g.visible=false;}
   if(WORLD.waterTex){WORLD.waterTex.offset.x+=dt*0.004;WORLD.waterTex.offset.y+=dt*0.0025;}
   // v12j: the whole shadow map is redrawn every frame; once the governor decides the device is struggling (PERF.shHalf) it is
   // redrawn every other frame instead - a shadow one frame behind is not visible, and it is a large slice of work.
