@@ -2639,9 +2639,21 @@ function stepPlayer(race,c,dt,inp){
   // steering: keyboard ramps towards full lock, analogue input (drag/tilt) is followed directly
   const dig=(inp.right?1:0)-(inp.left?1:0),ana=!dig&&!!inp.axis,si=Math.max(0,Math.min(4,race.sens-1));let tgt=dig!==0?dig:(inp.axis?Math.max(-1,Math.min(1,inp.axis)):0);
   if(c.handT>0){c.handT-=dt;tgt=Math.max(-1,Math.min(1,tgt+c.handSt*Math.max(0,c.handT)/HAND_T));}
-  const ramp=ana?SENS_RAMP_A[si]:SENS_RAMP[si]*(1.2-0.35*Math.min(1,Math.abs(c.spd)/85)),back=ana?2.4:3;   // centring and reversing are quicker than turning in
-  const rate=tgt===0?ramp*back:(c.st!==0&&Math.sign(tgt)!==Math.sign(c.st)?ramp*back:ramp);
-  const dst=tgt-c.st,stepMax=rate*dt;c.st+=Math.max(-stepMax,Math.min(stepMax,dst));
+  // Keep full lock available. Soften only small high-speed corrections, especially with aids.
+  const speedBand=Math.max(0,Math.min(1,(Math.abs(c.spd)-18)/56));
+  const ease=speedBand*speedBand*(3-2*speedBand),assistGain=asst.esc;
+  if(ana&&!(c.handT>0))tgt*=1-(1-tgt*tgt)*(ease*(0.10+0.16*assistGain)-0.06*(1-ease));
+  const ramp=ana?SENS_RAMP_A[si]*(1.09-0.14*ease):SENS_RAMP[si]*(1.22-(0.39+0.08*assistGain)*ease);
+  const reversing=c.st*tgt<0;
+  if(tgt===0){
+    // Fast unwind, then ease into neutral without a lingering steering command.
+    const a=Math.abs(c.st),rate=SENS_RAMP[si]*(2.8+0.25*ease);
+    const left=Math.max(0,a-Math.min(rate*dt,(a+0.025)*(1-Math.exp(-(29+si*4)*dt))));
+    c.st=Math.sign(c.st)*left;
+  }else{
+    const stepMax=ramp*dt+(reversing?Math.min(Math.abs(c.st)*0.6,ramp*dt*1.5):0);
+    c.st+=Math.max(-stepMax,Math.min(stepMax,tgt-c.st));
+  }
   // pedals: keys press the pedal over a few hundredths of a second instead of instantly (brake: ~0.1 s to 90 %)
   const wantT=inp.gas&&!inp.brake&&!c.bAs?1:0,wantB=inp.brake||c.bAs?1:0;
   {const q=inp.quickPed;c.thr+=(wantT-c.thr)*Math.min(1,dt*(wantT>c.thr?(q?28:16):(q?30:20)));c.bp+=(wantB-c.bp)*Math.min(1,dt*(wantB>c.bp?(q&&inp.brake?40:24):(q?34:22)));}   // v12f: throttle 90 % in ~0.14 s (was ~0.23 s); 11-04 phone pedals (on or off, no travel): throttle ~0.08 s, brake ~0.06 s
@@ -7511,7 +7523,7 @@ const MPAGES={track:[[null,[['chBox','대회','서킷을 이어 달리며 순위
   q_race:[[null,[['modeSel','진행 방식'],['lapSel','랩 수'],['scSel','스타트 타이어']]]],
   q_wx:[[null,[['wxSel','날씨','변덕은 도중에 비가 와요'],['rainSel','비 강도','약한 비는 인터, 폭우는 풀웻'],['todSel','시간대','바꾸면 서킷을 다시 불러와요']]]],
   q_sk:[[null,[['skSel'],['skNote'],['mSkMore']]]],
-  drive:[[null,[['dvNote']]],['조작',[['smSel','조향 방식'],['agSel','가속'],['sensSel','조향 감도','1이 가장 부드러워요'],['pedSel','페달 위치','양쪽: 브레이크는 왼쪽'],['stSel','스타트','수동은 부정 출발을 판정해요'],['mKeys']]]],
+  drive:[[null,[['dvNote']]],['조작',[['smSel','조향 방식'],['agSel','가속'],['sensSel','조향 감도','1은 부드럽게 · 5는 빠르게'],['pedSel','페달 위치','양쪽: 브레이크는 왼쪽'],['stSel','스타트','수동은 부정 출발을 판정해요'],['mKeys']]]],
   assist:[[null,[['asSel','주행 보조','스핀·잠김을 잡아줘요'],['basSel','브레이크 보조','빠르면 대신 밟아요'],['rlSel','레이싱 라인'],['aeroSel','직선 모드 날개']]]],
   rules:[[null,[['wdSel','도로 폭'],['fmlSel','포메이션 랩','출발 전에 한 바퀴 돌아요'],['incSel','사고와 세이프티카'],['dmgSel','차량 손상','리얼: 크게 부서지면 리타이어']]]],
   audio:[[null,[['bgmSel','메뉴 음악','메뉴 화면에서 흐르는 음악'],['sndPrev','엔진 소리'],['sndTune','소리 튜닝','모드와 울림을 귀로 맞춰요']]]],
@@ -8248,7 +8260,7 @@ const steerCurve=a=>{const s=a<0?-1:1,x=Math.abs(a);return s*((1-STEER_EXPO)*x+S
  // correction at speed was hard. The first part of the travel is gentler now; the far end is untouched, so full lock is
  // still full lock at the same distance. The knob keeps following the finger 1:1 so it does not feel disconnected.
  z.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;
-   raw=Math.max(-1,Math.min(1,(ptX(e)-x0)/W()));dragAxis=steerCurve(raw);setK(raw);});
+   raw=Math.max(-1,Math.min(1,(ptX(e)-x0)/W()));const dz=(sens<=2?1.8:0.85)/W();dragAxis=steerCurve(Math.sign(raw)*Math.max(0,(Math.abs(raw)-dz)/(1-dz)));setK(raw);});
  const end=e=>{if(e.pointerId!==pid)return;pid=null;raw=0;dragAxis=0;setK(0);};['pointerup','pointercancel','lostpointercapture'].forEach(t=>z.addEventListener(t,end));}
 // 10-31: held while any finger is on it (a second finger lifting no longer lets go of the pedal)
 function holdBtn(el,on,off){const ids=new Set();el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);ids.add(e.pointerId);el.classList.add('on');on();});
