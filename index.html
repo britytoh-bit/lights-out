@@ -3709,7 +3709,7 @@ function buildWorld(scene,renderer,opt){
   {const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}}   // (night: the floodlit environment built with the sky)
   scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogN=scene.fog.near;W.fogF=scene.fog.far;
-  const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x3c4c7a:0xcfe3ff,SS?0x3f3a2c:NT?0x17171b:0x56663f,SS?0.46:NT?0.34:0.44);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
+  const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x3c4c7a:0xcfe3ff,SS?0x3f3a2c:NT?0x17171b:0x635e59,SS?0.46:NT?0.34:0.50);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
   const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffedd2,NT?1.8:2.9);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
   if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
   // v13k: floodlights come from many towers, so a shadow under one is only partly dark - part of the light casts no shadow (was all of it: the shadows went near-black)
@@ -3810,7 +3810,10 @@ function buildWorld(scene,renderer,opt){
       for(let j=0;j<=L;j++){const o=-w+2*w*j/L,e=Math.abs(o)/HWv(i);
         pos.push(p[0]+nx*o,0.04+LIFT(i,p[0]+nx*o,p[1]+nz*o),p[1]+nz*o);uv.push(o,k*STEP);
         const patch=0.9+0.2*fbm(al,(o+HALF)/5,perA,3,71),line=Math.exp(-Math.pow((o-rl)/2.3,2)),edge=smooth((e-0.7)/0.3);
-        const v=patch*(1-0.3*line-0.08*line*brk)*(1+0.12*edge);col.push(v,v,v);dl.push(line);}}
+        // Rubber builds up in two wheel paths, especially under braking.
+        const tyre=Math.exp(-Math.pow((Math.abs(o-rl)-0.82)/0.54,2));
+        const v=patch*(1-0.24*line-(0.09+0.14*brk)*tyre-0.06*brk*line)*(1+0.10*edge);
+        col.push(v*.94,v*.97,v);dl.push(line);}}
     for(let k=0;k<N;k++)for(let j=0;j<L;j++){const a=k*(L+1)+j,b=a+L+1;idx.push(a,b,a+1,a+1,b,b+1);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('dl',new THREE.Float32BufferAttribute(dl,1));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g;}
   const roadM=wetReg(std({map:asphalt,roughnessMap:asphRough,normalMap:asphN,normalScale:new THREE.Vector2(0.35,0.35),roughness:1,vertexColors:true,color:0xd4d4d4,polygonOffset:true,polygonOffsetFactor:-2}),0.42,0.32);   // v11: a darker, richer asphalt
@@ -5241,7 +5244,19 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
    for(let k=0;k<22;k++){const bs=Math.round((10+k*8)/STEP),i=wrap(-bs),side=(k%2?3.2:-3.2),ff=frameAt(i,side),gg=new THREE.Group();gg.position.set(ff.x,0.06,ff.z);gg.rotation.y=ff.rot;gg.userData.batch=true;
      const l1=new THREE.Mesh(new THREE.PlaneGeometry(0.18,2.4),gm);l1.rotation.x=-Math.PI/2;l1.position.x=3.4;gg.add(l1);
      for(const s of[-1.2,1.2]){const l=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.14),gm);l.rotation.x=-Math.PI/2;l.position.set(2.9,0,s);gg.add(l);}scene.add(gg);}}
-  {const c=mkCanvas(64,128),g=c.getContext('2d'),gr=g.createRadialGradient(32,64,4,32,64,62);gr.addColorStop(0,'rgba(0,0,0,.85)');gr.addColorStop(0.55,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.save();g.scale(1,1);g.fillRect(0,0,64,128);g.restore();
+  {const c=mkCanvas(64,128),g=c.getContext('2d');
+   // Bake floor and tyre contact into the same transparent quad. Fade before its edges.
+   function shade(x,y,rx,ry,alpha){
+     g.save();g.translate(x,y);g.scale(rx,ry);
+     const gr=g.createRadialGradient(0,0,0,0,0,1);
+     gr.addColorStop(0,'rgba(0,0,0,'+alpha+')');gr.addColorStop(.52,'rgba(0,0,0,'+alpha*.72+')');
+     gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(-1,-1,2,2);g.restore();
+   }
+   shade(32,64,32,64,.93);
+   for(const y of [29,99]){
+     shade(32,y,30,28,.62);
+     for(const x of [12,52])shade(x,y,12,15,.94);
+   }
    const pg=new THREE.PlaneGeometry(2.6,6.2);pg.rotateX(-Math.PI/2);pg.rotateY(Math.PI/2);
    const im=new THREE.InstancedMesh(pg,scrBlend(new THREE.MeshBasicMaterial({map:texFrom(c),transparent:true,depthWrite:false,opacity:0.55,polygonOffset:true,polygonOffsetFactor:-6})),24);im.renderOrder=2;im.frustumCulled=false;scene.add(im);W.blobs=im;}
   // racing-line guide (menu: corners only / full / off): chevrons on the road coloured by the speed plan (red brake, yellow turn, green power)
@@ -5887,7 +5902,7 @@ function finTex(tm,num,ti){const W=512,H=160,c=mkCanvas(W,H),g=c.getContext('2d'
     q.font='italic 800 84px "Saira Condensed",Arial,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillStyle=c1;q.fillText(String(num),W*0.27,H*(1-0.44));
     q.font='italic 800 28px "Saira Condensed",Arial,sans-serif';q.fillStyle=c2;q.textAlign='left';fitText(q,tm.short,W*0.5,H*(1-0.7),150);}
   const t=texFrom(c);if(R)t.rm=texFrom(R.c,null,true);return t;}
-const LIV_FINISH={matte:{roughness:0.8,metalness:0.02,clearcoat:0,clearcoatRoughness:0.6,envMapIntensity:0.3},gloss:{roughness:0.34,metalness:0.08,clearcoat:0.9,clearcoatRoughness:0.04,envMapIntensity:0.6},satin:{roughness:0.55,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.35,envMapIntensity:0.5},metal:{roughness:0.3,metalness:0.6,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:0.85}};   // v11: deeper clear coat
+const LIV_FINISH={matte:{roughness:0.8,metalness:0.02,clearcoat:0,clearcoatRoughness:0.6,envMapIntensity:0.3},gloss:{roughness:0.29,metalness:0.12,clearcoat:0.88,clearcoatRoughness:0.12,envMapIntensity:0.75},satin:{roughness:0.55,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.35,envMapIntensity:0.5},metal:{roughness:0.3,metalness:0.6,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:0.85}};   // v11: deeper clear coat
 // v12: a finish map per livery texture (R clear coat, G roughness, B metalness - read by three.js as clearcoatMap / roughnessMap /
 // metalnessMap): on matte, satin or metallic paint the stickers, numbers and names are glossy vinyl, bare carbon has its own satin
 // sheen. Gloss cars look the same either way, so they (and the low quality setting) skip it.
