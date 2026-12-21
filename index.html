@@ -2705,7 +2705,7 @@ function carDyn(c,h,S,sw,tg,asst,inp){
     if(c.bp>0.5&&vx<0.3&&!inp.gas)vx=Math.max(-8,vx-6*h);else vx+=(vx>0?-1:1)*Math.min(Math.abs(vx),(c.bp>0.1?9:1.5)*h);
     if(c.thr>0.05)vx+=4*c.thr*h;
     vy*=Math.max(0,1-8*h);r=vx*Math.tan(delta)/PH.L;c.delta=delta;
-    c.vx=vx;c.vy=vy;c.r=r;c.a+=r*h;c.lockF=c.lockR=c.spinR=false;if(c.lkS)c.lkS[0]=c.lkS[1]=false;c.latG=vx*r;c.lonG=0;c.axL=0;c.slipF=c.slipR=0;return {slip:0,lock:0};
+    c.vx=vx;c.vy=vy;c.r=r;c.a+=r*h;c.lockF=c.lockR=c.spinR=false;if(c.lkS)c.lkS[0]=c.lkS[1]=false;c.latG=vx*r;c.lonG=0;c.axL=c.rollLoad=0;c.slipF=c.slipR=0;return {slip:0,lock:0};
   }
   const ao=c.aeroOpen===2?1:c.aeroOpen===1?0.5:0;
   // damage: a broken front wing loses front downforce (understeer), a broken rear wing rear downforce (oversteer), bent suspension grip
@@ -2716,8 +2716,16 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   // v13: on a banked turn the road carries cos(bank) of the weight plus BANK_F of the cornering load pressed into it (turning towards the low side)
   const gy=c.gy||0,cbk=gy?1/Math.sqrt(1+gy*gy):1,We=gy?Math.max(0.3*W,W*cbk-BANK_F*m*(c.latG||0)*gy*cbk):W;
   let Fzf=We*PH.wf+Df-m*(c.axL||0)*PH.h/PH.L;Fzf=Math.max(0.12*We,Fzf);const Fzr=Math.max(0.12*We,We+Df+Dr-Fzf);
-  const bump=c.surf===SURF.kerb?0.975+0.025*Math.sin(c.prog*9.7):1;          // kerbs chatter the tyres (gently)
-  const capF=PH.mu*S.g*sw*tg.f*bump*Fzf*(1-0.18*sF),capR=PH.mu*PH.rearMu*S.g*sw*tg.r*bump*Fzr*(1-0.18*sR);   // lateral limits (wider rear tyres)
+  // Roll load builds more slowly than tyre force. A loaded outside tyre cannot
+  // fully replace the grip of the unloaded inside tyre. Keep the loss bounded.
+  const ayRoad=(c.latG||0)+9.81*gy*cbk;
+  c.rollLoad=(c.rollLoad||0)+(ayRoad-(c.rollLoad||0))*(1-Math.exp(-h/0.085));
+  const transfer=m*c.rollLoad*PH.h/1.58;
+  const splitF=Math.min(0.8,Math.abs(1.1*transfer/Fzf)),splitR=Math.min(0.8,Math.abs(0.9*transfer/Fzr));
+  const loadF=1-0.085*splitF*splitF,loadR=1-0.072*splitR*splitR;
+  const edge=Math.max(c.kerbW||0,c.surf===SURF.kerb?0.5:0)*Math.min(1,v/24);
+  const bump=1-edge*(0.044+0.032*Math.sin(c.prog*9.7));          // kerbs chatter the tyres (gently)
+  const capF=PH.mu*S.g*sw*tg.f*bump*loadF*Fzf*(1-0.18*sF),capR=PH.mu*PH.rearMu*S.g*sw*tg.r*bump*loadR*Fzr*(1-0.18*sR);   // lateral limits (wider rear tyres)
   const thrOn=c.thr>0.05&&c.bp<0.05,cxF=capF*PH.muX;let cxR=capR*(thrOn?PH.muT:PH.muX);                                    // braking / traction limits
   const vxs=Math.max(vx,1.5),af=delta-Math.atan2(vy+PH.a*r,vxs),ar=-Math.atan2(vy-PH.b*r,vxs);
   const pj=al=>Math.sin(PH.C*Math.atan(PH.B*al)),alPk=Math.tan(Math.PI/(2*PH.C))/PH.B;
@@ -2730,7 +2738,9 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   // driver aids. abs 2: never locks; abs 1: caps just under the limit with a short lag, so hard braking while
   // turning, kerbs, grass or a wet patch can still lock a wheel; 0: full pedal pressure, the driver has to modulate.
   if(thrOn&&tg.kT>1)cxR*=1+(tg.kT-1)*(1-uR)*(1-uR);   // slicks on a wet straight: the drive grip comes back (wheelspin limit too), mid-corner it doesn't
-  const limF=cxF*(1-0.35*uF*uF),limR=cxR*(1-0.35*uR*uR);
+  // Reserve lateral grip on corner exit. Strong TC leaves more margin on wet asphalt.
+  const exitReserve=thrOn&&asst.tc?(asst.tc===2?0.12:0.045)*(1+0.5*WET):0;
+  const limF=cxF*(1-0.35*uF*uF),limR=cxR*(1-(0.35+exitReserve)*uR*uR);
   // brake balance: a fixed 58 % front without aids (lock the fronts at speed, the rears at the end of a stop if you don't
   // modulate); with ABS the system shares the force out to what each axle can take right now
   let bias=PH.bias;
@@ -2746,7 +2756,7 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   // limit first; in a straight line a bump or a camber difference decides it. Wheel 0 = left (-z), 1 = right (+z); turning right (latG > 0)
   // loads the left one. (Load transfer: m * a_lat * CoG height / front track, ~55 % of it taken at the front - game values.)
   const shF=c.shF||(c.shF=[0.5,0.5]),shA=c.shA||(c.shA=[0.5,0.5]),lkW=c.lkW||(c.lkW=[0,0]),lkS=c.lkS||(c.lkS=[false,false]),fbW=c.fbW||(c.fbW=[0,0]);
-  {const dl=m*(c.latG||0)*PH.h*0.55/(2*0.79)/Math.max(1,Fzf),nz=0.018*Math.sin(c.prog*0.93+(c.id||0)*1.7)*Math.sin(c.prog*0.37+0.6);   // (0.79 m: half the front track)
+  {const dl=transfer*0.55/Math.max(1,Fzf),nz=0.018*Math.sin(c.prog*0.93+(c.id||0)*1.7)*Math.sin(c.prog*0.37+0.6);   // (0.79 m: half the front track)
    shA[0]=Math.max(0.1,Math.min(0.9,0.5+dl));shA[1]=1-shA[0];shF[0]=Math.max(0.1,Math.min(0.9,shA[0]+nz));shF[1]=1-shF[0];}   // shA: the load as the car's sensors see it; shF with the bumps
   for(let w=0;w<2;w++){let fw=FbF/2;   // the same pressure in both front brakes...
     if(asst.abs===2)fw=Math.min(fw,limF*shA[w]*0.95);   // ...but the assist holds each wheel just under its own limit (a per-wheel ABS)
