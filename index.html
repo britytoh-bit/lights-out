@@ -3709,7 +3709,7 @@ function buildWorld(scene,renderer,opt){
     W.mkEnv=(a,b,c,ground)=>mkNightEnv(renderer,ground?0.55:1);W.envClear=W.mkEnv();scene.environment=W.envClear;
   } else if(THREE.Sky){
     const sky=new THREE.Sky();sky.scale.setScalar(4000);const u=sky.material.uniforms;
-    u.turbidity.value=SS?7:2.1;u.rayleigh.value=SS?2.2:2.1;u.mieCoefficient.value=SS?0.006:0.0034;u.mieDirectionalG.value=SS?0.86:0.83;u.sunPosition.value.copy(sunDir);
+    u.turbidity.value=SS?7:1.85;u.rayleigh.value=SS?2.2:2.45;u.mieCoefficient.value=SS?0.006:0.0026;u.mieDirectionalG.value=SS?0.86:0.83;u.sunPosition.value.copy(sunDir);
     // v11: the stock Preetham sky is ~5x brighter than a sunlit white car, so tone mapping clipped it to a flat white-grey;
     // scaled down it keeps its blue gradient (the sun disc stays far above white for the bloom)
     u.skyGain={value:SS?0.4:0.26};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform vec3 up;','uniform vec3 up;\nuniform float skyGain;').replace('gl_FragColor = vec4( retColor, 1.0 );','gl_FragColor = vec4( retColor*skyGain, 1.0 );');
@@ -3867,11 +3867,27 @@ function buildWorld(scene,renderer,opt){
   const pitOnEdge=(k,sd)=>{const r=zoneR(k);return r>=0&&pitSideR(r)===sd&&Math.abs(pitLatR(r))-3.2<TR.HW[k]+1.3;};
   const kerbM=wetReg(std({map:kerb,roughness:0.55,polygonOffset:true,polygonOffsetFactor:-4}),0.8,0.16);
   useTex(kerbM,'map','kerb_c.jpg',{srgb:true,rep:[1,1/2.4]});useTex(kerbM,'normalMap','kerb_n.jpg',{rep:[1,1/2.4]});
+  // Give the track-facing lip light and the outer edge a shaded bevel.
+  kerbM.vertexColors=true;
+  function kerbStrip(geo,outer){
+    const count=geo.attributes.position.count,c=new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      const v=(i%2===outer ? .70 : 1.26)*(.92+.08*hash2(i>>1,0,82));
+      c.fill(v,3*i,3*i+3);
+    }
+    geo.setAttribute('color',new THREE.BufferAttribute(c,3));return geo;
+  }
   const kyP=(i,s)=>s?0.07:0.10, kyN=(i,s)=>s?0.10:0.07;
-  add(ribbon(i=>HWv(i)-0.12,i=>Math.min(HWv(i)+1.3,LPv(i)-0.2),0,k=>kf(k)&&!pitOnEdge(k,1),kyP),kerbM,true);add(ribbon(i=>-Math.min(HWv(i)+1.3,LNv(i)-0.2),i=>-HWv(i)+0.12,0,k=>kf(k)&&!pitOnEdge(k,-1),kyN),kerbM,true);
-  // rubber / tyre marks in braking zones and at apexes
+  add(kerbStrip(ribbon(i=>HWv(i)-0.12,i=>Math.min(HWv(i)+1.3,LPv(i)-0.2),0,k=>kf(k)&&!pitOnEdge(k,1),kyP),1),kerbM,true);add(kerbStrip(ribbon(i=>-Math.min(HWv(i)+1.3,LNv(i)-0.2),i=>-HWv(i)+0.12,0,k=>kf(k)&&!pitOnEdge(k,-1),kyN),0),kerbM,true);
+  // rubber / tyre marks in braking zones and at apexes, including paired lock-up streaks
   {const c=mkCanvas(256,256),g=c.getContext('2d');for(let i=0;i<70;i++){const x=20+Math.random()*216,w=1+Math.random()*3,a=0.05+Math.random()*0.22;const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'rgba(8,8,8,0)');gr.addColorStop(0.2+Math.random()*0.3,`rgba(8,8,8,${a})`);gr.addColorStop(1,`rgba(8,8,8,${a*0.4})`);g.fillStyle=gr;g.fillRect(x,0,w,256);}
-   const t=texFrom(c,true);t.repeat.set(1,1/18);const brakeZ=k=>PROF[k]>PROF[wrap(k+12)]+2.5||TR.K[k]>0.02;
+   for(const x of [97,159]){
+     const fade=g.createLinearGradient(0,0,0,256);
+     fade.addColorStop(0,'rgba(14,12,12,0)');fade.addColorStop(.36,'rgba(14,12,12,.29)');fade.addColorStop(1,'rgba(14,12,12,0)');
+     g.fillStyle=fade;g.save();g.transform(1,0,.03,1,x-8,0);
+     g.fillRect(0,0,10,256);g.fillRect(11,0,2,256);g.restore();
+   }
+   const t=texFrom(c,true);t.repeat.set(1,1/18);const brakeZ=k=>PROF[k]>PROF[wrap(k+12)]+2.5||Math.abs(TR.K[k])>0.02;
    add(ribbon(i=>Math.max(-HWv(i)+0.3,RLS[i]-3.4),i=>Math.min(HWv(i)-0.3,RLS[i]+3.4),0.05,brakeZ),scrBlend(new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3})),true);}
   // 11-11: the pit exit's blend line - a solid white line 2.7-2.9 m in from the pit-side edge, from where the exit road meets the track to the end of the blend lane (pitBL; the cars keep to either side of it)
   {const B=pitBL(),PSb=pitSideR(PIT.Z),f=k=>{const r=blR(k);return r>=B.a&&r<B.b;};
@@ -5952,6 +5968,16 @@ function wheelTextures(tm){
   const cv=mkCanvas(256,256),h=cv.getContext('2d');h.fillStyle='#16171a';h.fillRect(0,0,256,256);
   const gr=h.createRadialGradient(128,128,20,128,128,128);gr.addColorStop(0,'#3a3d42');gr.addColorStop(0.7,'#1b1c20');gr.addColorStop(1,'#101114');h.fillStyle=gr;h.beginPath();h.arc(128,128,126,0,Math.PI*2);h.fill();
   h.strokeStyle=tm.s;h.lineWidth=10;h.beginPath();h.arc(128,128,102,0,Math.PI*2);h.stroke();
+  // Machined rings, radial vents and a recessed centre lock baked into the existing wheel cover.
+  h.save();h.translate(128,128);
+  for(const r of [27,34,82,88,113,120]){
+    h.strokeStyle=r%2?'#101115':'#545861';h.lineWidth=2;h.beginPath();h.arc(0,0,r,0,Math.PI*2);h.stroke();
+  }
+  for(let i=0;i<18;i++){
+    h.rotate(Math.PI/9);h.fillStyle='#080a0d';h.beginPath();h.moveTo(37,-2);h.lineTo(80,2);h.lineTo(79,12);h.lineTo(37,4);h.fill();
+    h.strokeStyle='#494d54';h.lineWidth=1.5;h.beginPath();h.moveTo(37,5);h.lineTo(79,13);h.stroke();
+  }
+  h.restore();
   h.fillStyle='#8a8f96';h.beginPath();h.arc(128,128,20,0,Math.PI*2);h.fill();h.fillStyle='#2a2c30';h.beginPath();h.arc(128,128,11,0,Math.PI*2);h.fill();
   return {cover:texFrom(cv)};
 }
@@ -6122,6 +6148,19 @@ function buildCarKit(){
   // channels. A second, blurred copy (each row averaged round the tyre) is used while the wheel spins fast, like the compound band.
   // Phone budget: 128x512 per map (4 maps, ~1 MB with mipmaps), no normal map, no extra draw calls (the tyre mesh swaps its material).
   kit.tread={};
+  // One small shared map for slicks. Fine grain at rest, continuous wear bands at speed.
+  function slick(spinning){
+    const tex=pixTex(128,256,(x,y)=>{
+      const edge=Math.abs((y+.5)/128-1);
+      const contact=1-smooth((edge-.28)/.15);
+      const scuff=hash2(1,y,113)-.5,grain=spinning?0:hash2(x,y,93)-.5;
+      const v=32+contact*(13+10*scuff+20*grain)+6*Math.exp(-((edge-.36)**2)*620);
+      return [v,v+1,v+3,255];
+    },true);
+    tex.repeat.set(4,1);tex.anisotropy=2;
+    return new THREE.MeshStandardMaterial({map:tex,roughness:.73,envMapIntensity:.58});
+  }
+  kit.tread.S=kit.tread.M=kit.tread.H={s:slick(false),b:slick(true)};
   for(const [k,rep,draw] of [['I',24,(g,w,h)=>{g.strokeStyle='#0a0a0a';g.lineCap='round';
       for(const y of[-0.42,0.42]){g.lineWidth=h*0.022;g.beginPath();g.moveTo(-4,h/2*(1+y));g.lineTo(w+4,h/2*(1+y));g.stroke();}
       g.lineWidth=w*0.085;for(const s of[-1,1])for(const x0 of[-1,0,1]){g.beginPath();for(let q=0;q<=10;q++){const t=q/10,x=(x0+0.12+0.5*t+0.06*t*t)*w,y=s*(0.12+0.86*t);g.lineTo(x,h/2*(1+y));}g.stroke();}}],
@@ -6160,9 +6199,9 @@ function teamMats(kit,ti,num,code,g26){
   kit.cache[key]=m;return m;
 }
 // the see-through halo pillar of the cockpit view
-function ghostMat(kit){const gm=kit.ghostM=new THREE.MeshBasicMaterial({color:0x050607,transparent:true,opacity:0.92,depthWrite:false});
+function ghostMat(kit){const gm=kit.ghostM=new THREE.MeshBasicMaterial({color:0x090d15,transparent:true,opacity:0.54,depthWrite:false});
       gm.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vGN;varying vec3 vGV;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvGN=normalize(normalMatrix*normal);vGV=-mvPosition.xyz;');
-        sh.fragmentShader='varying vec3 vGN;varying vec3 vGV;\n'+sh.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\n{float q=abs(dot(normalize(vGN),normalize(vGV)));diffuseColor.a*=smoothstep(0.0,0.55,q);'+(GRADE_IN_TM?'diffuseColor.a=1.0-pow(1.0-diffuseColor.a,0.4545);':'')+'}');};kit.ghostS=gm.clone();kit.ghostS.opacity=0.28;kit.ghostS.onBeforeCompile=gm.onBeforeCompile;}   // dark in the middle, fading out to its edges: a blurred pillar. 10-30 윤택님 (blur on, the centre was still blocked): the pillar much fainter (ghostS) - the hoop keeps ghostM
+        sh.fragmentShader='varying vec3 vGN;varying vec3 vGV;\n'+sh.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\n{float q=abs(dot(normalize(vGN),normalize(vGV)));diffuseColor.a*=smoothstep(0.0,0.55,q);'+(GRADE_IN_TM?'diffuseColor.a=1.0-pow(1.0-diffuseColor.a,0.4545);':'')+'}');};kit.ghostS=gm.clone();kit.ghostS.opacity=0.20;kit.ghostS.onBeforeCompile=gm.onBeforeCompile;}   // dark in the middle, fading out to its edges: a blurred pillar. 10-30 윤택님 (blur on, the centre was still blocked): the pillar much fainter (ghostS) - the hoop keeps ghostM
       // v14b: (no post chain on a phone: it blends straight onto the sRGB screen, not in linear light - the same see-through needs less opacity)
 // 11-04: a side hit tears the sidepod open. Made when it happens, for that impact (where, which way it was dragged, how hard), on that car only; an intact car has none of it.
 // The hole is a flat patch with a shader that looks into a box behind it (a radiator at the back, dark walls), so it has real depth as the view moves. Around it: pale carbon fibre, bare weave where the paint has flaked, cracks and scrapes, and lifted, bent panels.
@@ -6202,7 +6241,7 @@ function tearGeo(k,A,v){const s=k?1:-1;let sd=(Math.abs(Math.round(A.x*97))+(A.d
 function tearSet(kit,m,k,A,v){tearMats(kit);const t=(m.tear||(m.tear=[null,null])),q=t[k]||(t[k]={h:new THREE.Mesh(new THREE.BufferGeometry(),kit.tearH),r:new THREE.Mesh(new THREE.BufferGeometry(),kit.tearM),b:-1});
   if(!t[k].on){t[k].on=true;m.body.add(q.h);m.body.add(q.r);}q.h.visible=q.r.visible=true;const b=Math.floor(v*8);if(b===q.b)return;q.b=b;q.h.geometry.dispose();q.r.geometry.dispose();const [H,G]=tearGeo(k,A||{x:0.05,dir:-1},Math.min(1,0.14+b/8));q.h.geometry=H;q.r.geometry=G;}
 // precompiled with the race's other shaders, so the first tear does not stutter
-function tearPre(kit){tearMats(kit);const g=new THREE.Group(),[H,G]=tearGeo(0,{x:0,dir:1},0.2);g.add(new THREE.Mesh(H,kit.tearH),new THREE.Mesh(G,kit.tearM));if(kit.tread)for(const k in kit.tread)g.add(new THREE.Mesh(H,kit.tread[k].s),new THREE.Mesh(H,kit.tread[k].b));g.scale.setScalar(0.001);g.position.y=-50;return g;}
+function tearPre(kit){tearMats(kit);const g=new THREE.Group(),[H,G]=tearGeo(0,{x:0,dir:1},0.2);g.add(new THREE.Mesh(H,kit.tearH),new THREE.Mesh(G,kit.tearM));if(kit.tread)for(const pair of new Set(Object.values(kit.tread)))g.add(new THREE.Mesh(H,pair.s),new THREE.Mesh(H,pair.b));g.scale.setScalar(0.001);g.position.y=-50;return g;}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),G=kit.geo;root.add(body);
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
