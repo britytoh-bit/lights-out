@@ -10442,8 +10442,8 @@ function sync(dt){
      for(const pv of m.ffp){const u=pv.userData,t=ao>=1?u.o:u.c;pv.rotation.z+=(t-pv.rotation.z)*k;}}
     if(m.sw){const th=Math.max(-1.6,Math.min(1.6,(m.steer||0)/Math.max(0.05,steerMax(Math.abs(c.spd)))*0.95));m.sw.g.rotation.x=th;   // shows the assist's counter-steer
       const co=Math.cos(th),si=Math.sin(th);
-      const cl=m.sw.col,wsc=cl.scale.x,wp=cl.position,tc=Math.cos(cl.rotation.z),ts=Math.sin(cl.rotation.z);m.sw.arms.forEach(a=>{const sd=a.userData.s,hx=-0.1,hy=-0.01,hz=sd*0.17,y1=hy*co-hz*si,z1=hy*si+hz*co,wx=wp.x+(hx*tc-y1*ts)*wsc,wy=wp.y+(hx*ts+y1*tc)*wsc,wz=z1*wsc;
-        _v.set(wx,wy,wz);const sh=_armS.set(-0.3+m.ck.x,0.3+m.ck.y,sd*0.36),dir=_armD.copy(_v).sub(sh),L=dir.length();a.position.copy(sh);a.quaternion.setFromUnitVectors(_up,dir.normalize());a.scale.set(1,L,1);a.visible=m.sw.g.visible;});}
+      const cl=m.sw.col,wsc=cl.scale.x,wp=cl.position,tc=Math.cos(cl.rotation.z),ts=Math.sin(cl.rotation.z);m.sw.arms.forEach(a=>{const sd=a.userData.s,hx=-.107,hy=-.022,hz=sd*.172,y1=hy*co-hz*si,z1=hy*si+hz*co,wx=wp.x+(hx*tc-y1*ts)*wsc,wy=wp.y+(hx*ts+y1*tc)*wsc,wz=z1*wsc;
+        _v.set(wx,wy,wz);const sh=_armS.set(-0.3+m.ck.x,0.3+m.ck.y,sd*0.36),dir=_armD.copy(_v).sub(sh),L=dir.length();a.position.copy(sh);a.quaternion.setFromUnitVectors(_up,dir.normalize());a.scale.set(1,L,1);});}
     {const fast=Math.abs(c.spd)>14;if(m.comp!==c.ty.comp||m.fast!==fast){m.comp=c.ty.comp;m.fast=fast;m.rings.forEach(r=>r.material=(fast?KIT.decalBlur:KIT.decal)[c.ty.comp]);if(m.tyres&&KIT.tyreMat)m.tyres.forEach(t=>t.material=KIT.tyreMat(c.ty.comp,fast));}}
     }   // ← v13d farLod
     // v12h: 2026 rules - the rear light (and the endplate strips) flash in every reduced-speed situation: SC, VSC, red flag, a double-waved
@@ -10452,7 +10452,7 @@ function sync(dt){
     // under 20 km/h on track, or standing in neutral on the grid
     {const tm=performance.now(),rc=race.rc,onT=!c.pit&&c.fin==null&&!c.dnf&&!c.gone,rz=c.pit?zoneR(c.idx):-1,
        slow=(onT&&(rc.flag==='sc'||rc.flag==='vsc'||rc.flag==='red'||yellowAt(race,c.idx)>=2))||(!!c.pit&&(c.pit.state==='in'||c.pit.state==='out')&&rz>=PIT.RAMP&&rz<PIT.Z-PIT.RX)||COMP[c.ty.comp].wet||WET>0.3||c.fail,
-       clip=!slow&&onT&&!race.form&&rc.flag==='green'&&Math.abs(c.spd)>79&&!c.braking&&(c.lonG||0)<0.8&&!c.boost,
+       clip=!slow&&onT&&!race.form&&rc.flag==='green'&&Math.abs(c.spd)>79&&!(c.isP&&c.bp>.1)&&!c.braking&&(c.lonG||0)<0.8&&!c.boost,
        warning=slow?tm%250<125:clip?(tm%600<360&&tm%120<60):false,
        braking=!c.dnf&&!c.gone&&!c.inGarage&&(c.braking||(c.isP&&!c.pit&&c.bp>.1)),
        on=warning||braking;
@@ -10478,7 +10478,10 @@ function sync(dt){
   headLat=Math.max(-0.09,Math.min(0.09,headLat));headLon=Math.max(-0.07,Math.min(0.05,headLon));
   const pitCam=!!(pInfo&&(pInfo.ph==='stop'||(pInfo.ph==='in'&&(Math.abs(pl.spd)<9||CAMPIT)&&pl.pit.box-zoneR(pl.idx)<=8)||(pInfo.ph==='out'&&race.t-pInfo.car.pit.relT<0.9)));
   const lookBack=!!key.look&&!pitCam&&(state==='race'||state==='done'||state==='countdown');CAMLOOK=lookBack;CAMPIT=pitCam;   // 11-11 윤택님 「TV 시점에서 뒤 보기 - 화면은 그대로, 소리만 커짐」: the TV view was left out here but not in the sound (audioUpdate: !key.look), so holding 뒤 kept the trackside picture and switched to the car's sound. Now it looks back from behind the car like the other outside views (a look-back button that does nothing reads as broken), and the sound goes with the picture   (11-14: the CAMLOOK / CAMPIT assignment had slipped to the end of this comment on 11-11 and never ran - both stayed false: the rear-view mirror was drawn behind the pit-stop view and the look-back, and the pit view lost its hold)
-  pm.helmet.visible=pitCam||lookBack||cm!=='cockpit'||!!CINE;if(SW)SW.g.visible=!pitCam&&!lookBack&&(cm==='cockpit'||cm==='tcam')&&!CINE;if(pm.tcPod)pm.tcPod.visible=!(cm==='tcam'&&!pitCam&&!lookBack&&!CINE);
+  pm.helmet.visible=pitCam||lookBack||cm!=='cockpit'||!!CINE;if(SW){
+    SW.g.visible=!pitCam&&!lookBack&&(cm==='cockpit'||cm==='tcam')&&!CINE;
+    for(const arm of SW.arms)arm.visible=SW.g.visible;
+  }if(pm.tcPod)pm.tcPod.visible=!(cm==='tcam'&&!pitCam&&!lookBack&&!CINE);
   {const gh=HALOGH&&cm==='cockpit'&&!pitCam&&!lookBack&&!CINE;for(const h of[pm.strut,pm.halo])if(h&&h.g.visible!==gh){h.g.visible=gh;h.n.visible=!gh;}}   // v12i: G key / pause menu   // the T-cam sits in that pod
   const sp=Math.min(1.1,Math.abs(pl.spd)/VMAX);shakeT+=dt;
   const speedView=sp*(0.66+0.34*sp),blend=1-Math.exp(-dt*6);
