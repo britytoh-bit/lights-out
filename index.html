@@ -2382,7 +2382,11 @@ function makeRace(teamIdx,laps,diff,sens,startComp,rnd,opts){
   if(inc==='often'&&laps>=5&&rnd()<(st?0.8:0.6))plan.push({t:laps*LAPSEC*(0.62+rnd()*0.25)});
   const R0={cars,player:pl,t:0,laps,diff:DIFF[diff]?diff:'normal',gam:gripUse(diff),mode:opts.mode||'race',tyreLaps:opts.tyreLaps||laps,startT:0,inc,dmg:opts.damage||'normal',sens:sens||2,aeroAuto:opts.aeroAuto!==false,assist:opts.assist||'normal',finished:[],EV:[],wx,rc:{flag:'green',yellows:[],vsc:null,sc:null,plan,noPass:null,leaderId:-1,incidents:[]}};
   // 11-04: each AI driver: aggression, defending, consistency; and, in a race, its own tyre plan
-  {const K=AIK[R0.diff];for(const c of cars)if(!c.isP){c.ps={agg:rnd(),def:rnd(),cons:rnd()};c.errN=0;c.defN=0;c.defNext=0;if(R0.mode==='race')c.plan=makePlan(R0,c,K.noise);}}
+  {const K=AIK[R0.diff];for(const c of cars)if(!c.isP){// Persistent driving style by driver number, plus small race-day variation.
+    const profile=(salt)=>.12+.76*((Math.imul(c.num*salt+salt,2654435761)>>>0)/4294967296);
+    const trait=(salt)=>.8*profile(salt)+.2*rnd();
+    c.ps={agg:trait(1),def:trait(13),cons:trait(24)};
+    c.wxThr=.18+.16*c.ps.agg-.04*c.ps.cons;c.errN=0;c.defN=0;c.defNext=0;if(R0.mode==='race')c.plan=makePlan(R0,c,K.noise);}}
   return R0;
 }
 function trackInfo(c){
@@ -2813,7 +2817,14 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   const thrOn=c.thr>0.05&&c.bp<0.05,cxF=capF*PH.muX/tg.corner;let cxR=capR*(thrOn?PH.muT*pull:PH.muX)/tg.corner;                                    // braking / traction limits
   const vxs=Math.max(vx,1.5),af=delta-Math.atan2(vy+PH.a*r,vxs),ar=-Math.atan2(vy-PH.b*r,vxs);
   const pj=al=>Math.sin(PH.C*Math.atan(PH.B*al)),alPk=Math.tan(Math.PI/(2*PH.C))/PH.B;
-  const FyF0=capF*pj(af),FyR0=capR*pj(ar),uF=Math.min(1,Math.abs(FyF0)/capF),uR=Math.min(1,Math.abs(FyR0)/capR);
+  // A smooth shoulder beyond peak slip. Hysteresis fades as the tyre catches.
+  const overF=Math.max(0,Math.min(1,(Math.abs(af)/alPk-.84)*.92));
+  const overR=Math.max(0,Math.min(1,(Math.abs(ar)/alPk-.86)*.94));
+  const settle=1-Math.exp(-h*14);
+  c.scrubF=(c.scrubF||0)+(overF-(c.scrubF||0))*settle;
+  c.scrubR=(c.scrubR||0)+(overR-(c.scrubR||0))*settle;
+  const loss=(.032+.035*WET+.025*Math.min(1,avgWear(c)))*Math.min(1,v/24)*(1-.38*asst.esc);
+  const FyF0=capF*pj(af)*(1-loss*c.scrubF),FyR0=capR*pj(ar)*(1-loss*c.scrubR),uF=Math.min(1,Math.abs(FyF0)/capF),uR=Math.min(1,Math.abs(FyR0)/capR);
   // driver demand: throttle on the rears, brakes split by bias, engine braking when both pedals are off
   const P=PH.P0*pull+(c.boost?PH.Pb*c.beff:0);
   let Fd=c.thr*Math.min(P/Math.max(vx,3),30000),Fb=c.bp*PH.Fb;   // v12f: no flat cut off the road - grip (S.g) already limits how much drive the tyres can take
@@ -3073,7 +3084,7 @@ function stepAI(race,c,dt){
   {const S=surfaceAt(c.idx,c.lat),off=S===SURF.grass||S===SURF.gravel;c.off=off;c.surf=off||c.ofs?S:SURF.track;}   // 11-07: off the road an AI car slows like the player's (dust, grip, rolling resistance below)
   if(c.dnf){c.spd=0;c.braking=false;c.boost=false;return;}
   if(c.spunT>0){c.spunT-=dt;c.boost=false;c.braking=true;c.spd=Math.max(0,c.spd-13*dt);   // 11-05: spun by a hit: it slides on the way it was going while it turns, then lines up with the track again and drives on
-    if(c.spunT>0.45){c.a+=c.spunR*dt;c.spunR*=Math.exp(-1.2*dt);}else{const t=T[c.idx];let d=Math.atan2(t[1],t[0])-c.a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.a+=d*Math.min(1,dt*7);c.spunV=c.a;}
+    if(c.spunT>0.45){c.a+=c.spunR*dt;c.spunR*=Math.exp(-(1.35-.46*WET)*dt);}else{const t=T[c.idx];let d=Math.atan2(t[1],t[0])-c.a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.a+=d*Math.min(1,dt*7);c.spunV=c.a;}
     const h=c.a;c.a=c.spunV;move(c,dt);const moved=c.a;barrier(race,c);if(c.a===moved)c.a=h;else c.spunV=c.a;return;}
   if(race.t<(race.startT||0)+c.react)return;
   const rc=race.rc,tg=tyreGrip(c),v0=c.spd,sOff=c.off&&!c.fail?c.surf:null,yl=yellowAt(race,c.idx),neutral=rc.flag!=='green'||yl>0||(rc.noPass&&rc.noPass[c.id]!=null&&c.prog<rc.noPass[c.id]);
@@ -3293,10 +3304,15 @@ function standards(race,dt){colResolve(race);if(!race.sess&&!race.form&&race.rc.
       else if(z.b.sep>=STD.side&&bd<STD.ovl*2&&(c.sR-z.b.r)*z.b.sd>=STD.bmv&&(!c.isP||(c.lat-z.b.l)*z.b.sd>=STD.bmv)&&sep<Math.min(2.5,z.b.sep-0.8)){stdPen(race,c,o,'brake',{sep,s0:z.b.sep,bd,lat:c.lat,ol:o.lat,dr:c.sR-z.b.r,dLat:c.lat-z.b.l,nc:NEXTC[c.idx],isP:c.isP});z.b.r=c.sR;z.b.sep=sep;}}   // the car behind was already out to that side when the braking began
     else z.b=null;}}
 // 11-05: one car's share of a hit. Equal masses: each takes j along the contact normal. A hit off the car's middle also turns it. The player's car keeps its velocity as a vector; an AI car only has a speed along its heading, so the sideways part is a shove, and a hard hit off its middle spins it (stepAI)
-function crashKick(race,c,ix,iz,off,vn){const ca=Math.cos(c.a),sa=Math.sin(c.a),k=vn>2?(vn-2)/vn:0,dr=Math.max(-2.2,Math.min(2.2,(ca*off*iz-sa*off*ix)*k*PH.m/PH.Iz*0.4));
+function crashKick(race,c,ix,iz,off,vn){
+  // Resolve the impact in chassis axes. A side strike rolls the body, a nose strike pitches it.
+  const sideHit=-ix*Math.sin(c.a)+iz*Math.cos(c.a),endHit=ix*Math.cos(c.a)+iz*Math.sin(c.a);
+  c.hitRoll=Math.max(-.055,Math.min(.055,sideHit*.005));
+  c.hitPitch=Math.max(-.032,Math.min(.032,endHit*.0026));c.hitAge=0;
+  const ca=Math.cos(c.a),sa=Math.sin(c.a),k=vn>2?(vn-2)/vn:0,dr=Math.max(-2.2,Math.min(2.2,(ca*off*iz-sa*off*ix)*k*PH.m/PH.Iz*0.4));
   if(c.va!=null&&c.spd>=0&&!c.pit){const wx=Math.cos(c.va)*c.spd+ix,wz=Math.sin(c.va)*c.spd+iz,sp=Math.hypot(wx,wz);c.spd=sp;if(sp>0.01)c.va=Math.atan2(wz,wx);c.r=(c.r||0)+dr;return;}
   const h=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,ch=Math.cos(h),sh=Math.sin(h),al=ix*ch+iz*sh;c.spd=Math.max(0,c.spd+al);c.px+=Math.max(-8,Math.min(8,(ix-al*ch)*0.7));c.pz+=Math.max(-8,Math.min(8,(iz-al*sh)*0.7));
-  if(!c.isP&&!c.pit&&!race.form&&race.dmg!=='off'&&vn>=8&&Math.abs(dr)>1.2&&c.spd>12&&!(c.spunT>0)){c.spunT=0.9+Math.abs(dr)*0.3;c.spunR=dr*1.6;c.spunV=h;}}
+  if(!c.isP&&!c.pit&&!race.form&&race.dmg!=='off'&&vn>=8&&Math.abs(dr)>1.2&&c.spd>12&&!(c.spunT>0)){c.spunT=0.9+Math.abs(dr)*0.3;c.spunR=dr*(1.46+.25*WET+.12*Math.min(1,avgWear(c)));c.spunV=h;}}
 // Fill the gaps along AI sidepods without changing player contact geometry.
 const CONTACT_OFFSETS=[-1.6,0,1.6], AI_CONTACT_OFFSETS=[-1.6,-0.8,0,0.8,1.6];
 function collide(race){
@@ -8481,7 +8497,10 @@ function gaTick(r){
   m.rank=pos;
   if(gaPrefs.radio&&r.t>m.radio&&!p.pit&&r.rc.flag==='green'&&toastT<=0){
     const a=pitAdvice(r,p);let msg='';
-    if(a&&a.left<1.35&&p.prog/N<r.laps-1&&!p.pitReq)msg='타이어 교체 추천 · 복귀 예상 P'+a.pos;
+    if(!COMP[p.ty.comp].wet&&WET>.27)msg=WET>.76?'물 고임 · 풀 웻 추천':'노면이 젖었어요 · 인터 추천';
+    else if(COMP[p.ty.comp].wet&&WET<.085&&r.wx.rain<.1)msg='노면 건조 · 드라이 타이어 추천';
+    else if(p.ty.comp==='W'&&WET<.5)msg='빗줄기가 약해졌어요 · 인터 추천';
+    else if(a&&a.left<1.35&&p.prog/N<r.laps-1&&!p.pitReq)msg='타이어 교체 추천 · 복귀 예상 P'+a.pos;
     else if(needsSecond(p)&&r.laps>1&&p.prog/N>=r.laps-2&&!p.pitReq)msg='다른 종류의 타이어로 교체하세요';
     else if(ahead)msg='앞차 '+ahead.code+'　'+gapSec(r,p,ahead).toFixed(1)+'초 차';
     if(msg)toast('팀 라디오　'+msg,'#82f9de',2,1900);
@@ -9875,7 +9894,10 @@ function drawHUD(dt){
       SND.hold=(SND.hold||12000)+((SND.holdTg||12400)-(SND.hold||12000))*Math.min(1,dt*9);rpm=SND.hold+(Math.random()-0.5)*80;}
     else rpm=3900;}
   SND.lt=state==='countdown'?0:(SND.lt==null?9:SND.lt+dt);curRpm+=(rpm-curRpm)*Math.min(1,dt*(rpm<curRpm-250?(SND.lt<0.45?9:38):18));curGear=gs;   // v11e: the revs fall fast on an upshift (11-04: 65-100 ms from peak to trough, measured)
-  {const n=Math.max(0,Math.min(15,Math.round((curRpm-9000)/3300*15)));if(hc.rev!==n){hc.rev=n;$('rev').style.setProperty('--n',n);if(isTouch)revDots(n);}}   // v11: rev lights, the same scale as the steering-wheel LEDs
+  {const n=Math.max(0,Math.min(15,Math.round((curRpm-9000)/3300*15)));const slide=!pl.pit&&Math.abs(pl.spd)>12?Math.max(pl.scrubF||0,pl.scrubR||0):0;
+    const alert=slide>.5?2:slide>.18?1:0;
+    if(hc.gripAlert!==alert){hc.gripAlert=alert;$('hudSpeed').style.boxShadow=alert?'inset 0 -3px '+(alert===2?'#ff483b':'#ffbc4e'):''}
+    if(hc.rev!==n){hc.rev=n;$('rev').style.setProperty('--n',n);if(isTouch)revDots(n);}}   // v11: rev lights, the same scale as the steering-wheel LEDs
   setT('gear',gs);$('ers').style.transform='scaleX('+Math.min(1,pl.ers/ERS_MAX).toFixed(3)+')';$('ersBox').classList.toggle('on',pl.boost);setT('ersT','배터리 '+pl.ers.toFixed(1)+(pl.boost?' · ERS':''));
   {const arm=!pl.aeroOpen&&pl.smZone&&!race.aeroAuto&&state==='race';$('bSM').className='badge'+(pl.aeroOpen?' on':arm?' arm':'');
    {const zn=AERO[pl.idx]&&pl.smZone?' '+AERO[pl.idx]+'/'+AERO.n:'';setT('bSM',pl.aeroOpen?'직선 열림':(isTouch?'직선':'직선 모드')+zn+(arm&&!isTouch?' · E':''));}/* 11-11: which zone (2/4) */$('mAero').classList.toggle('on',!!pl.aeroOpen);
@@ -10431,7 +10453,9 @@ function sync(dt){
      m.rumble=m.edge*Math.sin(c.prog*9.7)*0.009;
      const lateral=c.isP&&Number.isFinite(c.rollLoad)&&!c.pit?c.rollLoad:lat;
      m.pitch+=(lon*(lon<0?0.00048:0.00045)-m.pitch)*(1-Math.exp(-dt*(lon<0?10:7)));
-     m.roll+=(-Math.max(-60,Math.min(60,lateral))*0.00029+Math.sign(c.lat||0)*m.rumble-m.roll)*k;dmgVis(m,c);m.body.rotation.z=m.pitch+m.dmgPitch;m.body.rotation.x=m.roll+m.dmgRoll;
+     m.roll+=(-Math.max(-60,Math.min(60,lateral))*0.00029+Math.sign(c.lat||0)*m.rumble-m.roll)*k;dmgVis(m,c);const hitT=c.hitAge==null?1:c.hitAge,shock=hitT<.85?Math.sin(hitT*24)*Math.exp(-6*hitT):0;
+     if(hitT<.85)c.hitAge+=dt;
+     m.body.rotation.z=m.pitch+m.dmgPitch+shock*(c.hitPitch||0);m.body.rotation.x=m.roll+m.dmgRoll+shock*(c.hitRoll||0);
      if(m.pkAny&&!c.pit&&Math.abs(c.spd)>2){const tt=performance.now()*0.001,pk=c.dmg.pk;for(let k=0;k<4;k++)if(pk[k]>0.3)m.wheels[k].parent.rotation.x=m.cam[k]+Math.sin(tt*(18+Math.abs(c.spd)*1.2)+k*1.7)*0.05*pk[k];}
      {const v=Math.abs(c.spd),dw=PH.kD*v*v/(PH.m*9.81)*(c.aeroOpen===2?0.75:1),cp=c.pit?0:Math.max(-0.5,Math.min(3,v*v*vkAt(c.idx)/9.81)),tg=Math.max(-0.042,-0.0105*dw-0.006*cp);   // v12f: pressed down onto its springs by the downforce and in compressions (ride height ~2.5 cm lower at top speed)
       m.sqY=(m.sqY==null?tg:m.sqY+(tg-m.sqY)*Math.min(1,dt*(c.pit?3:10)));m.body.position.y=m.sqY+(v>45?(bumpy(c.idx)-0.5)*0.006*Math.sin(performance.now()*0.05+i)*Math.min(1,(v-45)/40):0)+m.rumble;}}
