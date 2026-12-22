@@ -4269,7 +4269,7 @@ function buildWorld(scene,renderer,opt){
   scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogN=scene.fog.near;W.fogF=scene.fog.far;
   const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x3c4c7a:0xcfe3ff,SS?0x3f3a2c:NT?0x17171b:0x635e59,SS?0.46:NT?0.34:0.50);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
   const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffedd2,NT?1.8:SS?2.9:3.08);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
-  if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
+  if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */W.initialShadowSize=ms;sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
   // v13k: floodlights come from many towers, so a shadow under one is only partly dark - part of the light casts no shadow (was all of it: the shadows went near-black)
   if(NT){const fl=new THREE.DirectionalLight(0xe8eeff,0.8);fl.position.copy(sunDir);scene.add(fl);W.fill=fl;W.fillI=fl.intensity;sun.intensity=1.0;}
   scene.add(sun);scene.add(sun.target);W.sun=sun;W.sunI=sun.intensity;
@@ -8284,10 +8284,18 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&state!=='menu'&&state!=='loading'&&(TUT||!(race&&(race.sess||race.champ))))(TUT?tutStart(true):startRace(lastStart));
 });
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k){key[k]=false;e.preventDefault();}});
-addEventListener('blur',()=>{for(const k in key)key[k]=false;});
+// A backgrounded browser may never deliver touchend. Clear both held fingers and one-frame taps.
+const releaseControls=[];
+function resetControls(){
+  for(const release of releaseControls)release();
+  for(const k in key)key[k]=false;
+  key.axis=dragAxis=tiltAxis=0;
+  touchGas=touchBrake=touchErs=tapGas=tapBrk=autoErsOn=false;pedLast=null;
+}
+addEventListener('blur',resetControls);
 // switching apps (a call, a notification) pauses the race, and no sound plays in the background
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){for(const k in key)key[k]=false;if(state==='race'||state==='countdown')setPause(true);if(AC)AC.suspend();}
+  if(document.hidden){resetControls();if(state==='race'||state==='countdown')setPause(true);if(AC)AC.suspend();}
   else if(AC&&state!=='paused')AC.resume();});
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='cam'){cycleCam();return;}if(k==='pit'){togglePit();return;}if(k==='tyre'){cycleNext();return;}key[k]=true;b.setPointerCapture(e.pointerId);});
@@ -9008,11 +9016,11 @@ function showSess(){const S=race.sess,p=race.player;if(!S)return;state='sessRes'
   else{const g=qualiGrid(race),gp=g.indexOf('YOU')+1;go.innerHTML='레이스 시작 · 그리드 P'+gp+'<span class="keyOnly"> (Enter)</span>';go.onclick=()=>startRace({mode:'race',gridOrder:g,skills:skillMap(race),champ:race.champ});}
   $('sLaps').innerHTML=lapTable(true);$('sess').hidden=false;pDraw=3;$('sess').querySelector('.card').scrollTop=0;go.focus({preventScroll:true});}
 /* 11-16 UI 개편 조각 P(일시정지 한 화면 — _백업\lo_home_1115\2차\시안\일시정지_설계.md, pause_impl.js [A]). 머리는 내 순위를 먼저: 「P8」 크게 + 「/22」 작게 + 랩(반영안 C-2 ②). 닫을 때 튜토리얼 카드를 지금 조작으로 다시 씀 */
-function setPause(on){if(glInterrupted&&!on)return;if(on){if(state==='paused')return;pausedFrom=state;state='paused';pDraw=3;$('pause').hidden=false;if(TUT)TUT.pz=1;quitArm(false);pLapsFill();pauseVis();pTabShow();
+function setPause(on){if(glInterrupted&&!on)return;if(on){if(state==='paused')return;resetControls();pausedFrom=state;state='paused';pDraw=3;$('pause').hidden=false;if(TUT)TUT.pz=1;quitArm(false);pLapsFill();pauseVis();pTabShow();
     {const S=race&&race.sess,p=race&&race.player;let h='';if(p&&S&&S.kind==='practice')h='<span>'+(TUT?'튜토리얼':'연습 주행')+'</span>';else if(p){const rk=S?sessClass(race):ranking(race);h='<b>P'+(rk.indexOf(p)+1)+'</b><small>/'+rk.length+'</small><span>'+(S?'Q'+S.q+' · '+(S.chq?'체커기':'남은 '+fmtClock(S.len-S.t)):'랩 '+Math.max(1,Math.min(race.laps,Math.floor(p.prog/N)+1))+' / '+race.laps)+'</span>';}$('pInfo').innerHTML=h;
      $('pBest').innerHTML=p&&p.best!=null?'<span>이번 최고</span><b>'+fmt(p.best)+'</b>'+(!S&&p.lastLap!=null?'<span>지난 랩</span><b>'+fmt(p.lastLap)+'</b>':''):'<span>아직 기록 없음</span>';}
     if(!isTouch)$('resumeBtn').focus({preventScroll:true});if(AC)AC.suspend();}
-  else{state=pausedFrom||'race';$('pause').hidden=true;pDisarm();quitArm(false);if(TUT&&!TUT.ok)tutShow();if(PREV){PREV.stop();PREV=null;}if(AC)AC.resume();}}
+  else{last=performance.now();state=pausedFrom||'race';$('pause').hidden=true;pDisarm();quitArm(false);if(TUT&&!TUT.ok)tutShow();if(PREV){PREV.stop();PREV=null;}if(AC)AC.resume();}}
 /* 11-18 잔렉: 「일시정지가 보이면 HUD 숨김」(CSS body.pzOn)은 #pause의 hidden을 그대로 따라감 - 바꾸는 곳이 여럿(시작·세션 결과·메뉴·조작법)이라 한 곳에서. 마이크로태스크라 다음 그리기 전에 맞춰짐 */
 new MutationObserver(()=>document.body.classList.toggle('pzOn',!$('pause').hidden)).observe($('pause'),{attributes:true,attributeFilter:['hidden']});
 // 11-14 (UI 개편 P1): 「레이스 그만두기」 is a quiet text button under the settings, and the first tap only asks (a stray tap no longer ends the race)
@@ -9778,10 +9786,11 @@ const steerCurve=a=>{const s=a<0?-1:1,x=Math.abs(a);return s*((1-STEER_EXPO)*x+S
  z.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;
    raw=Math.max(-1,Math.min(1,(ptX(e)-x0)/W()));const dz=(sens<=2?1.8:0.85)/W();dragAxis=steerCurve(Math.sign(raw)*Math.max(0,(Math.abs(raw)-dz)/(1-dz)));setK(raw);});
  const end=e=>{if(e.pointerId!==pid)return;pid=null;raw=0;dragAxis=0;setK(0);};
- addEventListener('blur',()=>end({pointerId:pid}));['pointerup','pointercancel','lostpointercapture'].forEach(t=>z.addEventListener(t,end));}
+ releaseControls.push(()=>end({pointerId:pid}));['pointerup','pointercancel','lostpointercapture'].forEach(t=>z.addEventListener(t,end));}
 // 10-31: held while any finger is on it (a second finger lifting no longer lets go of the pedal)
 function holdBtn(el,on,off){const ids=new Set();el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);ids.add(e.pointerId);el.classList.add('on');on();});
-  const up=e=>{ids.delete(e.pointerId);if(ids.size)return;el.classList.remove('on');off();};['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,up));}
+  releaseControls.push(()=>{ids.clear();el.classList.remove('on');off()});
+ const up=e=>{ids.delete(e.pointerId);if(ids.size)return;el.classList.remove('on');off();};['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,up));}
 let tapGas=false,tapBrk=false,pedLast=null;   // 11-01: set on press, cleared by mobileInput after one frame
 // 11-01 윤택님 (가속↔브레이크를 번갈아 누르면 가끔 안 먹음): a finger is no longer tied to the pedal it first touched. Pointer capture sent
 // every move to that pedal, so a thumb rolled across onto the brake without lifting still pressed gas (and the brake never came on).
@@ -9795,6 +9804,7 @@ let tapGas=false,tapBrk=false,pedLast=null;   // 11-01: set on press, cleared by
  const EX='button,.overlay,#steerPad,#tut,#livEd,#ctlHelp';let Z=[];
  const zones=()=>{Z=[];for(const k in P){const r=bcr(P[k]);if(!r.width)continue;Z.push({k,r,l:r.left-(k==='gas'?20:60),t:r.top-80,R:k==='gas'?1e5:r.right+90,B:1e5});}};
  const zoneAt=(x,y)=>{let k0=null,d0=1e9;for(const z of Z){if(x<z.l||x>z.R||y<z.t||y>z.B)continue;const d=Math.hypot(Math.max(z.r.left-x,0,x-z.r.right),Math.max(z.r.top-y,0,y-z.r.bottom));if(d<d0){d0=d;k0=z.k;}}return k0;};
+ releaseControls.push(()=>{on.clear();sync()});
  const purge=e=>{for(const id of [...on.keys()]){let live=false;for(const t of e.touches)if(t.identifier===id){live=true;break;}if(!live)on.delete(id);}};
  document.addEventListener('pointerdown',e=>{if(!isTouch||(state!=='race'&&state!=='countdown'))return;const t=e.target;if(!t.closest||t.closest(EX))return;zones();if(zoneAt(ptX(e),ptY(e))){e.preventDefault();e.stopPropagation();}},true);   // (the steering zone under a pedal's zone must not take this finger)
  // 11-13 윤택님 (가속페달 터치오류): a lift is also heard on the finger's own element. The browser sends touchend only to the node the finger first landed on, and a node
@@ -11678,7 +11688,12 @@ const PERF={acc:0,n:0,step:0};
 // set the resolution to pr (the full one clears the cap)
 function perfSetPR(pr){const b=basePR();if(pr>=b-0.01){pr=b;delete PERF.prCap;}else PERF.prCap=pr;renderer.setPixelRatio(pr);resize2();}
 // back in the menu every race starts fresh: full resolution and car detail (a phone that struggled once is not stuck blurry)
-function perfReset(){const had=PERF.prCap;for(const k in PERF)delete PERF[k];Object.assign(PERF,{acc:0,n:0,step:0});LODN=LODN0.slice();if(had)resize();
+function perfReset(){
+  const sh=WORLD&&WORLD.sun.shadow,ms=WORLD&&WORLD.initialShadowSize;
+  if(ms&&sh.mapSize.x!==ms){sh.mapSize.set(ms,ms);if(sh.map){sh.map.dispose();sh.map=null}}
+  if(PERF.disabledAO&&aoPass)aoPass.enabled=true;
+  if(PERF.disabledBloom&&bloom)bloom.enabled=true;
+  const had=PERF.prCap;for(const k in PERF)delete PERF[k];Object.assign(PERF,{acc:0,n:0,step:0});LODN=LODN0.slice();if(had)resize();
   if(MIR&&MIR.cam.far!==MIR.far0){MIR.cam.far=MIR.far0;MIR.cam.updateProjectionMatrix();}}   // 10-30: the mirror's view length comes back too (it stayed cut for good)
 function perfGovernor(dt){if(state!=='race'||autoQ==='off'||gaPrefs.eco)return;
   if(VS.hz>=120&&!PERF.lock60){VS.n++;if(dt*1000>1.45*1000/VS.hz)VS.miss++;VS.t+=dt;if(VS.t>=2){if(VS.miss>VS.n*0.12){PERF.lock60=true;if(FPSON)toast('화질 자동 조절: 60Hz 고정','#8ecae6');}VS.t=VS.n=VS.miss=0;}}
@@ -11700,8 +11715,8 @@ function perfGovernor(dt){if(state!=='race'||autoQ==='off'||gaPrefs.eco)return;
  if(!PERF.mirLite&&MIR){PERF.mirLite=true;if(MIR.cam.far>150){MIR.cam.far=150;MIR.cam.updateProjectionMatrix();}if(fps>=42)return;}   // 10-30: well below (a pack at the start) - the next step too, not 2.5 s later
  if(!PERF.lodCut&&LODN[0]>4){PERF.lodCut=1;LODN=[4,8,12];say('먼 차 단순화');return;}
  PERF.step++;
-  if(PERF.step===1){if(aoPass&&aoPass.enabled){aoPass.enabled=false;say('AO 끔');return;}PERF.step++;}
-  if(PERF.step===2){let did=false;if(bloom&&bloom.enabled){bloom.enabled=false;did=true;}if(MIR&&MIR.cam.far>150){MIR.cam.far=150;MIR.cam.updateProjectionMatrix();}if(did){say('빛 번짐 끔');return;}PERF.step++;}
+  if(PERF.step===1){if(aoPass&&aoPass.enabled){PERF.disabledAO=true;aoPass.enabled=false;say('AO 끔');return;}PERF.step++;}
+  if(PERF.step===2){let did=false;if(bloom&&bloom.enabled){PERF.disabledBloom=true;bloom.enabled=false;did=true;}if(MIR&&MIR.cam.far>150){MIR.cam.far=150;MIR.cam.updateProjectionMatrix();}if(did){say('빛 번짐 끔');return;}PERF.step++;}
   // v12j: when it is already struggling, the shadow map also stops being redrawn every single frame. Done here rather than for
   // everyone, because alternating work makes frame times uneven - the same reason the mirror is still drawn every frame.
   if(PERF.step===3){const sh=WORLD&&WORLD.sun&&WORLD.sun.shadow;
@@ -11807,9 +11822,11 @@ function frame(now){requestAnimationFrame(frame);try{frameBody(now);}catch(e){er
 function frameBody(now){
   if(glInterrupted||filmRestore){last=now;return}
   const previousRefresh=VS.lastV;vsTick(now);
-  if(gaPrefs.eco&&state==='race'&&now-last<32.5)return;
+  // At 50 Hz two display ticks take 40 ms. Preserve that elapsed time without a large physics step.
+  const ecoRace=gaPrefs.eco&&state==='race';
+  if(ecoRace&&now-last<32.5)return;
   if(PERF.lock60&&now-last<12.5&&now-previousRefresh<10)return;   // locked: skip the in-between refresh
-  const raw=(now-last)/1000,dt=Math.min(1/30,Math.max(0,raw));last=now;fpsTick(raw);if((frame.n=(frame.n||0)+1)%30===0&&(innerWidth!==resize.w||innerHeight!==resize.h||isTouch&&rotWant()!==ROT))resize();   // (11-14: an upright window no longer pauses the race - the game turns sideways; this check backs up the resize / orientation events)
+  const raw=(now-last)/1000,dt=Math.min(ecoRace?1/15:1/30,Math.max(0,raw));last=now;fpsTick(raw);if((frame.n=(frame.n||0)+1)%30===0&&(innerWidth!==resize.w||innerHeight!==resize.h||isTouch&&rotWant()!==ROT))resize();   // (11-14: an upright window no longer pauses the race - the game turns sideways; this check backs up the resize / orientation events)
   bgmTick();
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
   if(flagPulse>0)flagPulse-=dt;
@@ -11824,10 +11841,11 @@ function frameBody(now){
     const reading=TUT&&(TUT.more||TUT.i===TUT.steps.length-1||
       (!TUT.wait&&!TUT.advanced&&TUT.i===0));
     const driveDt=TUT&&!TUT.wait&&!TUT.advanced?dt*.55:dt;
+    const steps=ecoRace?Math.max(2,Math.ceil(dt*60-1e-6)):2;
     if(FF)ffStep();
     // Once classified, keep the field fixed while the podium or results are on screen.
     else if(!reading&&!(state==='done'&&(!$('result').hidden||
-      (CINE&&CINE.ph==='pod'&&!podFieldRunning()))))for(let s=0;s<2;s++){if(race.form){formStep(race,dt/2,key);if(race.form.done)break;}else if(!(race.sess&&race.sess.over))stepRace(race,driveDt/2,key);}
+      (CINE&&CINE.ph==='pod'&&!podFieldRunning()))))for(let s=0;s<steps;s++){if(race.form){formStep(race,dt/steps,key);if(race.form.done)break;}else if(!(race.sess&&race.sess.over))stepRace(race,driveDt/steps,key);}
     handleEvents();
     if(race.form&&race.form.done)endForm();
     if(race.sess&&race.sess.over&&state==='race')showSess();
