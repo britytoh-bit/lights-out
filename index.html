@@ -4507,13 +4507,13 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   }
   if(NT)for(const m of W.far)if(!m.userData.nightLit)m.color.setRGB(0.07,0.08,0.11);   // v12e: the far hills and dunes are dark shapes against the night sky
   // ---- theme helpers: water, pit exclusion, city, desert rocks ----
-  W.inWater=ML?ML.water:TH==='city'&&RID!=='vegas'?(x,z)=>z>bz1+100:null;
+  W.inWater=ML?ML.water:TH==='city'&&TRK.id!=='vegas'?(x,z)=>z>bz1+100:null;
   W.nearPit=(x,z)=>{for(let r=-20;r<=PIT.Z+20;r+=10){const i=wrap(PIT.E+r),p=P[i],t=T[i],dx=x-p[0],dz=z-p[1],lat=-t[1]*dx+t[0]*dz,sd=pitSideR(Math.max(0,Math.min(PIT.Z,r)));if(Math.abs(t[0]*dx+t[1]*dz)<12&&lat*sd>-10&&lat*sd<(sd===PIT.side?95:45))return true;}return false;};   // (v12d: the Yas exit road on the far side)
   if(TH==='city'){
     const wn=pixTex(128,128,(x,y)=>{const a=Math.sin(x/128*Math.PI*6+fbm(x/16,y/16,8,2,71)*4)*0.5,b=Math.sin(y/128*Math.PI*4+fbm(x/20,y/20,6.4,2,72)*3)*0.5,l=Math.hypot(a,b,2.2);return [clamp8((a/l*0.5+0.5)*255),clamp8((b/l*0.5+0.5)*255),clamp8((2.2/l*0.5+0.5)*255)];},true,true);
     wn.repeat.set(300,150);W.waterTex=wn;
     const WL=HD.on&&HD.water!=null?HD.water:0,flat=m=>{m.userData.noHD=true;return m;};
-    if(!ML&&RID!=='vegas'){   // Monaco builds its own harbour (monacoWorld)
+    if(!ML&&TRK.id!=='vegas'){   // Monaco builds its own harbour (monacoWorld)
     const wm=new THREE.Mesh(new THREE.PlaneGeometry(7000,3500),flat(new THREE.MeshStandardMaterial({color:0x1a4760,roughness:0.12,metalness:0.2,normalMap:wn,normalScale:new THREE.Vector2(0.6,0.6),envMapIntensity:1.2})));
     wm.rotation.x=-Math.PI/2;wm.position.set(cx,WL+0.18,bz1+100+1750);wm.receiveShadow=true;scene.add(wm);
     const quay=new THREE.Mesh(new THREE.BoxGeometry(7000,1.4,5),flat(new THREE.MeshStandardMaterial({color:0x9a9ea3,roughness:0.9})));quay.position.set(cx,WL+0.5,bz1+100);scene.add(quay);
