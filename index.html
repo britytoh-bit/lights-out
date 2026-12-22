@@ -5640,7 +5640,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const y=hXZ(x,z),q=(u,v)=>[x+u*ux,y+h+v,z+u*uz],u=k%2*.5,v=1-Math.floor(k/2)*.25;
       box(MB.flat,x,y,z,rot,1.8,h,1.8,RG);
       light(x,y+3,z,rot,2,h-3,2,profiles[k%6][1]);
-      face(ads,[q(-w/2,0),q(w/2,0),q(w/2,w/2),q(-w/2,w/2)],[u,v-.247,u+.5,v-.247,u+.5,v-.003,u,v-.003],WHT);
+      face(ads,[q(w/2,0),q(-w/2,0),q(-w/2,w/2),q(w/2,w/2)],[u,v-.247,u+.5,v-.247,u+.5,v-.003,u,v-.003],WHT);
     }
     mesh(ads,new THREE.MeshBasicMaterial({map:texFrom(atlas),side:THREE.DoubleSide,toneMapped:false}),false);
     const [x,z]=[-920,-280],y=hXZ(x,z);
@@ -5652,6 +5652,24 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     const orb=new THREE.Mesh(new THREE.SphereGeometry(11,24,16),new THREE.MeshBasicMaterial({map:texFrom(globe)}));
     orb.position.set(x,y+32,z);orb.scale.y=1.24;orb.userData.noBake=true;scene.add(orb);
     light(x,y,z,0,2,20,2,'#ffb341');hotelIDs.add(364846544);W.siteWays.push(364846544);
+    // Palm rows and lamp strings along the boulevard. Keep their bases off race pavement.
+    for(let j=133;j<199;j++){
+      const [x,z]=TRK.cp[j],[a,b]=TRK.cp[j+1],r=Math.atan2(b-z,a-x);
+      for(const side of [-1,1]){
+        const d=side*(19+2*Math.sin(j)),u=x-Math.sin(r)*d,v=z+Math.cos(r)*d;
+        if(!siteOK(u,v,0,1,1,1))continue;
+        W.palmSpots.push([u,v,11+2*Math.cos(j)]);
+        const base=hXZ(u,v);
+        for(let k=0;k<6;k++)light(u,base+1.4+k*.86,v,0,.46,.21,.46,'#ffcc77');
+      }
+    }
+    if(NT){
+      const [tx,tz]=marks[27831699];
+      for(const i of [-1,1])for(const k of [-1,1])for(let j=0;j<56;j++){
+        const t=j/56,w=24*(.05+.95*(1-t)**3);
+        light(tx+i*w,hXZ(tx,tz)+165*t,tz+k*w,0,.76,1.4,.76,'#ffd080');
+      }
+    }
     mesh(neon,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),false);
   }
   for(const [x,z,w,d,rot,h,kind,id,poly] of SURVEY){
@@ -6182,7 +6200,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
    const kinds=TH==='forest'?[{tex:firTex(5),src:'tree_fir.png',w:[4,7],h:[14,26],n:2600,near:34,tint:[0.5,0.58,0.56]},{tex:firTex(13),src:'tree_fir.png',w:[3,5],h:[9,16],n:1400,near:34,tint:[0.6,0.66,0.6]},{tex:treeTex(7,false),src:'tree_a.png',w:[7,11],h:[8,13],n:500}]
      :TH==='desert'?[{tex:palmTex(3),src:'tree_palm.png',w:[6,8],h:[9,14],n:160,near:40,spots:W.palmSpots},{tex:treeTex(31,false),src:'tree_c.png',w:[2.5,4],h:[1.8,3],n:500}]
      :TH==='city'&&ML?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:140,near:18,spots:W.palmSpots},{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:110,near:22}]   // Monaco: palms on the promenades and squares
-     :RID==='vegas'?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:430,near:19}]:TH==='city'?[{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:260,near:22}]
+     :RID==='vegas'?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:430,near:19,spots:W.palmSpots}]:TH==='city'?[{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:260,near:22}]
      :[{tex:treeTex(7,false),src:'tree_a.png',w:[7,12],h:[8,14],n:950},{tex:treeTex(19,true),src:'tree_b.png',w:[3.5,5],h:[12,20],n:450},{tex:treeTex(31,false),src:'tree_c.png',w:[4,7],h:[4.5,7],n:650}];
    // per circuit: Monza lies in a wooded royal park (trees close behind the fences), Suzuka among wooded hills
    const TD=RID==='monza'?{k:5.5,near:24,cl:0.36,band:0.86,bw:130}:RID==='suzuka'?{k:2.4,near:34,cl:0.42,band:0.62,bw:150}:{k:1,near:50,cl:0.47,band:0};   // band: share of trees set in a band behind the barriers (bw m deep)
