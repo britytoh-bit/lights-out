@@ -6905,6 +6905,12 @@ function liveryTex(tm,num,ti,code,g26){
     const my0=Math.min(V(s,0.52),V(s,1)),mh=Math.abs(V(s,1)-V(s,0.52));   // the texture on the engine cover
     if(L.M&&L.M!=='none'){const [mc,ma]=motifInk(L);livMotif(g,L.M,X(0.6),my0,X(0.995)-X(0.6),mh,mc,ma,ti*31+(s>0?1:2));}
     if(L.cut==='fade'){const y0=Math.min(V(s,0),V(s,1.02)),hh=Math.abs(V(s,1.02)-V(s,0)),gr=g.createLinearGradient(X(0.4),0,X(0.94),0);gr.addColorStop(0,K+'00');gr.addColorStop(1,K);g.fillStyle=gr;g.fillRect(X(0.4),y0,X(1)-X(0.4),hh);}}
+  // Taper the upper colour down to the exhaust shoulder.
+  const tailShade=g.createLinearGradient(X(.63),0,X(.98),0);
+  tailShade.addColorStop(0,'rgba(6,11,21,0)');tailShade.addColorStop(1,'rgba(6,11,21,.75)');
+  g.fillStyle=tailShade;g.fillRect(X(.63),0,X(1)-X(.63),H);
+  g.beginPath();g.moveTo(X(.54),H*.5);g.quadraticCurveTo(X(.64),H*.425,X(.985),H*.5);
+  g.quadraticCurveTo(X(.64),H*.575,X(.54),H*.5);g.fillStyle=A;g.fill();
   if(L.spine){g.fillStyle=A;g.fillRect(X(0.035),0.5*H-6,X(0.52)-X(0.035),12);}   // a thin stripe along the top of the nose and cockpit
   if(!L.art){g.fillStyle=K;g.fillRect(0,0,X(0.035),H);}   // nose tip
   g.fillStyle='#121316';g.fillRect(0,(1-0.07)*H,W,0.07*H+1);g.fillRect(0,0,W,0.07*H);if(R){R.g.fillStyle=R.carbon;R.g.fillRect(0,(1-0.07)*H,W,0.07*H+1);R.g.fillRect(0,0,W,0.07*H);}   // bare carbon only along the bottom edge
@@ -6970,7 +6976,7 @@ function podTex(tm,ti){   // sidepods: u 0 (inlet) .. 1 (rear), v around the sec
 // further forward; mapped so it reads the right way round on both faces (u 0 = back of the fin, v 0 = its foot)
 function finTex(tm,num,ti){const W=512,H=160,c=mkCanvas(W,H),g=c.getContext('2d'),L=LIV[ti],R=matMap(L,W,H);
   g.fillStyle=kFill(g,L);g.fillRect(0,0,W,H);if(R&&L.KC){R.g.fillStyle=R.carbon;R.g.fillRect(0,0,W,H);}if(L.M&&L.M!=='none'){const acc=MOT_ACC[L.M];livMotif(g,L.M,0,0,W,H,acc?L.A:'#ffffff',L.M==='pin'?1:acc?Math.min(0.8,acc*0.8):0.09,ti*7+num);}
-  g.fillStyle=L.A;g.fillRect(0,H*(1-0.2),W,4);
+  g.fillStyle=L.A;g.fillRect(0,H*.79,W,9);
   const nc=lumOf(L.D)>0.25&&L.D!==L.K?L.D:L.A;
   for(const [q,c1,c2] of R?[[g,nc,'#ffffff'],[R.g,R.decal,R.decal]]:[[g,nc,'#ffffff']]){
     q.font='italic 800 84px "Saira Condensed",Arial,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillStyle=c1;q.fillText(String(num),W*0.27,H*(1-0.44));
@@ -6983,10 +6989,13 @@ const LIV_FINISH={matte:{roughness:0.8,metalness:0.02,clearcoat:0,clearcoatRough
 const MAT_CLASS={matte:{p:[0,0.8,0.02],c:[0,0.48,0],d:[0,0.3,0]},satin:{p:[0.35,0.55,0.05],c:[0.35,0.42,0],d:[0.35,0.26,0]},metal:{p:[1,0.3,0.6],c:[1,0.34,0],d:[1,0.26,0.04]}};
 function matMap(L,W,H){const M=MAT_CLASS[L.fin];if(!M||quality==='low')return null;const c=mkCanvas(W,H),g=c.getContext('2d'),col=a=>`rgb(${a.map(v=>Math.round(v*255)).join(',')})`;
   g.fillStyle=col(M.p);g.fillRect(0,0,W,H);return {c,g,carbon:col(M.c),decal:col(M.d)};}
+function rearFinish(L){
+  return L.W&&L.wt!=='none'?L.rflap:'#111622';
+}
 function decalAtlas(tm,ti){   // wing decals: [0,0,640,128] rear flap, [640,0,384,128] front endplate, [0,128,512,128] rear endplate
   // v12j: the free quarter now carries the halo: [512,130,508,58] the band along each side arm, [512,194,348,56] the mark across its front
   const c=mkCanvas(1024,256),g=c.getContext('2d'),sp=TEAM_SP[ti],L=LIV[ti];
-  drawBrand(g,SPONSORS[sp[0]],8,10,624,108,{col:inkOn(L.rflap)});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],10,138,492,108,{col:inkOn(L.endp)});
+  drawBrand(g,SPONSORS[sp[0]],92,28,456,72,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],70,156,372,74,{col:'#c2cad7'});
   drawBrand(g,SPONSORS[sp[0]],512,130,508,58,{col:'#ffffff'});   // the halo is black, so its decals are always white
   drawBrand(g,SPONSORS[sp[3]],512,194,348,56,{col:'#ffffff'});
   const t=texFrom(c);t.anisotropy=8;return t;
@@ -7182,7 +7191,7 @@ function buildCarKit(){
         g.applyMatrix4(new THREE.Matrix4().makeBasis(p,q,n));g.translate(0.12,0,0);const pa=g.attributes.position,uv=g.attributes.uv;
         for(let i=0;i<pa.count;i++){const x=pa.getX(i),t=Math.min(1,Math.max(0,(0.24-x)/0.24)),cb=-0.014*4*t*(1-t),y=(top?cb+0.02*1.1*Math.sqrt(t)*(1-t)+0.0015:cb-0.02*0.35*Math.sqrt(t)*(1-t)-0.0015)+0.05*smooth((Math.abs(pa.getZ(i))/0.455-0.5)/0.5);pa.setY(i,y);
           uv.setXY(i,uv.getX(i)*0.625,0.5+uv.getY(i)*0.5);}
-        g.computeVertexNormals();out.push(g);}return mergeGeos(out);})(),fflapP:bentFoil(0.14,0.013,0.58,0,0.009,1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflapN:bentFoil(0.14,0.013,0.58,0,0.009,-1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflap2P:bentFoil(0.12,0.011,0.56,0,0.008,1,0.04,0.035,0.5,0.06).translate(0.06,0,0),fflap2N:bentFoil(0.12,0.011,0.56,0,0.008,-1,0.04,0.035,0.5,0.06).translate(0.06,0,0),gurP:bentFoil(0.012,0.026,0.56,0,0,1,0.04,0.035,0.5,0.06).translate(0.006,0,0),gurN:bentFoil(0.012,0.026,0.56,0,0,-1,0.04,0.035,0.5,0.06).translate(0.006,0,0),light:new THREE.BoxGeometry(0.03,0.06,0.14),
+        g.computeVertexNormals();out.push(g);}return mergeGeos(out);})(),fflapP:bentFoil(0.14,0.013,0.58,0,0.009,1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflapN:bentFoil(0.14,0.013,0.58,0,0.009,-1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflap2P:bentFoil(0.12,0.011,0.56,0,0.008,1,0.04,0.035,0.5,0.06).translate(0.06,0,0),fflap2N:bentFoil(0.12,0.011,0.56,0,0.008,-1,0.04,0.035,0.5,0.06).translate(0.06,0,0),gurP:bentFoil(0.012,0.026,0.56,0,0,1,0.04,0.035,0.5,0.06).translate(0.006,0,0),gurN:bentFoil(0.012,0.026,0.56,0,0,-1,0.04,0.035,0.5,0.06).translate(0.006,0,0),light:mergeGeos(Array.from({length:5},(_,i)=>new THREE.BoxGeometry(.025,.078,.024).translate(0,0,(i-2)*.027))),
     carbonM:new Phys({color:0x0b0c0e,roughness:0.55,metalness:0.0,clearcoat:0.12,clearcoatRoughness:0.4,envMapIntensity:0.32}),
     darkM:new THREE.MeshStandardMaterial({color:0x070708,roughness:0.9}),
     mirrorM:new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.03,metalness:1}),
@@ -7244,7 +7253,7 @@ function teamMats(kit,ti,num,code,g26){
   const pm=t=>new Phys(Object.assign({map:t},fp,{envMapIntensity:(fp.envMapIntensity||1)*1.12},t.rm?{roughnessMap:t.rm,metalnessMap:t.rm,clearcoatMap:t.rm,roughness:1,metalness:1,clearcoat:1}:{}));   // with the finish map when there is one
   if(!tc){const at=decalAtlas(tm,ti),pod=pm(podTex(tm,ti));
     tc=kit.teamCache[ti]={podR:pod,podL:pod,
-    flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(L.rflap)},fp)),
+    flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(rearFinish(L))},fp)),
     decal:new THREE.MeshStandardMaterial({map:at,alphaTest:0.4,roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
   const second=num===ti*2+3;   // the team's second driver runs the fluorescent T-cam
   const m={podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflap:tc.rflap,paint:pm(liveryTex(tm,num,ti,code,g26)),fin:pm(finTex(tm,num,ti)),
@@ -7339,6 +7348,8 @@ function rearAssembly(kit){
   bronze.push(pipe(-2.013,.566,.069,.419),bead(-2.159,.566,.07,.006));
   const shield=new THREE.CylinderGeometry(.094,.128,.25,18,1,true,0,Math.PI);
   carbon.push(shield.rotateZ(Math.PI/2).translate(-2.006,.552,0));
+  alloy.push(bead(-2.22,.566,.069,.004),bead(-2.244,.30,.052,.006));
+  carbon.push(pipe(-2.20,.30,.059,.085));
   for(let j=0;j<4;j++)alloy.push(bead(-2.145+.027*j,.566,.071,.0022));
   carbon.push(new THREE.CylinderGeometry(.081,.096,.16,20,1,true).rotateZ(Math.PI/2).translate(-2.047,.566,0));
   for(const sd of [-1,1]){
@@ -7355,12 +7366,15 @@ function rearAssembly(kit){
     for(const z of [.114,.292,.477,.545]){
       carbon.push(plate([[-1.49,.069],[-1.49,.107],[-1.92,.207],[-2.236,.241],[-2.236,.098],[-2.12,.077]],.009).translate(0,0,sd*z));
     }
+    // Twin carbon braces above the diffuser, joined into the existing tail mesh.
+    carbon.push(wingRod([-2.14,.41,sd*.092],[-2.18,.248,sd*.48],.028,.018),
+      wingRod([-2.16,.466,sd*.11],[-1.63,.44,sd*.584],.037,.015));
     carbon.push(box(.69,.021,.456,0,0,0).rotateZ(-.214).translate(-1.9,.173,sd*.325));
     shadow.push(box(.029,.086,.421,-1.75,.105,sd*.328));
     alloy.push(box(.018,.009,.438,-2.231,.246,sd*.331));
     for(const z of [.107,.487])alloy.push(new THREE.SphereGeometry(.009,6,4).translate(-2.245,.222,sd*z));
   }
-  for(const [group,col] of [[carbon,0x141721],[alloy,0x525965],[bronze,0x534b4d],[shadow,0x020306]]){
+  for(const [group,col] of [[carbon,0x090d14],[alloy,0x373e49],[bronze,0x534b4d],[shadow,0x020306]]){
     const color=new THREE.Color(col).convertSRGBToLinear();
     for(const geo of group){
       const n=geo.attributes.position.count,c=new Float32Array(3*n);
@@ -7510,14 +7524,14 @@ function buildCar(kit,scene,c){
     for(const [geo,x,y,cA,oA] of[[kit['fflap'+k],2.47,0.16,-0.42,-0.1],[kit['fflap2'+k],2.365,0.215,-0.62,-0.12]]){const pv=flap(g,geo,M.flap,x-FW_X,y-0.1,cA,oA);pv.position.z=-s*0.07;ffp.push(pv);if(geo===kit['fflap2'+k])add(kit['gur'+k],M.gur,pv);}
     g.sd=s;g.ep=ep;fw.push(g);}
   const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);rw.scale.set(style.chord,style.height,style.span);body.add(rw);const ro=rw.position.clone().negate();
-  add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,M.endp,rw,true).position.copy(ro);add(G.rwD,M.decal,rw).position.copy(ro);
+  add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,kit.carbonM,rw,true).position.copy(ro);add(G.rwD,M.decal,rw).position.copy(ro);
   const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,style.slotFlap,kit.carbonM,-2.334,.902,-.365,-.065);
   const rf=flap(drs,style.drs,M.rflap,-2.533,1.003,-.52,-.06);add(style.flapDecal,M.decal,rf);
-  const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});add(kit.light,rlM).position.set(-2.24,0.3,0);add(kit.epLight,rlM,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
+  const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.254,0.3,0);add(kit.epLight,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
   /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
   if(!RLG_MAT){const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.18,'rgba(255,220,210,.9)');gr.addColorStop(0.45,'rgba(255,80,60,.35)');gr.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
-    RLG_MAT=new THREE.SpriteMaterial({map:texFrom(c),color:0xb02010,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false});}   /* 12-02 윤택님 「후미등에 점점점점」: with the depth test on, the glow's lower half cut into the wet road and its dithered surface punched dots through it - no depth test, and it no longer reaches the road */
-  const rlG=new THREE.Sprite(RLG_MAT);rlG.position.set(-2.3,0.4,0);rlG.scale.set(0.4,0.4,1);rlG.renderOrder=6;rlG.visible=false;body.add(rlG);
+    RLG_MAT=new THREE.SpriteMaterial({map:texFrom(c),color:0xb02010,transparent:true,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,fog:false,toneMapped:false});}   /* 12-02 윤택님 「후미등에 점점점점」: with the depth test on, the glow's lower half cut into the wet road and its dithered surface punched dots through it - no depth test, and it no longer reaches the road */
+  const rlG=new THREE.Sprite(RLG_MAT);rlG.position.set(-2.3,0.305,0);rlG.scale.set(0.4,0.4,1);rlG.renderOrder=6;rlG.visible=false;body.add(rlG);
   const latM=new THREE.MeshBasicMaterial({color:0x1a0f00,toneMapped:false});add(Q?Q.latLight:kit.latLight,latM,body);
   scene.add(root);
   // level of detail: small parts drop out on distant cars (fewer draw calls with the whole field in view)
@@ -7535,7 +7549,7 @@ function buildCar(kit,scene,c){
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
       const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
       root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry))casters.push(o);});for(const o of casters)o.castShadow=true;}}
-  return {lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,dmgRoll:0,dmgPitch:0,rlM,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
+  return {lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
 function buildSteeringWheel(kit,c){
   // v11b: a modern F1-style wheel (an original design, no team's real wheel): flat-topped faceplate, sculpted grips with a band in the
@@ -7546,13 +7560,19 @@ function buildSteeringWheel(kit,c){
   const add=(geo,m,x,y,z,par)=>{const me=new THREE.Mesh(geo,m);me.position.set(x,y,z);(par||g).add(me);return me;};
   const face=-0.0185;   // front of the faceplate (the driver sits towards -x)
   {const sh=new THREE.Shape();
-   sh.moveTo(-0.098,0.062);sh.lineTo(0.098,0.062);sh.quadraticCurveTo(0.118,0.062,0.12,0.044);sh.lineTo(0.12,-0.036);sh.quadraticCurveTo(0.119,-0.058,0.096,-0.068);
-   sh.lineTo(0.052,-0.084);sh.quadraticCurveTo(0,-0.096,-0.052,-0.084);sh.lineTo(-0.096,-0.068);sh.quadraticCurveTo(-0.119,-0.058,-0.12,-0.036);sh.lineTo(-0.12,0.044);sh.quadraticCurveTo(-0.118,0.062,-0.098,0.062);
+   sh.moveTo(-0.098,0.062);sh.lineTo(0.098,0.062);sh.quadraticCurveTo(0.118,0.062,0.12,0.044);sh.lineTo(.098,.022);sh.lineTo(.098,-.018);sh.lineTo(0.12,-0.036);sh.quadraticCurveTo(0.119,-0.058,0.096,-0.068);
+   sh.lineTo(0.052,-0.084);sh.quadraticCurveTo(0,-0.096,-0.052,-0.084);sh.lineTo(-0.096,-0.068);sh.quadraticCurveTo(-0.119,-0.058,-0.12,-0.036);sh.lineTo(-.098,-.018);sh.lineTo(-.098,.022);sh.lineTo(-0.12,0.044);sh.quadraticCurveTo(-0.118,0.062,-0.098,0.062);
    const b=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:0.026,bevelEnabled:true,bevelSize:0.005,bevelThickness:0.005,bevelSegments:3}),kit.carbonM);b.rotation.y=Math.PI/2;b.position.x=-0.0135;g.add(b);}
   // grips: rubber, oval section, tops leaning out a little
   const rubM=std({color:0x08090a,roughness:0.97}),accM=std({color:lin(acc),roughness:0.35,metalness:0.15});
   const gripG=new THREE.LatheGeometry([[0,-.077],[.016,-.074],[.024,-.067],[.027,-.058],[.025,-.048],[.027,-.034],[.028,0],[.025,.03],[.024,.042],[.026,.053],[.023,.061],[.016,.066],[0,.067]].map(p=>new THREE.Vector2(p[0],p[1])),18);
-  for(const s of[-1,1]){const gr=add(gripG,rubM,-0.004,-0.004,s*0.146);gr.scale.set(1.15,1,0.85);gr.rotation.x=s*0.1;add(new THREE.CylinderGeometry(0.0249,0.0254,0.003,24),accM,0,0.045,0,gr);}
+  for(const s of[-1,1]){const gr=add(gripG,rubM,-0.004,-0.004,s*0.146);gr.scale.set(1.15,1,0.85);
+    for(const k of [-1,1]){
+      const bridge=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0,k*.049,s*.093),new THREE.Vector3(.001,k*.066,s*.131),
+        new THREE.Vector3(0,k*.061,s*.146),new THREE.Vector3(0,k*.04,s*.15)]),10,.012,8);
+      add(bridge,kit.carbonM,0,0,0);
+    }gr.rotation.x=s*0.1;add(new THREE.CylinderGeometry(0.0249,0.0254,0.003,24),accM,0,0.045,0,gr);}
   // display pod, screen, shift lights, a team-colour line under the screen
   add(new THREE.BoxGeometry(0.014,0.104,0.152),std({color:0x0b0c0e,roughness:0.5,metalness:0.2}),face-0.006,0.014,0);
   const dc=mkCanvas(512,256),dt=texFrom(dc);dt.anisotropy=4;
@@ -7565,9 +7585,18 @@ function buildSteeringWheel(kit,c){
   // buttons (coloured caps in metal rings) either side of the pod and in the lower corners
   const bg=new THREE.CylinderGeometry(0.0063,0.0063,0.007,16).rotateZ(Math.PI/2),rg=new THREE.RingGeometry(0.0066,0.0086,20).rotateY(-Math.PI/2),ringM=std({color:0x3a3d42,roughness:0.4,metalness:0.6});
   const tint=(geo,hex)=>{const q=geo.clone(),n=q.attributes.position.count,cc=new THREE.Color(hex),a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([cc.r,cc.g,cc.b],i*3);q.setAttribute('color',new THREE.BufferAttribute(a,3));return q;};
-  const caps=[];   // v12h: the six caps are one vertex-coloured mesh (6 draw calls -> 1)
+  const caps=[];
+  // Flush screws, rotary notches and selector caps share one colour buffer.
+  for(const s of [-1,1]){
+    for(const h of [-.041,.047])caps.push(tint(bg,0xa3a9b1).scale(.75,.68,.68).translate(face-.002,h,s*.112));
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6;
+      caps.push(tint(new THREE.BoxGeometry(.002,.003,.0015),j%3?0x8a9098:0xf1f5fd)
+        .rotateX(a).translate(face-.002,-.043+.016*Math.cos(a),s*.088+.016*Math.sin(a)));
+    }
+  }   // v12h: the six caps are one vertex-coloured mesh (6 draw calls -> 1)
   for(const [cl,sd,y] of[[0xe10600,-1,0.036],[0xf5c518,-1,0.011],[0x1f55c8,-1,-0.014],[0x3ddc84,1,0.036],[0xf2f2f2,1,0.011],[0xff8a1a,1,-0.014]]){
-    const z=sd*0.097;caps.push(tint(bg,cl).translate(face-0.0025,y,z));add(rg,ringM,face-0.0003,y,z);}
+    const z=sd*(y>.03?.094:.087);caps.push(tint(bg,cl).translate(face-0.0025,y,z));add(rg,ringM,face-0.0003,y,z);}
   add(mergeGeosC(caps),std({vertexColors:true,roughness:0.35}),0,0,0);
   // rotaries in the lower corners: knurled knobs with a white pointer, colour-coded rings (the chin sits below the cockpit rim)
   const rotG=new THREE.CylinderGeometry(0.0105,0.0115,0.011,20).rotateZ(Math.PI/2),rotM=std({color:0x2c2f34,roughness:0.35,metalness:0.7}),tickG=new THREE.PlaneGeometry(0.0022,0.007).rotateY(-Math.PI/2),tickM=new THREE.MeshBasicMaterial({color:0xffffff});
@@ -7577,7 +7606,7 @@ function buildSteeringWheel(kit,c){
     const a=(i-0.5)*0.9,t=add(tickG,tickM,face-0.0098,y+0.0055*Math.cos(a),z+0.0055*Math.sin(a));t.rotation.x=a;});
   add(mergeGeosC(rrs),std({vertexColors:true,roughness:0.4}),0,0,0);
   const arms=[];
-  {const gloveM=new THREE.MeshStandardMaterial({color:0x101215,roughness:0.94}),cuffM=new THREE.MeshStandardMaterial({color:0x08090b,roughness:0.88}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
+  {const gloveM=new THREE.MeshStandardMaterial({color:0x070e21,roughness:0.87}),cuffM=new THREE.MeshStandardMaterial({color:0x04070d,roughness:0.87}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
    // v15: gloves that hold the grips (they were two blobs): four fingers curl round the outside of the grip to the back, where the
    // paddles are; the thumb lies along the front of the faceplate by the top buttons; the back of the hand runs into the cuff (team
    // colour). Built round the grip's own axis and tilt, all in the wheel group g, so they turn with the wheel. One mesh for both hands.
@@ -7591,11 +7620,11 @@ function buildSteeringWheel(kit,c){
      hd.push(T(el(0.017,0.03,0.019,-0.036,0.004,0.004,0)));   // the ball of the thumb on the driver's side of the grip
      // The thumb bends around the inner shoulder, separate from the index finger.
      const tube=(pts,r,n=12)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new THREE.Vector3(x,y,s*z))),n,r,9,false);
-     const th=[[-.047,.008,.014],[-.042,.024,.003],[-.038,.033,-.011],[-.032,.039,-.024],[-.024,.041,-.033]];
-     hd.push(T(tube(th,.011)),T(el(.0108,.011,.011,-.024,.041,-.033,0)));
+     const th=[[-.047,.008,.014],[-.044,.018,-.005],[-.04,.026,-.02],[-.036,.031,-.029],[-.032,.035,-.036]];
+     hd.push(T(tube(th,.0115)),T(el(.013,.012,.012,-.032,.035,-.036,0)));
      hd.push(T(el(.049,.038,.022,-.038,-.001,.028,s*.12)));
      pads.push(T(el(.034,.028,.012,-.043,.001,.042,s*.16)));
-     seams.push(T(tube([[-.061,.026,.027],[-.048,.033,.009],[-.039,.041,-.006],[-.032,.048,-.022],[-.024,.051,-.033]],.00115)));
+     seams.push(T(tube([[-.061,.026,.027],[-.049,.028,.003],[-.044,.035,-.015],[-.04,.04,-.026],[-.034,.045,-.035]],.00115)));
      for(let j=0;j<4;j++){
        const y=.025-j*.017;
        pads.push(T(el(.016,.0075,.009,-.013,y,.033,0)));
@@ -7618,14 +7647,14 @@ function drawWheelDash(SW,d){const x=SW.dc.getContext('2d'),F='"Saira Condensed"
   x.fillStyle='#0e131a';x.fillRect(0,0,512,40);x.fillStyle=SW.accC;x.fillRect(0,40,512,3);
   x.textBaseline='middle';x.font='700 27px '+F;x.fillStyle='#e9eef3';x.textAlign='left';x.fillText(d.pos,14,21);x.textAlign='center';x.fillText(d.lap,256,21);
   x.textAlign='right';x.fillStyle=d.aero?'#3ddc84':d.arm?'#f5c518':dim;x.fillText(d.aero?'STRAIGHT':d.arm?'STRAIGHT READY':'CORNER',498,21);
-  x.fillStyle=d.lim?'#3553ff':'#101722';rrectP(x,188,52,136,150,12);x.fill();
+  x.fillStyle=d.lim?'#3553ff':'#134941';rrectP(x,188,52,136,150,12);x.fill();
   x.fillStyle=d.lim?'#ffffff':d.boost?'#ffd23f':'#ffffff';x.font='800 150px '+F;x.textAlign='center';x.fillText(d.gs,256,130);
   x.textAlign='left';x.fillStyle='#ffffff';x.font='800 80px '+F;x.fillText(d.kmh,14,108);x.font='600 21px '+F;x.fillStyle=dim;x.fillText('KM/H',16,152);
   x.textAlign='right';x.font='600 20px '+F;x.fillStyle=dim;x.fillText('LAST',498,66);x.fillText('BEST',498,132);
   x.font='700 36px '+F;x.fillStyle='#ffffff';x.fillText(d.last,498,98);x.fillStyle='#c08bff';x.fillText(d.best,498,164);
   for(let k=0;k<4;k++){x.fillStyle=d.tc[k];rrectP(x,16+(k%2)*30,176+(k>>1)*30,24,24,4);x.fill();}
   x.textAlign='left';x.font='700 20px '+F;x.fillStyle=d.boost?'#ffd23f':d.ovt?'#c08bff':dim;x.fillText((d.ovt?'OVERTAKE ':d.boost?'BOOST ':'ERS ')+Math.round(d.ers*100)+'%',86,198);
-  x.fillStyle='#161d27';x.fillRect(86,212,412,28);x.fillStyle=d.boost?'#ffd23f':d.ovt?'#b16cff':'#2fe08a';x.fillRect(86,212,412*Math.max(0,Math.min(1,d.ers)),28);
+  x.fillStyle='#161d27';x.fillRect(86,212,412,28);x.fillStyle=d.boost?'#ffd23f':d.ovt?'#b16cff':'#2fe08a';x.fillRect(86,212,412*Math.max(0,Math.min(1,d.ers)),28);x.fillStyle='#04060a';for(let k=1;k<24;k++)x.fillRect(86+k*412/24,212,3,28);
   SW.dt.needsUpdate=true;}
 // v12i: a lofted body closed with end caps (the safety car's body, glasshouse and roof)
 function loftCapped(keys,S,M,uFn){const g=loftGeo(keys,S,M,0,uFn||(()=>0)),pa=g.attributes.position,parts=[g];
@@ -10202,8 +10231,14 @@ function sync(dt){
     {const tm=performance.now(),rc=race.rc,onT=!c.pit&&c.fin==null&&!c.dnf&&!c.gone,rz=c.pit?zoneR(c.idx):-1,
        slow=(onT&&(rc.flag==='sc'||rc.flag==='vsc'||rc.flag==='red'||yellowAt(race,c.idx)>=2))||(!!c.pit&&(c.pit.state==='in'||c.pit.state==='out')&&rz>=PIT.RAMP&&rz<PIT.Z-PIT.RX)||COMP[c.ty.comp].wet||WET>0.3||c.fail,
        clip=!slow&&onT&&!race.form&&rc.flag==='green'&&Math.abs(c.spd)>79&&!c.braking&&(c.lonG||0)<0.8&&!c.boost,
-       on=slow?tm%250<125:clip?(tm%600<360&&tm%120<60):false;
-     m.rlM.color.setHex(on?0xff2a1a:0x220000);if(m.rlG){const gv=on&&WET>0.06&&!c.gone&&!c.inGarage&&!c.isP;   /* (the player's own car keeps its plain light: the glow is for seeing the car ahead) */if(m.rlG.visible!==gv)m.rlG.visible=gv;if(gv){const k=Math.min(1.1,0.35+0.006*Math.hypot(c.x-camera.position.x,c.z-camera.position.z));m.rlG.scale.set(k,k,1);}}   /* 12-02 윤택님 「앞차들이 다 똑같이 보인다, 번짐처럼」: a point of light the size of the rain light (0.35 m close, growing with distance to 1.1 m at 125 m), dimmer - the car's colours and shape come first */
+       warning=slow?tm%250<125:clip?(tm%600<360&&tm%120<60):false,
+       braking=!c.dnf&&!c.gone&&!c.inGarage&&(c.braking||(c.isP&&!c.pit&&c.bp>.1)),
+       on=warning||braking;
+     m.wingLED.color.setHex((slow||clip?warning:braking)?0xff2010:0x220000);
+     m.rlM.color.setHex(braking?0xff1307:on?0xff2a1a:0x220000);if(m.rlG){
+       const rear=(c.x-camera.position.x)*Math.cos(c.a)+(c.z-camera.position.z)*Math.sin(c.a);
+       const gv=on&&!c.gone&&!c.inGarage&&rear>2.35&&(WET>.06||braking&&rear<55);
+       if(m.rlG.visible!==gv)m.rlG.visible=gv;if(gv){const k=WET>.06?Math.min(1.1,.35+.006*Math.hypot(c.x-camera.position.x,c.z-camera.position.z)):.26;m.rlG.scale.set(k,k,1);}}   /* 12-02 윤택님 「앞차들이 다 똑같이 보인다, 번짐처럼」: a point of light the size of the rain light (0.35 m close, growing with distance to 1.1 m at 125 m), dimmer - the car's colours and shape come first */
      if(m.latM){const amb=!c.gone&&!c.pit&&!c.inGarage&&(c.parked||c.dnf||(state==='race'&&!race.form&&race.t-(race.startT||0)>3&&c.fin==null&&Math.abs(c.spd)<5.6));m.latM.color.setHex(amb?0xffa000:0x1a0f00);}}});
   syncRaceControl(dt);
   if(WORLD.blobs){const b=WORLD.blobs;race.cars.forEach((c,i)=>{const h=c.gone||c.inGarage?0.001:1,tn=c.pit?[pitDepXZ(c.x,c.z,c.idx),pitDepXZ(c.x+Math.cos(c.a)*1.5,c.z+Math.sin(c.a)*1.5,c.idx)-pitDepXZ(c.x-Math.cos(c.a)*1.5,c.z-Math.sin(c.a)*1.5,c.idx)]:null;   // (v12d: on the Yas exit tunnel's floor)
