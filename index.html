@@ -9696,7 +9696,13 @@ function layoutTouchHUD(){if(!isTouch)return;
     if(w>gr-gl){hs.classList.add('dk1');w=hs.offsetWidth;}if(w>gr-gl){hs.classList.add('dk2');w=hs.offsetWidth;}
     if(ck)hs.classList.add('dk1','dk2');
     if(w<=gr-gl&&!ck){set(hs,{left:(gl+gr)/2-w/2,right:null,top:null,bottom:bot});hc.dashUp=0;}
-    else{set(hs,{left:sa.l+14,right:null,top:null,bottom:H-lcT+8});hc.dashUp=hs.offsetHeight+8;}   // no room between the controls: just above the steering control
+    else{
+      const padLeft=sa.l+14;
+      let edge=lcT;
+      if(ck)for(const p of lP)if(p.left<padLeft+hs.offsetWidth+4)edge=Math.min(edge,p.top);
+      set(hs,{left:padLeft,right:null,top:null,bottom:H-edge+8});
+      hc.dashUp=hs.offsetHeight+8+lcT-edge;
+    }   // no room between the controls: just above the steering control
     if(tilt){const r=R(hs);set($('tiltGauge'),{left:r.left,width:r.width,right:null,top:null,bottom:sa.b+8,transform:'none'});}}
   else{hs.classList.remove('dk1','dk2');set(hs,{left:null,right:sa.r+8,top:R(ht).bottom+6,bottom:null});
     if(steerMode==='tilt')set($('tiltGauge'),{left:W/2-60,width:120,right:null,top:null,bottom:sa.b+8,transform:'none'});}
