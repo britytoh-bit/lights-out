@@ -2052,8 +2052,8 @@ function newTyres(comp,temp){return {comp,wear:[0,0,0,0],temp:[temp,temp,temp,te
 function wearF(w,C){const e=Math.min(w,1),f=1-C.deg*e-(e>C.cl?C.clk*(e-C.cl)*(e-C.cl):0);return w>1?Math.max(0.78,f-0.3*(w-1)):f;}   // worn out: less grip, never zero. 11-01 윤택님 (0 % 되면 너무 심하게 느려짐): past 0 % it slides down to 78 % grip (was on to 45 %: a lap +55 % slower at Lusail)
 // grip against tyre temperature: full grip inside the compound's window; a cold tyre is slippery (20 degC under the window
 // about -12 %, 40 under about -29 %), an overheated one loses grip more gently and wears faster (game curve, not Pirelli data)
-function tempF(T,C){if(T<C.win[0]){const d=C.win[0]-T;return Math.max(0.55,1-0.0045*d-0.00007*d*d);}
-  if(T>C.win[1]){const d=T-C.win[1];return Math.max(0.75,1-0.004*d-0.0001*d*d);}return 1;}
+function tempF(T,C){if(T<C.win[0]){const d=C.win[0]-T;return Math.max(0.55,1-0.0048*d-0.00008*d*d);}
+  if(T>C.win[1]){const d=T-C.win[1];return Math.max(0.75,1-0.0044*d-0.00011*d*d);}return 1;}
 // new slicks come off the tyre blankets at about 70 degC (game value; the real set-points are fixed by Pirelli per event),
 // intermediates and wets go on at air temperature
 const BLANKET=70;function tyreT0(comp){return COMP[comp].wet?38:BLANKET;}
@@ -2082,7 +2082,7 @@ const CAR_SPEC=CAR_RATINGS.map(([straight,exit,slow,fast,life])=>({
   wear:1-(life-75)*.0075
 }));
 const BASE_CAR={drag:1,straightBias:0,pull:1,low:1,high:1,wear:1};
-function specOf(c){return CAR_SPEC[c.team]||BASE_CAR;}
+function specOf(c){return c.development||CAR_SPEC[c.team]||BASE_CAR;}
 function speedMix(v){const t=Math.min(1,Math.max(0,(v-28)/44));return t*t*(3-2*t);}
 function motorFactor(spec,v){return 1+(spec.pull-1)*(1-speedMix(v));}
 function tyreGrip(c){   // (11-04: reuses one object per car, no garbage: it runs for every car every step)
@@ -2111,7 +2111,10 @@ function tyreStep(race,c,dt,latA,lonA,slip){
     const load=0.25+lat*(outside?1.2:0.6)+(front?brk*0.6:trc*0.35+brk*0.2)+slip*2.5+(c.surf?c.surf.wr*(0.4+0.6*s):(c.off?0.4:0));
     const T=ty.temp[k],hot=Math.max(0,T-C.win[1]),cold=Math.max(0,C.win[0]-T);   // too hot: blistering, too cold: graining
     if(v>1)ty.wear[k]+=base*load*(1+hot/12+cold/45)*(0.35+0.65*s)*dt*1.25*(1+(front?7:3)*dA)*(ty.comp==='I'?1+7.5*Math.max(0,0.2-WET):C.wet?1+2.5*Math.max(0,0.6-WET):1)*FORMW;   // 11-01: rain tyres wear extra only on a drying track (full wets under 60 % wet, inters under 20 % - their own range is 20-72 %; dry: x2.5 for both) - inters wore x1.5-2 all through their range (3-4 laps a set)
-    const heat=(5.2+3.2*load+(front?40:15)*dA)*(0.3+s),cool=(T-28)*(0.075*(0.3+s)+0.02)+WET*(T-12)*0.06;
+    const locked=front?(c.lkS&&c.lkS[k]):c.lockR;
+    const scrub=locked&&v>5?Math.min(1,v/40):0;
+    ty.wear[k]+=base*scrub*dt*2*FORMW;
+    const heat=12*scrub+(5.2+3.2*load+(front?40:15)*dA)*(0.3+s),cool=(T-28)*(0.075*(0.3+s)+0.02)+WET*(T-12)*0.06;
     ty.temp[k]+=(heat-cool)*dt*0.45*C.warm;   // a tyre takes a good part of a lap to come up to temperature
   }
   ty.dist+=v*dt;
@@ -2412,6 +2415,11 @@ function contactDmg(race,a,b,sa,sb,rel,nx,nz){const e=rel-4;
     else if(sc>0){inc[F]=e*0.05;inc.sus[sI]=e*0.02;inc.pk[sI]=pch(rel,9,24,0.2);}      // side by side, front wheels touching
     else if(so>0){inc.rw=e*0.03;inc.sus[2+sI]=e*0.015;inc.pk[2+sI]=pch(rel,8,22,0.35);} // hit from behind: their wing cuts our rear tyre
     else inc.sus[2+sI]=e*0.02;
+    if(lat>.78&&Math.abs(lon)<.95&&sc!==0&&e>0){
+      const w=(sc>0?0:2)+sI;
+      inc.sus[w]+=Math.min(.12,e*.009);
+      inc.pk[w]=Math.max(inc.pk[w]||0,pch(rel,11,25,.12));
+    }
     applyDmg(race,c,inc,rel,'car');};
   one(a,sa,sb,nx,nz);one(b,sb,sa,-nx,-nz);}
 function applyDmg(race,c,inc,hit,kind){
@@ -2676,8 +2684,8 @@ function stepPlayer(race,c,dt,inp){
   // Keep full lock available. Soften only small high-speed corrections, especially with aids.
   const speedBand=Math.max(0,Math.min(1,(Math.abs(c.spd)-18)/56));
   const ease=speedBand*speedBand*(3-2*speedBand),assistGain=asst.esc;
-  if(ana&&!(c.handT>0))tgt*=1-(1-tgt*tgt)*(ease*(0.10+0.16*assistGain)-0.06*(1-ease));
-  const ramp=ana?SENS_RAMP_A[si]*(1.09-0.14*ease):SENS_RAMP[si]*(1.22-(0.39+0.08*assistGain)*ease);
+  if(ana&&!(c.handT>0))tgt*=1-(1-tgt*tgt)*(ease*(0.16+0.15*assistGain)-0.06*(1-ease));
+  const ramp=ana?SENS_RAMP_A[si]*(1.12-0.22*ease):SENS_RAMP[si]*(1.22-(0.39+0.08*assistGain)*ease);
   const reversing=c.st*tgt<0;
   if(tgt===0){
     // Fast unwind, then ease into neutral without a lingering steering command.
@@ -2749,7 +2757,11 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   const wd=c.dirty||0,sdE=dm?Math.max(dm.sd[0],dm.sd[1]):0,D=PH.kD*v*v*(1-0.25*ao)*(1-0.15*sdE),drag=PH.kDrag*spec.drag*v*v*(1-0.1*ao)*(1-(c.tow||0))*(1-0.04*fwE-0.1*rwE+0.05*sdE)+600*(pk[0]+pk[1]+pk[2]+pk[3])*Math.min(1,v/10),Df=D*abE*(1-0.6*fwE)*(1-1.3*wd),Dr=D*(1-abE)*(1-0.55*rwE)*(1-0.7*wd);   // a flat tyre drags
   // v13: on a banked turn the road carries cos(bank) of the weight plus BANK_F of the cornering load pressed into it (turning towards the low side)
   const gy=c.gy||0,cbk=gy?1/Math.sqrt(1+gy*gy):1,We=gy?Math.max(0.3*W,W*cbk-BANK_F*m*(c.latG||0)*gy*cbk):W;
-  let Fzf=We*PH.wf+Df-m*(c.axL||0)*PH.h/PH.L;Fzf=Math.max(0.12*We,Fzf);const Fzr=Math.max(0.12*We,We+Df+Dr-Fzf);
+  // Transient dive under a fast pedal application, settled balance unchanged.
+  const dec=Math.max(0,-(c.axL||0));
+  c.diveLag=(c.diveLag||0)+(dec-(c.diveLag||0))*(1-Math.exp(-h/.11));
+  const dive=dec>0?Math.max(-1,Math.min(1.6,(dec-c.diveLag)*.07)):0;
+  let Fzf=We*PH.wf+Df-m*((c.axL||0)-dive)*PH.h/PH.L;Fzf=Math.max(0.12*We,Fzf);const Fzr=Math.max(0.12*We,We+Df+Dr-Fzf);
   // Roll load builds more slowly than tyre force. A loaded outside tyre cannot
   // fully replace the grip of the unloaded inside tyre. Keep the loss bounded.
   const ayRoad=(c.latG||0)+9.81*gy*cbk;
@@ -2758,7 +2770,10 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   const splitF=Math.min(0.8,Math.abs(1.1*transfer/Fzf)),splitR=Math.min(0.8,Math.abs(0.9*transfer/Fzr));
   const loadF=1-0.085*splitF*splitF,loadR=1-0.072*splitR*splitR;
   const edge=Math.max(c.kerbW||0,c.surf===SURF.kerb?0.5:0)*Math.min(1,v/24);
-  const bump=1-edge*(0.044+0.032*Math.sin(c.prog*9.7));          // kerbs chatter the tyres (gently)
+  // Inside apex serrations unload the wheel more than a flat exit strip.
+  const ridge=edge>0&&cornerSide(c.idx)*c.lat>0?1.25:0.78;
+  c.ridge=edge*ridge;
+  const bump=1-c.ridge*(0.044+0.032*Math.sin(c.prog*9.7));          // kerbs chatter the tyres (gently)
   const capF=PH.mu*S.g*sw*tg.f*bump*loadF*Fzf*(1-0.18*sF),capR=PH.mu*PH.rearMu*S.g*sw*tg.r*bump*loadR*Fzr*(1-0.18*sR);   // lateral limits (wider rear tyres)
   const thrOn=c.thr>0.05&&c.bp<0.05,cxF=capF*PH.muX/tg.corner;let cxR=capR*(thrOn?PH.muT*pull:PH.muX)/tg.corner;                                    // braking / traction limits
   const vxs=Math.max(vx,1.5),af=delta-Math.atan2(vy+PH.a*r,vxs),ar=-Math.atan2(vy-PH.b*r,vxs);
@@ -3093,7 +3108,7 @@ function stepAI(race,c,dt){
     if(stopped){if(creep&&o===c.obstP)continue;const dls=c.unjam||stall?Math.abs(o.lat-pathLat(c,o.idx)):dlp;if(dp>0&&dp<40&&dls<(c.unjam?2.4:3.0))vSafe=Math.min(vSafe,Math.sqrt(2*bA*Math.max(0,dp*STEP-(stall?15:c.unjam?4.5:7))));continue;}   // 11-11 윤택님 「내가 출발 안 하면 뒤차도 출발 안 함」: stall - a car still standing on the grid 1.5 s after the lights (the player not pulling away, an AI's stalled launch) is driven round like a stopped car: by where this car's path goes, waiting 15 m back, unjammed or not (room to steer round it; from closer the nose rule held it and the creep then pushed the car). It used to be followed (a slower launch), then at 4 s neither side was allowed off the start (both at ~0 m/s), and after 10 s its double yellow made it a car to follow single file: the column behind it stood for good   // (v13: unjam - by where its path goes past it, see below)
     if(dp>0&&dp<40){const pitB=ramp||(o.pitReq&&wrap(PIT.E-o.idx)*STEP<300),dl=dlp;
       if(pitB&&!c.pitReq)pitAhead=true;
-      if(dl<2.6||(pitB&&dl<4&&!(o.pit&&o.pit.state==='join'&&inBlend(o.idx)&&dl>=2.2))){const g=Math.max(0,dp*STEP-5.2),bL=Math.max(bA,-(o.aS??o.lonG??0)*1.05,pitB?26:0);vSafe=Math.min(vSafe,Math.sqrt(2*bA*(g+o.spd*o.spd/(2*bL))));}}
+      if(dl<2.6||(pitB&&dl<4&&!(o.pit&&o.pit.state==='join'&&inBlend(o.idx)&&dl>=2.2))){const g=Math.max(0,dp*STEP-5.2-Math.min(2.6,Math.max(0,c.spd-o.spd)*(.11+.08*WET))),bL=Math.max(bA,-(o.aS??o.lonG??0)*1.05,pitB?26:0);vSafe=Math.min(vSafe,Math.sqrt(2*bA*(g+o.spd*o.spd/(2*bL))));}}
     if(ramp)continue;
     if(dp>0&&dp<14&&(neutral&&!halted||dlp<2.6)&&dp<ld){ld=dp;lead=o;}
     if(o===c.leadP&&c.passO!==o.id&&dp>0&&dp<16&&(neutral&&!halted||dlp<3.0))stickD=dp;}   // v12i: the car it was following stays its lead a little longer (a car 2.6 m across flickered in and out: braking, accelerating)
@@ -3112,7 +3127,7 @@ function stepAI(race,c,dt){
   if(lead&&!(lead===obst&&oSide!=null)){const gm=ld*STEP+((lead.al||0)-(c.al||0)),cl=c.spd-lead.spd,atk=c.passO===lead.id&&!neutral,yb=c.ygb||(lead.blue===c&&!neutral&&!lead.pit);   // atk: pulling out to pass it - closer, and with some speed in hand
     c.ybA=yb;if(!(yb&&!c.ygb&&Math.abs(lead.lat-c.lat)>2.2&&NEXTC[c.idx]>c.spd*1.5))soft=Math.min(soft,yb?lead.spd+(Math.abs(lead.lat-c.lat)>2.4?6:Math.max(-2,Math.min(6,0.5*(gm-6)))):lead.spd+Math.max(-3,Math.min(atk?3:2.5,0.35*(gm-(atk?K.close:9)-Math.max(0,Math.min(NOSE.sg,(NOSE.sv-lead.spd)*0.3))))));
     needA=cl>0?cl*cl/(2*Math.max(0.3,gm-6.7)):0;const blk=c.passO===lead.id&&!yb&&gm>2.7&&race.t>(c.blkT||0)&&Math.abs(relOf(lead)-c.laneT)<K.blkW;if(blk)c.blkT=race.t+0.6;   // 11-07 윤택님 「방어라인 잡으면 그냥 박아버리네」: the car it is passing has moved into the lane it chose (it is less than half a car alongside): pick again now - the other side (a crossover) or fall in behind. It used to wait for passT (1.6-3 s) still aiming at that car (AIK blkW: easy gives way sooner)
-    const ovl=yb&&!c.ygb&&gm<6&&Math.abs(lead.lat-c.lat)>1.6;/* 11-13: already alongside a blue-flagged car: keep that side (picking afresh swung it across into the car); near a corner the follow limit holds again (NEXTC) - it used to stay alongside on the outside and get squeezed */if((!neutral||c.ygb)&&!ovl&&(yb||blk||race.t>c.passT)&&!c.pitReq&&!c.fail&&lead!==sc){const t=pickSide(lead,c.ygb?2.8:3.4);if(t!=null)c.laneT=t;else c.laneT=startPh?stFun(c,race,c.lat-b0):c.laneT*0.5;c.passT=race.t+(c.ps?2.4-1.6*c.ps.agg:1.6)*K.passK;}}   // no room to pass: fall in behind, on the line
+    const ovl=yb&&!c.ygb&&gm<6&&Math.abs(lead.lat-c.lat)>1.6;/* 11-13: already alongside a blue-flagged car: keep that side (picking afresh swung it across into the car); near a corner the follow limit holds again (NEXTC) - it used to stay alongside on the outside and get squeezed */if((!neutral||c.ygb)&&!ovl&&(yb||blk||race.t>c.passT)&&!c.pitReq&&!c.fail&&lead!==sc){const t=pickSide(lead,c.ygb?2.8:3.4+.35*WET);if(t!=null)c.laneT=t;else c.laneT=startPh?stFun(c,race,c.lat-b0):c.laneT*0.5;c.passT=race.t+(c.ps?2.4-1.6*c.ps.agg:1.6)*K.passK*(t==null&&cl>2&&!startPh?.7:1);}}   // no room to pass: fall in behind, on the line
   else if(startPh&&!obst&&!c.pitReq&&!c.fail&&!(c.defHold>race.t))c.laneT=stFun(c,race,c.laneT);
   else if(!obst&&race.t>c.passT&&!c.pitReq&&!c.fail&&c.rlw>0.5&&!(c.defHold>race.t)&&!(c.dfz&&c.dfz.n>=1)){c.laneT*=Math.exp(-0.8*dt);if(!neutral&&c.rnd()<0.002&&Math.abs(c.laneT)<0.3){const t=(c.rnd()*2-1)*1.0;if(freeAt(t))c.laneT=t;}}   // (off the start, on plain lanes, a car keeps its lane: the field no longer funnels into the middle)   // back onto the line after a pass or the start; now and then a slightly different line
   if(threat&&!c.fail&&!c.pitReq){const s=c.lat>=threat.lat?1:-1,tr=relOf(threat);let t=tr+s*3.0;if(Math.abs(b0+t)>LIMA||!freeAt(t))t=tr-s*3.0;if(Math.abs(b0+t)<=LIMA&&freeAt(t))c.laneT=t;}   // a car much faster from behind: get out of its way
@@ -3120,7 +3135,7 @@ function stepAI(race,c,dt){
   if(startPh&&atk&&c.ps&&!c.stD&&!threat&&!c.fail&&!c.pitReq&&!obst&&race.t>(race.startT||0)+c.react+0.6&&atkD<-1.5&&atkD>-6&&atk.spd>c.spd+0.5){const sd=Math.sign(atk.lat-c.lat),gp=Math.abs(atk.lat-c.lat);
     if(sd===-Math.sign(c.lat)&&gp>1.2){c.stD=true;if(c.rnd()<K.def*(0.5+0.5*c.ps.def)){const t=c.lat+sd*Math.min(ST_F.blk,gp-0.6)-b0;if(clearTo(t,atk)){c.laneT=t;c.defHold=race.t+K.defHold;c.defN++;c.stBlk=true;}}}}
   // 11-04: defending: a car attacking from behind into a corner: one move to the inside, before it is alongside, once a straight
-  if(atk&&c.ps&&!threat&&!neutral&&!startPh&&!c.fail&&!c.pitReq&&!c.blue&&!c.giveBack&&!obst&&!c.braking&&!(c.dfz&&c.dfz.n>=1)&&race.t>c.defNext&&NEXTC[c.idx]<K.defFar&&NEXTC[c.idx]>40&&atkD<-1.5){c.defNext=race.t+K.defNext;
+  if(atk&&c.ps&&!threat&&!neutral&&!startPh&&!c.fail&&!c.pitReq&&!c.blue&&!c.giveBack&&!obst&&!c.braking&&!(c.dfz&&c.dfz.n>=1)&&race.t>c.defNext&&NEXTC[c.idx]<K.defFar&&NEXTC[c.idx]>40&&atkD*STEP<-(5.6+Math.max(0,atk.spd-c.spd)*.32)){c.defNext=race.t+K.defNext;
     if(c.rnd()<K.def*(0.5+0.5*c.ps.def)){const t=cornerSide(c.idx)*lim*0.75-b0;if(clearTo(t,atk)){c.laneT=t;c.defHold=race.t+K.defHold;c.defN++;}}}
   c.sP=sideP;c.sN=sideN;c.w2P=w2P;c.w2N=w2N;c.avHi=sideP?sideP.lat-2.9:null;c.avLo=sideN?sideN.lat+2.9:null;c.avoid=!!(sideP||sideN||threat);   // room for the car alongside, applied to the lane next step
   {const sq=(sideP&&c.avHi<-LIMA)?sideP:(sideN&&c.avLo>LIMA)?sideN:(sideP&&sideN&&c.avHi-c.avLo<0)?(gapTo(c,sideP)>gapTo(c,sideN)?sideP:sideN):null;
@@ -10151,7 +10166,7 @@ function sync(dt){
     {const k=Math.min(1,dt*7),lon=Math.max(-60,Math.min(20,c.lonG||0)),lat=Math.max(-60,Math.min(60,c.latG||0)),vv=Math.abs(c.spd)/VMAX;
      // Damped suspension response, separate from the road incline and tyre contact.
      const edge=c.isP&&!c.pit?(c.kerbW||0)*Math.min(1,vv*3):0;
-     m.edge=(m.edge||0)+(edge-(m.edge||0))*(1-Math.exp(-dt*(edge?36:13)));
+     m.edge=(m.edge||0)+(edge*(c.ridge>0.75?1.15:0.92)-(m.edge||0))*(1-Math.exp(-dt*(edge?36:13)));
      m.rumble=m.edge*Math.sin(c.prog*9.7)*0.009;
      const lateral=c.isP&&Number.isFinite(c.rollLoad)&&!c.pit?c.rollLoad:lat;
      m.pitch+=(lon*(lon<0?0.00048:0.00045)-m.pitch)*(1-Math.exp(-dt*(lon<0?10:7)));
