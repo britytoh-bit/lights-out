@@ -6568,23 +6568,22 @@ function buildCarGeometry(){
   for(const s of[-1,1])for(const [z,hh,x0] of[[0.6,0.3,1.3],[0.68,0.26,1.26],[0.76,0.21,1.2]]){const g=plate([[x0,0.09],[0.88,0.09],[0.84,hh-0.05],[0.95,hh],[x0-0.05,hh*0.72]],0.01);g.rotateY(-s*0.07);g.translate(0,0,s*z);carbon.push(g);}   // 2026 floor boards
   for(const z of[-0.48,-0.24,0,0.24,0.48])carbon.push(plate([[-1.6,0.06],[-2.14,0.06],[-2.14,0.3],[-1.6,0.1]],0.012).translate(0,0,z));
   carbon.push(plate([[-1.62,0.1],[-2.14,0.3],[-2.14,0.32],[-1.62,0.12]],1.02));   // diffuser roof
-  // front wing: mainplane + fixed upper flap (the active flap is a separate group), endplates, nose pylons
+  // front wing: swept mainplane and twin moving flaps (the active flap is a separate group), endplates, nose pylons
   // (built as two halves so each side can bend or break off on its own)
   const fwing={};
   for(const s of[-1,1]){const k=s>0?'P':'N';
     // 11-04 (photo references): stacked elements that climb and sweep back into a tall curved endplate; it was one flat band with a low plate
-    fwing['c'+k]=mergeGeos([bentFoil(0.2,0.024,0.8,-0.08,0.016,s,0.02,0.085,0.45,0.16,1.6).translate(2.79,0.062,0),bentFoil(0.15,0.016,0.8,-0.34,0.012,s,0.02,0.1,0.42,0.18,1.6).translate(2.635,0.1,0),plate([[2.86,0.018],[2.62,0.018],[2.6,0.056],[2.84,0.056]],0.01).translate(0,0,s*0.45)]);
-    const epl=plate([[2.88,0.02],[2.2,0.02],[2.17,0.075],[2.17,0.3],[2.24,0.365],[2.38,0.35],[2.56,0.225],[2.72,0.125],[2.86,0.07]],0.016).translate(0,0,s*0.82);{const pa=epl.attributes.position;for(let i=0;i<pa.count;i++)pa.setZ(i,pa.getZ(i)+s*0.045*smooth((pa.getY(i)-0.16)/0.2));epl.computeVertexNormals();}   // the top rolls outwards
-    fwing['s'+k]=mergeGeos([epl,airfoil(0.14,0.007,0.05,-0.04,0.005).translate(2.46,0.27,s*0.885),plate([[2.88,0],[2.17,0],[2.2,0.05],[2.82,0.04]],0.006).rotateX(s*Math.PI/2).translate(0,0.034,s*0.827)]);
+    fwing['c'+k]=mergeGeos([bentFoil(.328,.028,.8,-.138,.019,s,.02,.069,.52,.135,1.7).translate(2.73,.076,0),plate([[2.86,0.018],[2.62,0.018],[2.6,0.056],[2.84,0.056]],0.01).translate(0,0,s*0.45)]);
+    const epl=plate([[2.82,.028],[2.23,.028],[2.18,.062],[2.18,.272],[2.2,.313],[2.25,.326],[2.37,.316],[2.51,.264],[2.64,.184],[2.76,.097],[2.82,.055]],0.016).translate(0,0,s*0.82);{const pa=epl.attributes.position;for(let i=0;i<pa.count;i++)pa.setZ(i,pa.getZ(i)+s*.022*smooth((pa.getY(i)-.16)/.17));epl.computeVertexNormals();}   // the top rolls outwards
+    fwing['s'+k]=mergeGeos([epl,airfoil(.188,.009,.078,-.14,.006).translate(2.416,.223,s*.857),plate([[2.88,0],[2.17,0],[2.2,0.05],[2.82,0.04]],0.006).rotateX(s*Math.PI/2).translate(0,0.034,s*0.827)]);
     // fixed outboard flap sections: they carry on from the active flaps, sweeping back and up into the endplate
     fwing['o'+k]=mergeGeos([bentFoil(0.14,0.013,0.22,-0.42,0.009,s,0.6,0.09,0,0.2,1.3).translate(2.485,0.163,0),bentFoil(0.12,0.011,0.22,-0.62,0.008,s,0.6,0.08,0,0.12,1.3).translate(2.354,0.215,0)]);}
-  // rear wing: mainplane (the flap is the active group), endplates, beam wing, swan-neck pylon, shark fin, rain light
-  // (mainplane + endplates can break off as one piece; the beam wing and the pylon stay on the car)
-  // 10-30 윤택님 (the open gap under the wing looked empty): a two-element beam wing again, in the mainplane's geometry (carbon, goes with it)
-  // 11-04 (photo references): a big spoon-shaped pair of elements whose tips climb into taller endplates with a raked top; the flap was narrow and dipped at the ends
-  const rwingC=mergeGeos([plate([[-1.99,0.66],[-1.99,0.5],[-2.3,0.45],[-2.42,0.56],[-2.5,0.66]],0.016).translate(0,0,0.475),plate([[-1.99,0.66],[-1.99,0.5],[-2.3,0.45],[-2.42,0.56],[-2.5,0.66]],0.016).translate(0,0,-0.475),bentFoil(0.3,0.03,0.93,-0.16,0.02,0,0,0.05,0.5,0).translate(-2.1,0.8,0),
-    bentFoil(0.13,0.018,0.93,-0.10,0.012,0,0,0.025,0.6,0).translate(-2.15,0.555,0),bentFoil(0.10,0.015,0.93,-0.28,0.010,0,0,0.02,0.6,0).translate(-2.04,0.515,0)]);
-  const rwingS=mergeGeos([-1,1].map(s=>plate([[-1.99,0.66],[-2.5,0.66],[-2.55,0.8],[-2.57,1.03],[-2.49,1.07],[-2.16,0.99],[-2.03,0.9]],0.018).translate(0,0,s*0.475)));
+  // Three upper elements; the two flaps share the race aero state.
+  const rwingC=bentFoil(.26,.032,.942,-.18,.019,0,0,.039,.52,0).translate(-2.084,.8,0);
+  const rwingS=mergeGeos([-1,1].map(s=>plate([
+    [-1.972,.74],[-2.04,.674],[-2.36,.668],[-2.524,.733],[-2.562,.774],
+    [-2.562,1.032],[-2.544,1.06],[-2.506,1.071],[-2.16,1.027],[-2.014,.958],[-1.972,.87]
+  ],.018).translate(0,0,s*.475)));
   carbon.push(wingRod([-1.95,0.3,0],[-2.12,0.8,0],0.05,0.012));
   const fin=(()=>{const g=plate([[-0.66,1.0],[-1.98,0.84],[-2.04,0.5],[-1.9,0.47],[-1.45,0.63],[-1.02,0.84],[-0.7,0.97]],0.014),pa=g.attributes.position,uv=g.attributes.uv;   // 2026: the shark fin is back
     for(let i=0;i<pa.count;i++){const u=(pa.getX(i)+2.04)/1.38,v=(pa.getY(i)-0.47)/0.53;uv.setXY(i,pa.getZ(i)>=0?u:1-u,v);}return g;})();
@@ -6644,12 +6643,13 @@ function buildCarGeometry(){
   const dq=(w,h,x,y,z,s,u0,v0,u1,v1)=>{const g=new THREE.PlaneGeometry(w,h);if(s<0)g.rotateY(Math.PI);g.translate(x,y,z);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i);uv.setXY(i,u0+(u1-u0)*u,v0+(v1-v0)*v);}return g;};
   const rwingD=mergeGeos([-1,1].map(s=>dq(0.42,0.2,-2.29,0.85,s*0.4855,s,0,0,0.5,0.5)));
   // 11-04: lettering on the front wing's main plane as well (the game's own sponsors, read from the front), following its climb and sweep
-  const mainD=s=>{const z0=0.26,z1=0.68,n=8,pos=[],uv=[],idx=[];for(let i=0;i<=n;i++){const q=i/n,z=z1+(z0-z1)*q,t=(z-0.02)/0.8,y=0.062+0.085*smooth((t-0.45)/0.55),x=2.79-0.16*Math.pow(t,1.6),zz=s>0?z:-(z0+z1-z),u=s>0?q:q;
-      pos.push(x+0.05,y-0.0046,zz,x-0.05,y-0.0008,zz);uv.push(u*0.625,0.5,u*0.625,1);if(i<n){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
+  const mainD=s=>{const z0=0.26,z1=0.68,n=8,pos=[],uv=[],idx=[];for(let i=0;i<=n;i++){const q=i/n,z=z1+(z0-z1)*q,t=(z-0.02)/0.8,y=.076+.069*smooth((t-.52)/.48),x=2.73-.135*Math.pow(t,1.7),zz=s*z,u=s>0?q:q;
+      pos.push(x+.05,y-.010,zz,x-.05,y-.001,zz);uv.push(u*0.625,0.5,u*0.625,1);if(i<n){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;};
   // 11-04: the far-car stand-ins get a few-sided copy of the wings (their triangles went up 45 % with the extra front element, now they are down instead)
-  for(const s of[-1,1])fwing['x'+(s>0?'P':'N')]=mergeGeos([bentFoil(0.2,0.024,0.8,-0.08,0.016,s,0.02,0.085,0.45,0.16,1.6,true).translate(2.79,0.062,0),bentFoil(0.15,0.016,0.8,-0.34,0.012,s,0.02,0.1,0.42,0.18,1.6,true).translate(2.635,0.1,0)]);
-  fwing.rx=mergeGeos([bentFoil(0.3,0.03,0.93,-0.16,0.02,0,0,0.05,0.5,0,1,true).translate(-2.1,0.8,0),bentFoil(0.13,0.018,0.93,-0.10,0.012,0,0,0.025,0.6,0,1,true).translate(-2.15,0.555,0)]);
+  for(const s of[-1,1])fwing['x'+(s>0?'P':'N')]=mergeGeos([bentFoil(.328,.028,.8,-.138,.019,s,.02,.069,.52,.135,1.7,true).translate(2.73,.076,0)]);
+  fwing.rx=mergeGeos([bentFoil(.26,.032,.942,-.18,.019,0,0,.039,.52,0,1,true).translate(-2.084,.8,0),
+    bentFoil(.17,.017,.93,-.36,.012,0,0,.042,.52,0,1,true).translate(-2.255,.88,0)]);
   for(const s of[-1,1])fwing['d'+(s>0?'P':'N')]=mergeGeos([dq(0.3,0.075,2.47,0.115,s*0.8285,s,0.625,0.5,1,1),mainD(s)]);   // below the endplate fin, and on the main plane
   return {paint:mergeGeos(paint),podL:pods[0],podR:pods[1],pods:mergeGeos(pods),fin,tcam,carbon:mergeGeos(carbon),carbonP:mergeGeos(carbon.filter(g=>g!==strut)),strut,strutG,dark:mergeGeos(dark),second:mergeGeos(second),metal:mergeGeos(metal),fw:fwing,rwC:rwingC,rwS:rwingS,rwD:rwingD,haloD};
 }
@@ -6989,6 +6989,11 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
      for(const s of[-1,1]){const b=plate([[1.24,0.045],[0.7,0.045],[0.6,0.1],[0.64,0.2],[0.8,0.26],[1.04,0.2],[1.24,0.1]],0.012),pa=b.attributes.position;for(let i=0;i<pa.count;i++)pa.setZ(i,pa.getZ(i)+s*(0.6+0.12*(pa.getX(i)-0.6)/0.64));b.computeVertexNormals();L.push(b);
        L.push(plate([[0.62,0.66],[0.2,0.72],[-0.2,0.73],[-0.6,0.7],[-1.16,0.6],[-1.16,0.635],[-0.6,0.745],[-0.2,0.775],[0.2,0.765],[0.62,0.695]],0.006).rotateX(s*Math.PI/2).translate(0,0.085,0));
        for(let i=0;i<5;i++)L.push(plate([[0.075,0],[-0.075,0],[-0.06,0.1],[0.06,0.08]],0.006).rotateY(s*0.35).translate(-0.82-0.085*i,0.07,s*(0.655+0.012*i)));}
+     // Raise the leading floor fence behind the tyre and notch its trailing edge.
+     for(const s of [-1,1]){
+       L.push(plate([[1.19,.09],[1.21,.325],[1.15,.378],[.99,.344],[.835,.248],[.78,.158],[.99,.115]],.014).translate(0,0,s*.718));
+       for(let j=0;j<3;j++)L.push(plate([[1.18,.27-.052*j],[.86,.18-.034*j],[.87,.197-.034*j],[1.18,.287-.052*j]],.012).translate(0,0,s*.733));
+     }
      Q.pylon=mergeGeos(L);}
     // 11-15 윤택님 「콕핏캠에서 스티어링휠 위에 파란색으로 약간깨지는것도 해결좀」 (and a body-colour triangle over the wheel's top-left): the model has the small
     // panel in front of the wheel (x 0.75, under the halo's pillar) twice, in the paint and in the dark parts, on the same plane - the two fought for the pixel
@@ -6996,6 +7001,20 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
     {const pa=Q.paint.attributes.position,ix=Q.paint.index;if(ix){const a=ix.array,keep=[],pnl=i=>Math.abs(pa.getX(i)-0.75)<0.004&&pa.getY(i)>0.6&&pa.getY(i)<0.66&&Math.abs(pa.getZ(i))<0.06;
      for(let i=0;i<a.length;i+=3)if(!(pnl(a[i])&&pnl(a[i+1])&&pnl(a[i+2])))keep.push(a[i],a[i+1],a[i+2]);if(keep.length<a.length){Q.paint.setIndex(keep);Q.paintCut=(a.length-keep.length)/3;}}}
     Q.latLight=mergeGeos(Q.mir.filter(Boolean).map(b=>new THREE.BoxGeometry(0.04,0.02,0.014).translate(b[0]+0.02,b[1],b[2]+Math.sign(b[2])*(b[3]+0.008))));
+    // Shape the supplied shell once, before projecting decals. Use the same
+    // continuous displacement for both detail levels and adjoining materials.
+    const sculpt=geo=>{
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),z=p.getZ(i),az=Math.abs(z);
+        const pod=ramp(az,.24,.59)*ramp(x,-1.48,-.76)*(1-ramp(x,.39,.82))*ramp(y,.082,.2)*(1-ramp(y,.53,.72));
+        const under=pod*(1-ramp(y,.24,.46)),tail=pod*(1-ramp(x,-1.15,.13));
+        const nose=ramp(x,1.85,2.74)*(1-ramp(az,.105,.21));
+        p.setXYZ(i,x,y-.065*tail-.029*nose,z*(1-.175*under-.094*tail-.14*nose));
+      }
+      geo.computeBoundingBox();geo.computeBoundingSphere();
+    };
+    for(const key of ['paint','carbon','black','generic','chrome','far_paint','far_dark'])sculpt(Q[key]);
     kit.pxCg=mergeGeos([kit.geo.fw.xP,kit.geo.fw.xN,kit.geo.fw.rx,Q.pylon]);
     kit.glb=Q;window.__CARGLB={ok:true,t:Math.round(performance.now()),n};{const d=$('glbWarn');if(d&&(typeof state==='undefined'||state==='menu'))d.remove();}
     if(typeof state!=='undefined'&&state==='menu'&&KIT===kit)setupRace();   // the menu's cars at once; a race in progress keeps its cars
@@ -7090,6 +7109,7 @@ function buildCarKit(){
     epLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.012,0.2,0.024).translate(-2.572,0.88,s*0.475))),latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:new THREE.CylinderGeometry(0.2,0.2,0.1,18).rotateX(Math.PI/2),cover:new THREE.CircleGeometry(0.24,40),
     helmet:(()=>{const g=new THREE.SphereGeometry(0.135,24,16);g.scale(1.12,1,0.95);return g;})(),
     visor:(()=>{const g=new THREE.SphereGeometry(0.137,24,8,-0.9,1.8,1.2,0.42);g.scale(1.12,1,0.95);g.rotateY(Math.PI/2);return g;})(),
+    slotFlap:bentFoil(.17,.018,.932,0,.012,0,0,.042,.52,0).translate(.085,0,0),
     drs:bentFoil(0.24,0.02,0.91,0,0.014,0,0,0.05,0.5,0).translate(0.12,0,0),flapDecal:(()=>{const out=[];
       for(const top of[true,false]){const g=new THREE.PlaneGeometry(0.8,0.2,10,8),p=new THREE.Vector3(0,0,1),q=new THREE.Vector3(top?1:-1,0,0),n=new THREE.Vector3(0,top?1:-1,0);
         g.applyMatrix4(new THREE.Matrix4().makeBasis(p,q,n));g.translate(0.12,0,0);const pa=g.attributes.position,uv=g.attributes.uv;
@@ -7249,7 +7269,8 @@ function buildCar(kit,scene,c){
     g.sd=s;g.ep=ep;fw.push(g);}
   const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);body.add(rw);const ro=rw.position.clone().negate();
   add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,M.endp,rw,true).position.copy(ro);add(G.rwD,M.decal,rw).position.copy(ro);
-  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);const rf=flap(drs,kit.drs,M.rflap,-2.46,0.97,-0.52,-0.06);add(kit.flapDecal,M.decal,rf);
+  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,kit.slotFlap,kit.carbonM,-2.334,.902,-.365,-.065);
+  const rf=flap(drs,kit.drs,M.rflap,-2.533,1.003,-.52,-.06);add(kit.flapDecal,M.decal,rf);
   const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});add(kit.light,rlM).position.set(-2.24,0.3,0);add(kit.epLight,rlM,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
   /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
   if(!RLG_MAT){const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.18,'rgba(255,220,210,.9)');gr.addColorStop(0.45,'rgba(255,80,60,.35)');gr.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
