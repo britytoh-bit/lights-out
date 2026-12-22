@@ -7244,9 +7244,50 @@ function tearSet(kit,m,k,A,v){tearMats(kit);const t=(m.tear||(m.tear=[null,null]
   if(!t[k].on){t[k].on=true;m.body.add(q.h);m.body.add(q.r);}q.h.visible=q.r.visible=true;const b=Math.floor(v*8);if(b===q.b)return;q.b=b;q.h.geometry.dispose();q.r.geometry.dispose();const [H,G]=tearGeo(k,A||{x:0.05,dir:-1},Math.min(1,0.14+b/8));q.h.geometry=H;q.r.geometry=G;}
 // precompiled with the race's other shaders, so the first tear does not stutter
 function tearPre(kit){tearMats(kit);const g=new THREE.Group(),[H,G]=tearGeo(0,{x:0,dir:1},0.2);g.add(new THREE.Mesh(H,kit.tearH),new THREE.Mesh(G,kit.tearM));if(kit.tread)for(const pair of new Set(Object.values(kit.tread)))g.add(new THREE.Mesh(H,pair.s),new THREE.Mesh(H,pair.b));g.scale.setScalar(0.001);g.position.y=-50;return g;}
+// Rear transaxle and diffuser, shared by the grid. Nothing connects to the
+// detachable wing: the impact structure stays in place during pit repairs.
+function rearAssembly(kit){
+  if(kit.tail)return kit.tail;
+  const carbon=[],alloy=[],bronze=[],shadow=[],parts=[];
+  const box=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+  const shaft=(x,y,z,r,len)=>new THREE.CylinderGeometry(r,r,len,12).rotateX(Math.PI/2).translate(x,y,z);
+  const pipe=(x,y,r,len)=>new THREE.CylinderGeometry(r,r,len,20,1,true).rotateZ(Math.PI/2).translate(x,y,0);
+  const bead=(x,y,r,t)=>new THREE.TorusGeometry(r,t,6,24).rotateY(Math.PI/2).translate(x,y,0);
+  // Stepped casing, crash cone and a recessed circular exhaust with heat bands.
+  carbon.push(box(.26,.17,.23,-2.109,.327,0),box(.038,.097,.173,-2.198,.30,0));
+  alloy.push(new THREE.SphereGeometry(1,14,9).scale(.348,.187,.193).translate(-1.73,.391,0));
+  for(let j=0;j<5;j++)alloy.push(box(.014,.188,.344,-1.93+.081*j,.387,0));
+  bronze.push(pipe(-2.013,.566,.069,.419),bead(-2.159,.566,.07,.006));
+  alloy.push(bead(-2.221,.566,.069,.006),bead(-2.082,.566,.07,.004));
+  shadow.push(new THREE.CircleGeometry(.065,24).rotateY(-Math.PI/2).translate(-2.207,.566,0));
+  for(const sd of [-1,1]){
+    alloy.push(shaft(-1.6,.36,sd*.372,.024,.472),shaft(-1.6,.36,sd*.214,.064,.109));
+    for(let j=0;j<4;j++)carbon.push(shaft(-1.6,.36,sd*(.268+j*.017),.051-.004*j,.011));
+    carbon.push(wingRod([-2.09,.45,sd*.101],[-1.63,.44,sd*.584],.035,.014));
+    // Tapered diffuser roof and vertical fences. The tunnels remain open at the rear.
+    for(const z of [.114,.292,.477,.545]){
+      carbon.push(plate([[-1.49,.069],[-1.49,.107],[-1.92,.207],[-2.236,.241],[-2.236,.098],[-2.12,.077]],.009).translate(0,0,sd*z));
+    }
+    carbon.push(box(.69,.021,.456,0,0,0).rotateZ(-.214).translate(-1.9,.173,sd*.325));
+    shadow.push(box(.029,.086,.421,-1.75,.105,sd*.328));
+    alloy.push(box(.018,.009,.438,-2.231,.246,sd*.331));
+    for(const z of [.107,.487])alloy.push(new THREE.SphereGeometry(.009,6,4).translate(-2.245,.222,sd*z));
+  }
+  for(const [group,col] of [[carbon,0x141721],[alloy,0x676b76],[bronze,0x906444],[shadow,0x020306]]){
+    const color=new THREE.Color(col).convertSRGBToLinear();
+    for(const geo of group){
+      const n=geo.attributes.position.count,c=new Float32Array(3*n);
+      for(let i=0;i<n;i++)color.toArray(c,i*3);
+      geo.setAttribute('color',new THREE.BufferAttribute(c,3));
+      parts.push(geo.index?geo.toNonIndexed():geo);
+    }
+  }
+  return kit.tail={geo:mergeGeosC(parts),mat:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.38,side:THREE.DoubleSide})};
+}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),G=kit.geo;root.add(body);
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
+  const tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
   const Q=kit.glb,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
   if(Q){Q.dbl(M.paint);const P=glbMats(kit,c.team),nb=(g,m,cast)=>{const me=add(g,m,body,cast);bodyN.push(me);return me;};   // v15: the 3D model's body
     nb(Q.paint,M.paint,true);nb(Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);
@@ -7294,7 +7335,7 @@ function buildCar(kit,scene,c){
   // level of detail: small parts drop out on distant cars (fewer draw calls with the whole field in view)
   const L1=new Set([M.cover,M.helmet,kit.visorM,M.decal,M.tcam,kit.mirrorM,kit.darkM,kit.spM]),L2=new Set([M.flap,M.gur,M.rflap,M.fin,M.second,M.endp]),lod1=[],lod2=[],lod3=[],casters=[];
   const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.fw.oP,G.fw.oN,G.rwC,G.rwS,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
-  const L1G=new Set([kit.fflapP,kit.fflapN,kit.fflap2P,kit.fflap2N,kit.gurP,kit.gurN,kit.drs]);   // v12c: the thin flaps go with the small details (>30 m)
+  const L1G=new Set([tail.geo,kit.fflapP,kit.fflapN,kit.fflap2P,kit.fflap2N,kit.gurP,kit.gurN,kit.drs]);   // v12c: the thin flaps go with the small details (>30 m)
   root.traverse(o=>{if(!o.isMesh)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===kit.epLight||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
   // v12c: beyond 30 m the four carbon parts and the four tyres are drawn as two shared stand-in meshes (8 draw calls -> 2)
   let px=null,pxHide=null;if(!c.isP){if(!kit.pxC){kit.pxC=mergeGeos([G.carbon,G.fw.xP,G.fw.xN,G.fw.rx]);const tg=[];for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const g=(front?kit.tyreFlo:kit.tyreRlo).clone();g.translate(x,0.36,s*(front?WHL.zf:WHL.zr));tg.push(g);}kit.pxT=mergeGeos(tg);}
