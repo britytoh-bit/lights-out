@@ -534,7 +534,12 @@ body.touch .mRow.touchOnly{display:flex}
 #mPage[data-side] .mL{flex:none}
 #menu #mPage[data-side] #trkSel{grid-template-columns:repeat(2,minmax(0,1fr))}
 #mPage[data-side] #trkCnt{margin-right:0}
-#tmNote{margin-left:8px; font-size:var(--fs-12); line-height:1.35; color:#aab0b9; white-space:nowrap}
+#tmNote{margin-left:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:1;gap:3px;white-space:nowrap;text-align:center;color:#b8c4d2;font-size:11px;line-height:1.18}
+#tmNote span{position:relative;padding:0 0 4px;background:linear-gradient(#35404b,#35404b) bottom/100% 2px no-repeat}
+#tmNote span::after{content:'';position:absolute;bottom:0;left:0;height:2px;width:var(--pct);background:#71e5cf}
+#tmNote b{display:block;color:#edf6ff;font:800 15px/1.12 var(--grid);font-variant-numeric:tabular-nums}
+#teamSel .tmTag{font-size:10px;line-height:1;letter-spacing:0;margin-left:6px;font-weight:650;color:#96ead7;vertical-align:2px}
+@media(max-width:700px){#menu #mPage[data-side] #mPgH:has(#tmNote){padding-right:10px}#teamSel .tmTag{margin-left:4px}}
 #mPage:not(:has(#mP_team:not([hidden]))) #tmNote{display:none}
 #menu #teamSel{grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px}
 #menu #teamSel button{position:relative; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:46px; padding:0 30px 0 16px; border-radius:12px; overflow:hidden; text-align:left}
@@ -8587,10 +8592,18 @@ function trkRec(){const box=$('trkSel');if(!box)return;let n=0;
     <strong>차량 3D 모델 · © TheoDev</strong> &nbsp; CC BY 4.0<br>
     <span style="color:var(--dim)">바퀴·날개·로고를 빼고 가볍게 줄였어요. · CREDITS.txt</span>
   </div>`;}
-/* 11-16 S3: 팀 칸 = 색 막대(.sw, 위 주색·아래 보조색) / 이름 / 「#번호 · 동료 ○○」(번호는 그 팀을 고르면 내 번호 - 리버리에서 바꾼 번호 먼저). 머리에 「팀마다 차 성능은 같아요」(makeRace에서 AI 빠르기는 DIFF 범위 무작위, teamIdx는 내 자리만) */
+// Selected team ratings use the same data as the simulation.
+const teamFocus=['고속 코너','균형','저속 코너','가속','고속 코너','수명','직선','수명','수명','직선','가속'];
 const teamNo=i=>'#'+((LIVC[i]&&LIVC[i].num)||i*2+2);
-$('teamSel').innerHTML=TEAMS.map((t,i)=>`<button data-v="${i}" aria-pressed="${i===teamSel}"><span class="sw" style="background:linear-gradient(${t.p} 0 50%,${t.s} 50%)"></span><b>${t.name}</b><span class="tmS"><i class="tmN">${teamNo(i)}</i> · 동료 ${t.d[1][0]}</span></button>`).join('');
-$('mPgH').insertAdjacentHTML('beforeend','<span id="tmNote">팀마다 차 성능은 같아요.<br>색 · 번호 · 동료만 달라요.</span>');
+$('teamSel').innerHTML=TEAMS.map((t,i)=>`<button data-v="${i}" aria-pressed="${i===teamSel}"><span class="sw" style="background:linear-gradient(${t.p} 0 50%,${t.s} 50%)"></span><b>${t.name}<span class="tmTag">${teamFocus[i]}</span></b><span class="tmS"><i class="tmN">${teamNo(i)}</i> · 동료 ${t.d[1][0]}</span></button>`).join('');
+$('mPgH').insertAdjacentHTML('beforeend','<span id="tmNote"></span>');
+function showTeamStats(){
+  const labels=['직선','가속','저속 코너','고속 코너','타이어 수명'];
+  const note=$('tmNote');
+  note.setAttribute('aria-live','polite');
+  note.innerHTML=CAR_RATINGS[teamSel].map((v,i)=>'<span style="--pct:'+v+'%" aria-label="'+labels[i]+' '+v+'">'+['직선','가속','저속','고속','수명'][i]+'<b>'+v+'</b></span>').join('');
+}
+showTeamStats();
 $('mHomeR').insertAdjacentHTML('beforeend','<div id="tmBusy" hidden>차 바꾸는 중</div>');
 /* 11-16 S3: 팀을 고르면 저장·표시는 바로, 3D 차는 마지막 탭 뒤 0.45초 조용하면 한 번만 다시 만듦(연타해도 setupRace 1회). 시작·꾸미기는 기다리는 것을 먼저 처리(teamFlush) - 옛 팀 차로 출발하지 않게 */
 let teamT=0;
@@ -8601,7 +8614,7 @@ seg('bgmSel',v=>{bgmOn=v==='on';saveLS('lightsout3d-bgm',v);});bgmOn=loadLS('lig
 seg('mMode',v=>{mMode=v;saveLS('lightsout3d-mmode',v);mApply();});seg('modeSel',v=>{gameMode=v;saveLS('lightsout3d-mode',v);updStartBtn();});seg('fmlSel',v=>{formOn=v==='on';saveLS('lightsout3d-fml',v);});
 document.querySelectorAll('#modeSel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===gameMode?'true':'false'));document.querySelectorAll('#fmlSel button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='on')===formOn?'true':'false'));updStartBtn();
 // 11-05: these four were not kept: every reload (each 대회 round goes through one, changing circuit too) put them back to the defaults
-seg('teamSel',v=>{teamSel=+v;saveLS('lightsout3d-team',v);teamWait();});seg('lapSel',v=>{laps=+v;saveLS('lightsout3d-laps',v);});seg('scSel',v=>{startComp=v;scAuto=false;saveLS('lightsout3d-sc',v);if(state==='menu')setupRace();});seg('difSel',v=>{diff=v;saveLS('lightsout3d-diff',v);});seg('sensSel',v=>setSens(+v));segPick(['lapSel'],laps);segPick(['scSel'],startComp);segPick(['difSel'],diff);
+seg('teamSel',v=>{teamSel=+v;showTeamStats();saveLS('lightsout3d-team',v);teamWait();});seg('lapSel',v=>{laps=+v;saveLS('lightsout3d-laps',v);});seg('scSel',v=>{startComp=v;scAuto=false;saveLS('lightsout3d-sc',v);if(state==='menu')setupRace();});seg('difSel',v=>{diff=v;saveLS('lightsout3d-diff',v);});seg('sensSel',v=>setSens(+v));segPick(['lapSel'],laps);segPick(['scSel'],startComp);segPick(['difSel'],diff);
 /* 11-16 S3: 「내 팀 차 꾸미기」를 팀 칸 맨 끝(12번째 칸)으로 - seg('teamSel') 뒤라 팀 고르기 동작은 안 붙음. 시트는 바깥을 누르면 닫히고 그 탭은 그대로 전달 */
 {const lb=$('livBtn');lb.innerHTML='<b>내 팀 차 꾸미기</b><span class="tmS">색 · 무늬 · 번호</span>';$('teamSel').appendChild(lb);}
 /* 11-16 S6: 칩 위 작은 창도 바깥을 누르면 닫힘(그 탭은 그대로 전달). 열린 창의 칩을 누를 때만 여기서 닫지 않고 칩이 닫음(다시 누르면 닫힘) */
