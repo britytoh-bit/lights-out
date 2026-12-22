@@ -4308,7 +4308,10 @@ function buildWorld(scene,renderer,opt){
         col.push(v*.94,v*.97,v);dl.push(line);}}
     for(let k=0;k<N;k++)for(let j=0;j<L;j++){const a=k*(L+1)+j,b=a+L+1;idx.push(a,b,a+1,a+1,b,b+1);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('dl',new THREE.Float32BufferAttribute(dl,1));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g;}
-  const roadM=wetReg(std({map:asphalt,roughnessMap:asphRough,normalMap:asphN,normalScale:new THREE.Vector2(0.35,0.35),roughness:1,vertexColors:true,color:0xd4d4d4,polygonOffset:true,polygonOffsetFactor:-2}),0.395,0.255);   // v11: a darker, richer asphalt
+  // Stable aggregate and warm/cool variation per venue, shared by the whole surface.
+  const aggregate=Array.from(TRK.id).reduce((h,v)=>(h*31+v.charCodeAt(0))>>>0,17);
+  const grain=.29+.022*(aggregate%7),tone=[0xd6d3d0,0xc9cdd2,0xd2d2d2,0xcdcbca][aggregate%4];
+  const roadM=wetReg(std({map:asphalt,roughnessMap:asphRough,normalMap:asphN,normalScale:new THREE.Vector2(grain,grain),roughness:1,vertexColors:true,color:tone,polygonOffset:true,polygonOffsetFactor:-2}),0.36,0.255);   // v11: a darker, richer asphalt
   useTex(roadM,'map','asphalt_c.jpg',{srgb:true,rep:R2});useTex(roadM,'normalMap','asphalt_n.jpg',{rep:R2});useTex(roadM,'roughnessMap','asphalt_r.jpg',{rep:R2});
   W.roadMesh=add(roadGeo(),roadM,true);
   // 11-14: the racing line dries first. W.wet makes the road material wet as a whole; the line (dl: its share at each vertex, the rubber line above) gets its own
@@ -4651,16 +4654,17 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   const CLOTH=['#1b1c20','#23252b','#2e3138','#3a3f47','#4a4f57','#1d2a44','#27344f','#5b6068','#8a8f96','#c9cdd2','#e8e9eb','#f4f4f2','#6b4f3a','#3d5a40','#7a2e2e',
     '#e10600','#ff8000','#ffb020','#1f55c8','#34d1ff','#3ddc84','#ff4fa3','#9b6bff','#f5c518','#b3121f','#0f7c7a'];
   const HAIR=['#1a1410','#2a1d14','#3b2a1c','#4b3621','#6b4a2b','#a07b4f','#c8b27a','#8c8c8c','#d9d9d9'];
-  function crowdTex(seed,standing){let rs=seed;const rnd=()=>{rs=(rs*16807)%2147483647;return rs/2147483647;};const pick=a=>a[Math.floor(rnd()*a.length)];
+  function crowdTex(seed,standing){let rs=1+((seed+aggregate)%2147483646);const rnd=()=>{rs=(rs*16807)%2147483647;return rs/2147483647;};const pick=a=>a[Math.floor(rnd()*a.length)];
     const W=1024,H=standing?256:128,c=mkCanvas(W,H),g=c.getContext('2d'),rows=standing?3:1,n=standing?54:40;
     for(let r=rows-1;r>=0;r--)for(let k=0;k<n;k++){if(rnd()<(standing?0.05:0.13))continue;
       const cw=W/n,x=(k+0.5)*cw+(rnd()-0.5)*cw*0.3+(r%2?cw*0.5:0),sc=(0.88+rnd()*0.24)*(standing?1.25:1);
       const base=standing?H-r*52:H,sh=cw*0.44*sc,torso=(standing?96:44)*sc,top=base-torso,hr=cw*0.2*sc,dim=standing?1-r*0.16:1;
-      const cl=pick(CLOTH);
+      const cl=rnd()<.23?TEAMS[(Math.floor(k/7)+r+seed)%TEAMS.length].p:pick(CLOTH);
       // shoulders + torso (rounded), slightly darker on one side
       g.fillStyle=cl;g.beginPath();g.moveTo(x-sh,base);g.lineTo(x-sh*0.98,top+hr*0.9);g.quadraticCurveTo(x-sh*0.95,top+hr*0.2,x-sh*0.45,top+hr*0.1);g.lineTo(x+sh*0.45,top+hr*0.1);g.quadraticCurveTo(x+sh*0.95,top+hr*0.2,x+sh*0.98,top+hr*0.9);g.lineTo(x+sh,base);g.fill();
       g.fillStyle='rgba(0,0,0,0.18)';g.fillRect(x+sh*0.25,top+hr*0.4,sh*0.75,torso);
-      if(rnd()<0.14){g.strokeStyle=cl;g.lineWidth=sh*0.34;g.lineCap='round';g.beginPath();g.moveTo(x+sh*0.8,top+hr*0.8);g.lineTo(x+sh*1.05,top-hr*2.6);g.stroke();   // arm up, some with a flag
+      if(rnd()<.22){g.fillStyle='rgba(250,250,242,.55)';g.fillRect(x-sh*.78,top+hr*1.3,sh*1.56,hr*.45);}
+      if(rnd()<0.18){g.strokeStyle=cl;g.lineWidth=sh*0.34;g.lineCap='round';g.beginPath();g.moveTo(x+sh*0.8,top+hr*0.8);g.lineTo(x+sh*1.05,top-hr*2.6);g.stroke();   // arm up, some with a flag
         if(rnd()<0.45){g.fillStyle=pick(CLOTH.slice(15));g.fillRect(x+sh*1.05,top-hr*4.6,sh*1.5,hr*1.5);}}
       const skin=pick(SKIN);g.fillStyle=skin;g.beginPath();g.ellipse(x,top-hr*0.7,hr*0.86,hr,0,0,Math.PI*2);g.fill();
       const cap=rnd()<0.22;g.fillStyle=cap?pick(CLOTH.slice(12)):pick(HAIR);g.beginPath();g.ellipse(x,top-hr*1.15,hr*(cap?0.95:0.9),hr*(cap?0.62:0.58),0,Math.PI,Math.PI*2);g.fill();
@@ -7086,7 +7090,7 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
 // layout (colour split, cut line, number, names, sponsors, finish map); here only the team's black for the model's dark panels
 function glbMats(kit,ti){kit.teamCache=kit.teamCache||{};const tc=kit.teamCache[ti]||(kit.teamCache[ti]={});if(tc.gBlack)return tc;
   const L=LIV[ti],Phys=THREE.MeshPhysicalMaterial||THREE.MeshStandardMaterial,lin=h=>new THREE.Color(h).convertSRGBToLinear();
-  tc.gBlack=kit.glb.dbl(new Phys({color:lin(L.K),roughness:0.5,metalness:0.1,clearcoat:0.3,clearcoatRoughness:0.3,envMapIntensity:0.5}));
+  tc.gBlack=kit.glb.dbl(new Phys({color:lin(L.K),roughness:0.5,metalness:0.1,clearcoat:0.3,clearcoatRoughness:0.23,envMapIntensity:0.65}));
   return tc;}
 // 11-07 윤택님 (an onboard photo: the halo, the cockpit surround, the nose and the sidepod tops all covered in partners): the 3D car had
 // its logos only where its UVs happen to land in the livery texture - the halo (no UVs) was a bare black hoop from the T-cam.
@@ -7237,7 +7241,7 @@ function teamMats(kit,ti,num,code,g26){
   const Phys=THREE.MeshPhysicalMaterial||THREE.MeshStandardMaterial,fp=LIV_FINISH[L.fin]||LIV_FINISH.gloss,lin=h=>new THREE.Color(h).convertSRGBToLinear();
   const wt=wheelTextures(tm);
   kit.teamCache=kit.teamCache||{};let tc=kit.teamCache[ti];
-  const pm=t=>new Phys(Object.assign({map:t},fp,t.rm?{roughnessMap:t.rm,metalnessMap:t.rm,clearcoatMap:t.rm,roughness:1,metalness:1,clearcoat:1}:{}));   // with the finish map when there is one
+  const pm=t=>new Phys(Object.assign({map:t},fp,{envMapIntensity:(fp.envMapIntensity||1)*1.12},t.rm?{roughnessMap:t.rm,metalnessMap:t.rm,clearcoatMap:t.rm,roughness:1,metalness:1,clearcoat:1}:{}));   // with the finish map when there is one
   if(!tc){const at=decalAtlas(tm,ti),pod=pm(podTex(tm,ti));
     tc=kit.teamCache[ti]={podR:pod,podL:pod,
     flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(L.rflap)},fp)),
@@ -8402,7 +8406,7 @@ document.addEventListener('pointerdown',()=>{if(PRE&&state==='countdown')PRE.ski
 function gridCam(){const pl=race.player,C=CINE;if(!C.p0){let p0=pl;for(const c of race.cars)if(!c.gone&&c.grid<p0.grid)p0=c;C.p0=p0;}
   const u=PRE&&PRE.ph==='grid'?Math.min(1,PRE.t/GRID_T):1,e=u*u*(3-2*u),sd=-PIT.side,L=(a,b)=>a+(b-a)*e;
   const at=(c,ahead,h,off)=>{const i=wrap(c.idx+Math.round(ahead/STEP)),lim=(sd>0?TR.LP[i]:TR.LN[i])-0.9,q=P0f(i,sd*Math.min(HALF+off,Math.max(HALF+0.6,lim)));return [q.x,roadY(q.x,q.z,i)+h,q.z];};
-  const A=at(C.p0,24,4.2,3),B=at(pl,9,2.2,2),lx=L(C.p0.x,pl.x),lz=L(C.p0.z,pl.z);
+  const A=at(C.p0,24,5.1,3),B=at(pl,8,1.65+.55*(1-e),2),lx=L(C.p0.x,pl.x),lz=L(C.p0.z,pl.z);
   return {pos:new THREE.Vector3(L(A[0],B[0]),L(A[1],B[1]),L(A[2],B[2])),look:new THREE.Vector3(lx,hXZ(lx,lz)+0.7,lz),fov:L(38,32),focus:[lx,lz]};}
 function endForm(){formEnd(race);if(state==='done'){race.startT=race.t;race.restart=false;return;}beginCountdown();}
 // fast-forward through the formation lap or a red-flag stoppage (a few simulated seconds per frame)
@@ -9918,7 +9922,7 @@ function buildPodium(){if(POD.built&&POD.world===WORLD)return;if(POD.g)scene.rem
   g.traverse(o=>{o.userData.noBake=true;if(o.isMesh&&o!==POD.fans.m){o.castShadow=true;o.receiveShadow=true;}});g.visible=false;POD.built=true;}
 function finishFx(){const pl=race.player,r=ranking(race),pos=r.indexOf(pl)+1;CINE={ph:'flag',t:0,i0:0};document.body.classList.add('cine');
   $('finTitle').textContent=pl.dsq?'체커기 · 실격':pos===1?'우승!':pos<=3?'P'+pos+' · 포디움!':'P'+pos+' 완주';
-  $('finSub').textContent=(pos===1&&!pl.dsq?'체커기 · 우승 · ':'체커기 · ')+EVT_NM;
+  $('finSub').textContent=(pos===1&&!pl.dsq?'체커기 · 우승 · ':'체커기 · ')+EVT_NM+(pl.dsq?'':'   P'+pl.grid+' → P'+pos);
   $('finBanner').classList.add('on');setTimeout(()=>$('finBanner').classList.remove('on'),3000);
   const radio=pl.dsq?'무전: 실격이야':pos===1?'무전: 우승이야!!!':pos<=3?'무전: 포디움이야!':pos<=10?'무전: P'+pos+', 포인트 획득':'무전: P'+pos+' 완주, 수고했어';
   setTimeout(()=>{if(state==='done'&&!(CINE&&CINE.ph==='pod'))toast(radio,pos<=3&&!pl.dsq?'#ffd24a':'#fff',2);},1150);}
@@ -10289,7 +10293,7 @@ function syncRaceControl(dt){
     po.mesh.visible=col>=0;if(col>=0){po.m.color.setHex(col);po.mesh.rotation.y=wave?Math.sin(t*9+po.i)*0.55:0.2;}}}
   // weather look: overcast sky, rain, wet asphalt
   const rain=race.wx.mode==='rain'?Math.max(race.wx.rain,0.55):race.wx.rain,wet=WET;   // 11-01: a rain race keeps its overcast sky and light all race (the falling rain itself follows wx.rain)
-  for(const e of W.wet){e.m.color.copy(e.c0).multiplyScalar(1-(1-e.dk)*wet);e.m.roughness=e.r0+(e.r-e.r0)*wet;e.m.envMapIntensity=1-0.45*wet;}
+  for(const e of W.wet){e.m.color.copy(e.c0).multiplyScalar(1-(1-e.dk)*wet);e.m.roughness=e.r0+(e.r-e.r0)*wet;e.m.envMapIntensity=1-0.32*wet;}
   if(W.dryU){const e=W.roadWE,wt=Math.min(1,race.wx.rain*1.15),wl=wet>wt+0.02?wt+(wet-wt)*0.15:wet,cf=w=>1-(1-e.dk)*w,rf=w=>e.r0+(e.r-e.r0)*w;   // drying (the track wetter than the rain now keeps it): the line is 85 % further on
     // Slightly less standing water in the tyre tracks even during steady rain.
     const lineWet=wl*(1-0.12*wet);
@@ -10498,7 +10502,7 @@ function dropsFrame(dt){
   const pl=race.player,tv=TVON||cm==='tv',look=!!key.look,s=tv?0:Math.min(1,Math.abs(pl.spd)/70),onb=cm==='cockpit'||cm==='tcam',
     bk=tv?0:look?0.15:onb?1:cm==='chase'?0.8:0.6,oy=onb?-0.75:-0.1,blow=DRP.blow*s*s*bk,fast=s*bk>0.3,Mq=Math.min(DRPN,DRP.M[quality]||48);
   if(state!=='paused'){const rain=race.wx.rain,capT=Math.min(Mq,Math.round((Mq-4)*Math.min(1,0.15+0.95*rain))+8);
-    if(rain>=0.05&&TUNF<0.3&&!(pl.pit&&pl.pit.state==='garage')){const sp=tv||look?0:dropSpray(pl);DROP.acc+=dt*DRP.rate*rain**0.9*(tv?0.5:0.6+0.4*s)*(1+2.5*sp)*Mq/48;const cap=Math.round((Mq-4)*Math.min(1,0.15+0.95*rain));let mn=0;for(let i=0;i<DROP.n;i++)if(!D[i].st)mn++;   // (the cap counts the drops, not the tiny ones they leave behind)
+    if(rain>=0.05&&TUNF<0.3&&!(pl.pit&&pl.pit.state==='garage')){const sp=tv||look?0:dropSpray(pl);DROP.acc+=dt*DRP.rate*rain**0.9*(tv?0.5:0.6+0.4*s)*(1+(1.75+1.25*s)*sp)*Mq/48;const cap=Math.round((Mq-4)*Math.min(1,0.15+0.95*rain));let mn=0;for(let i=0;i<DROP.n;i++)if(!D[i].st)mn++;   // (the cap counts the drops, not the tiny ones they leave behind)
       for(;DROP.acc>=1;DROP.acc--){if(mn>=cap||DROP.n>=Mq-2)continue;mn++;const d=dropAdd(),q=Math.random();d.x=(Math.random()*2-1)*A;   // anywhere (on a phone the HUD covers most of the edges)
         d.y=s<0.45?(Math.random()<0.8?Math.random():Math.random()*2-1):onb?-0.9+Math.random()*1.3:Math.random()*2-1;   // slow: mostly the upper half; fast onboard: from low down, so the air runs them up and out across the glass
         d.r=0.016+0.075*q*q*(0.6+0.4*rain);if(inClear(d.x,d.y,A,1))d.r=Math.min(d.r,0.022);   // mostly small, a good few big ones; only small ones over the road ahead
@@ -10817,7 +10821,7 @@ function debrisFor(c,m,e){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.a,vx
   for(let k=0;k<4;k++)if(ch[3+k]>0)src.push([at(wX(k),0.36,wZ(k)),ch[3+k]]);
   const team=new THREE.Color(TEAMS[c.team].p).convertSRGBToLinear(),sec=new THREE.Color(TEAMS[c.team].s).convertSRGBToLinear();
   const mul=quality==='low'?0.5:1;
-  for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<0.62?DEB.carbon:q<0.85?sec:team);}}
+  for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<.48?DEB.carbon:q<.78?sec:team);}}
   if(e.lost[0])spawnPart(m.fw[0],c,vx,vz);if(e.lost[1])spawnPart(m.fw[1],c,vx,vz);if(e.lost[2])spawnPart(m.rw,c,vx,vz);
   m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible)spawnPart(g.ep,c,vx,vz);});   // endplate snapped off
   if(src.length){const p=src[0][0];burst(p[0],p[2],c.spd,va);}}
@@ -10926,7 +10930,7 @@ function particles(dt){
       // wheelspin) throws more and higher - the rooster tail grows out of a slow corner and shrinks with the speed braking into one
       if(WET>0.06&&Math.abs(c.spd)>4){const cs=Math.cos(c.va!=null?c.va:c.a),sn=Math.sin(c.va!=null?c.va:c.a),vs=Math.abs(c.spd),kz=Math.min(1,vs/45),ac=c.isP&&c.spinR?1:Math.max(0,Math.min(1,((c.bA||0)-2)/8)),
           rate=WET*Math.min(1,vs/70)*(1+0.8*ac)*(quality==='high'?70:35),vk=(0.25+0.75*kz)*(1+0.4*ac),lk=0.45+0.55*kz,gk=0.2+0.8*kz;let q=rate*dt;
-        while(q>0){if(Math.random()<q){const side=Math.random()<0.5?-1:1,lz=side*(0.66+Math.random()*0.28),lx=-1.8-Math.random()*0.6,fan=side*kz*1.65;
+        while(q>0){if(Math.random()<q){const side=Math.random()<0.5?-1:1,lz=side*(0.66+Math.random()*0.28),lx=-1.8-Math.random()*0.6,fan=side*kz*(1.22+.75*WET)+.42*(c.st||0);
           emit(SPR,c.x+cs*lx-sn*lz,0.2+Math.random()*0.3*kz,c.z+sn*lx+cs*lz,cs*c.spd*0.5-sn*fan+(Math.random()-0.5)*2*kz,(0.6+Math.random()*1.8)*vk,sn*c.spd*0.5+cs*fan+(Math.random()-0.5)*2*kz,(0.9+Math.random()*0.7)*lk,0.9*(0.6+0.4*kz),5.5*gk,(0.17+0.17*WET)*(0.65+0.35*kz),0.84,0.86,0.9);}q-=1;}
         // 11-11 윤택님 「비오는날 달릴때 내시점에서도 타이어 수막현상 효과」: the spray above starts behind the rear wheels - out of sight from the cockpit.
         // The player's front tyres also throw a thinner veil up off the tread, just outboard of each tyre, that the onboard views see beside the
@@ -10959,6 +10963,12 @@ function particles(dt){
       else{const on=c.aiLk>0&&!c.off&&sp>4;   // 10-31: an AI car's locked front wheel leaves a short skid mark too (slots 4+ in the same pool)
         if(on){const lz=(c.aiLkW?1:-1)*WHL.zf;c.aiSk=4+2*((c.id|0)%64)+(c.aiLkW|0);skidMark(c.aiSk,c.x+ca*WHL.xf-sa*lz,c.z+sa*WHL.xf+ca*lz,true,EML);}
         else if(c.aiSk!=null){skidMark(c.aiSk,0,0,false);c.aiSk=null;}}
+      if(c.isP&&sp>18&&WET<.15&&quality!=='low'&&(c.spinR||c.lockF||c.kerbW>.5)){
+        const wear=avgWear(c);
+        if(wear>.28&&Math.random()<dt*Math.min(4,wear*sp*.08)){
+          const k=(c.lockF?0:2)+(Math.random()<.5?0:1);
+          spawnShard(c.x+ca*wX(k)-sa*wZ(k),.08,c.z+sa*wX(k)+ca*wZ(k),ca*sp*.24,sa*sp*.24,c,RUBBER);
+        }}
       if(c.dmg&&sp>12){const d=c.dmg;   // broken bodywork dragging on the tarmac throws sparks
         for(const [h,lz] of[[d.fp,0.82],[d.fn,-0.82]])if(h>=0.45&&h<1&&Math.random()<dt*sp*0.9)emit(SPK,c.x+ca*2.6-sa*lz,0.04,c.z+sa*2.6+ca*lz,ca*c.spd*0.55+(Math.random()-0.5)*3,0.6+Math.random()*1.8,sa*c.spd*0.55+(Math.random()-0.5)*3,0.2+Math.random()*0.25,0.07,0,1,1,0.75,0.35);
         for(let k=0;k<4;k++){const p=d.pk?d.pk[k]:0;if(p<0.3)continue;const lx=wX(k),lz=wZ(k),wx=c.x+ca*lx-sa*lz,wz=c.z+sa*lx+ca*lz;
