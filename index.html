@@ -7348,16 +7348,16 @@ function teamShape(kit,ti){
     for(const sd of [-1,1]){
       const pt=(j,level)=>{
         const theta=j*Math.PI/10,sq=v=>Math.sign(v)*Math.pow(Math.abs(v),.54);
-        const [k,back]=[[1.12,.129],[1,0],[.87,.007],[.77,.098]][level];
+        const [k,back]=[[1.12,.15],[1,0],[.87,.007],[.77,.036],[0,.055]][level];
         const u=sq(Math.cos(theta)),v=sq(Math.sin(theta));
         const z=.415+u*half*k,y=.456+deep*v*k+lean*u*.5;
-        return [.852-(z-.27)*.71+exposure+v*.036-back,y,sd*z];
+        return [.874-(z-.27)*.71+exposure+v*k*.029-back,y,sd*z];
       };
-      for(let j=0;j<20;j++)for(let k=0;k<3;k++){
+      for(let j=0;j<20;j++)for(let k=0;k<4;k++){
         const a=pt(j,k),b=pt(j+1,k),c=pt(j+1,k+1),d=pt(j,k+1);
         const list=k===1?rim:inner;
-        if(sd>0)list.push(...a,...b,...c,...a,...c,...d);
-        else list.push(...a,...c,...b,...a,...d,...c);
+        if(sd<0){list.push(...a,...b,...c);if(k<3)list.push(...a,...c,...d);}
+        else{list.push(...a,...c,...b);if(k<3)list.push(...a,...d,...c);}
       }
     }
     const triangles=arr=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();return g;};
