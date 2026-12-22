@@ -2743,7 +2743,13 @@ function stepPlayer(race,c,dt,inp){
   const ease=speedBand*speedBand*(3-2*speedBand),assistGain=asst.esc;
   if(ana&&!(c.handT>0))tgt*=1-(1-tgt*tgt)*(ease*(0.16+0.15*assistGain)-0.06*(1-ease));
   const ramp=ana?SENS_RAMP_A[si]*(1.12-0.22*ease):SENS_RAMP[si]*(1.22-(0.39+0.08*assistGain)*ease);
+  // Suppress tiny high-speed corrections. Leave countersteer, handback and centring immediate.
   const reversing=c.st*tgt<0;
+  if(ana&&!reversing&&!(c.handT>0)&&ease>0&&Math.abs(tgt)<.48){
+    const err=tgt-c.st;
+    const tau=.026*ease*Math.max(0,1-Math.abs(err)/.115)*(1-Math.abs(tgt)/.48);
+    if(tau>.001)tgt-=err*Math.exp(-dt/tau);
+  }
   if(tgt===0){
     // Fast unwind, then ease into neutral without a lingering steering command.
     const a=Math.abs(c.st),rate=SENS_RAMP[si]*(2.8+0.25*ease);
@@ -2804,7 +2810,7 @@ function carDyn(c,h,S,sw,tg,asst,inp){
     if(c.bp>0.5&&vx<0.3&&!inp.gas)vx=Math.max(-8,vx-6*h);else vx+=(vx>0?-1:1)*Math.min(Math.abs(vx),(c.bp>0.1?9:1.5)*h);
     if(c.thr>0.05)vx+=4*c.thr*h;
     vy*=Math.max(0,1-8*h);r=vx*Math.tan(delta)/PH.L;c.delta=delta;
-    c.vx=vx;c.vy=vy;c.r=r;c.a+=r*h;c.lockF=c.lockR=c.spinR=false;if(c.lkS)c.lkS[0]=c.lkS[1]=false;c.latG=vx*r;c.lonG=0;c.axL=c.rollLoad=0;c.slipF=c.slipR=0;return {slip:0,lock:0};
+    c.vx=vx;c.vy=vy;c.r=r;c.a+=r*h;c.lockF=c.lockR=c.spinR=false;if(c.lkS)c.lkS[0]=c.lkS[1]=false;c.latG=vx*r;c.lonG=0;c.sideF=c.sideR=null;c.axL=c.rollLoad=0;c.slipF=c.slipR=0;return {slip:0,lock:0};
   }
   const ao=c.aeroOpen===2?1:c.aeroOpen===1?0.5:0;
   // damage: a broken front wing loses front downforce (understeer), a broken rear wing rear downforce (oversteer), bent suspension grip
@@ -2842,7 +2848,12 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   c.scrubF=(c.scrubF||0)+(overF-(c.scrubF||0))*settle;
   c.scrubR=(c.scrubR||0)+(overR-(c.scrubR||0))*settle;
   const loss=(.032+.035*WET+.025*Math.min(1,avgWear(c)))*Math.min(1,v/24)*(1-.38*asst.esc);
-  const FyF0=capF*pj(af)*(1-loss*c.scrubF),FyR0=capR*pj(ar)*(1-loss*c.scrubR),uF=Math.min(1,Math.abs(FyF0)/capF),uR=Math.min(1,Math.abs(FyR0)/capR);
+  // Relax normalized lateral demand over rolling distance. Surface grip changes immediately.
+  const relax=1-Math.exp(-Math.max(14,v)*h/.28);
+  const fReq=pj(af),rReq=pj(ar);
+  c.sideF=v<10||c.sideF==null?fReq:c.sideF+(fReq-c.sideF)*relax;
+  c.sideR=v<10||c.sideR==null?rReq:c.sideR+(rReq-c.sideR)*relax;
+  const FyF0=capF*c.sideF*(1-loss*c.scrubF),FyR0=capR*c.sideR*(1-loss*c.scrubR),uF=Math.min(1,Math.abs(FyF0)/capF),uR=Math.min(1,Math.abs(FyR0)/capR);
   // driver demand: throttle on the rears, brakes split by bias, engine braking when both pedals are off
   const P=PH.P0*pull+(c.boost?PH.Pb*c.beff:0);
   let Fd=c.thr*Math.min(P/Math.max(vx,3),30000),Fb=c.bp*PH.Fb;   // v12f: no flat cut off the road - grip (S.g) already limits how much drive the tyres can take
@@ -2969,7 +2980,11 @@ function aiWantsPit(race,c){
   const q=c.plan;   // 11-04: the plan, moved by what is around the car. Only asked near the pit entry: once a lap
   if(q&&c.stops<q.at.length){const lap=c.prog/N,at=q.at[c.stops],K=AIK[race.diff],reacts=((c.id*131+Math.floor(lap)*37)%100)/100<K.react;
     if(lap>=at-1.5&&wr>0.2&&reacts&&race.rc.flag==='green')for(const o of race.cars){if(o===c||o.gone||o.dnf)continue;const g=gapSec(race,c,o);
-      if(g>0&&g<1.4&&!o.pit)return true;                     // stuck behind it: undercut
+      if(g>0&&g<1.4&&!o.pit&&!o.fail&&c.stops+1<q.seq.length){
+        const next=pickCompound(race,c);
+        const reaches=c.stops+2<q.seq.length||COMP[next].wet||COMP[next].life*race.laps>=left*1.02;
+        if(reaches&&!rejoinTraffic(race,c))return true;
+      }                     // stuck behind it: undercut
       if(Math.abs(g)<2.5&&o.pit&&o.pit.state==='in'&&o.stops===c.stops)return true;}   // a rival next to it is coming in: cover
     if(lap>=at&&!(lap<at+1&&wr<0.8&&rejoinTraffic(race,c)))return true;}                   // on the planned lap, unless it would come out in traffic (a lap at most)
   else if(n2&&wr>c.pitThr&&COMP[pickCompound(race,c)].life*race.laps>=left*0.95)return true;
@@ -3001,7 +3016,10 @@ const aiNear=o=>!!o&&!o.gone&&(!o.pit||o.pit.state==='join')&&Math.abs(gapTo(AIC
   // already chose for that car (it used to pick afresh every 1.6 s and weave left-right behind the cars ahead, worst off the start)
   const aiPick=(o,off,hard)=>{const orl=aiRel(o),bo=AIC.rlw*AL.lat[o.idx],cur=AIC.lat-AB0;let best=null,bm=-1e9,bs=0;
     for(const s of[-1,1]){const t=orl+s*off,room=ALM+0.3-Math.abs(bo+t);if(room<0||!aiFree(t)||!aiClear(t,o)||(ASP&&!hard&&!o.dnf&&!o.fail&&o.spd>AIC.spd*0.8-1&&Math.abs(t-cur)>2))continue;   // (11-06: off the start, round a car that got away clearly slower - it used to be followed; 11-11: hard - round a car standing still)
-      const sc=Math.min(room,2)-0.8*Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?3:0)+(AIC.ps&&NEXTC[AIC.idx]<250&&cornerSide(AIC.idx)===s?1.5*AIC.ps.agg*AK.insK:0);if(sc>bm){bm=sc;best=t;bs=s;}}
+      // Favour the side that will stay clear as the other car changes line.
+      const drift=hard||ASP||o.laneT==null||o.lane==null?0:Math.max(-1.5,Math.min(1.5,o.laneT-o.lane));
+      const closing=Math.max(0,s*drift);
+      const sc=Math.min(room,2)-1.65*closing-0.8*Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?3:0)+(AIC.ps&&NEXTC[AIC.idx]<250&&cornerSide(AIC.idx)===s?1.5*AIC.ps.agg*AK.insK:0);if(sc>bm){bm=sc;best=t;bs=s;}}
     if(best!=null){AIC.passO=o.id;AIC.passS=bs;}else if(AIC.passO===o.id)AIC.passO=null;return best;};   // (v12i: no room any more: no longer passing that car)
 // 11-07 윤택님 「여기 AI들은 코스 밖 이탈 절대 안 하지, 그래블 빠지거나」: the AI's aim point was always clamped inside the road and its mistakes
 // (c.err) only cost speed, so no AI car ever left it. Now a big stop can end off the road: 'lock' brakes late (a locked wheel) and runs
@@ -3196,10 +3214,10 @@ function stepAI(race,c,dt){
   else if(!obst&&race.t>c.passT&&!c.pitReq&&!c.fail&&c.rlw>0.5&&!(c.defHold>race.t)&&!(c.dfz&&c.dfz.n>=1)){c.laneT*=Math.exp(-0.8*dt);if(!neutral&&c.rnd()<0.002&&Math.abs(c.laneT)<0.3){const t=(c.rnd()*2-1)*1.0;if(freeAt(t))c.laneT=t;}}   // (off the start, on plain lanes, a car keeps its lane: the field no longer funnels into the middle)   // back onto the line after a pass or the start; now and then a slightly different line
   if(threat&&!c.fail&&!c.pitReq){const s=c.lat>=threat.lat?1:-1,tr=relOf(threat);let t=tr+s*3.0;if(Math.abs(b0+t)>LIMA||!freeAt(t))t=tr-s*3.0;if(Math.abs(b0+t)<=LIMA&&freeAt(t))c.laneT=t;}   // a car much faster from behind: get out of its way
   // 11-07: off the grid, a car coming up the middle beside it (closing, 3-12 m back): the car ahead covers it - one move across into its path, once a start
-  if(startPh&&atk&&c.ps&&!c.stD&&!threat&&!c.fail&&!c.pitReq&&!obst&&race.t>(race.startT||0)+c.react+0.6&&atkD<-1.5&&atkD>-6&&atk.spd>c.spd+0.5){const sd=Math.sign(atk.lat-c.lat),gp=Math.abs(atk.lat-c.lat);
+  if(startPh&&atk&&c.ps&&!c.stD&&!threat&&!c.fail&&!c.pitReq&&!obst&&race.t>(race.startT||0)+c.react+0.6&&atkD*STEP<-(5.5+.38*Math.max(0,atk.spd-c.spd))&&atkD>-6&&atk.spd>c.spd+0.5){const sd=Math.sign(atk.lat-c.lat),gp=Math.abs(atk.lat-c.lat);
     if(sd===-Math.sign(c.lat)&&gp>1.2){c.stD=true;if(c.rnd()<K.def*(0.5+0.5*c.ps.def)){const t=c.lat+sd*Math.min(ST_F.blk,gp-0.6)-b0;if(clearTo(t,atk)){c.laneT=t;c.defHold=race.t+K.defHold;c.defN++;c.stBlk=true;}}}}
   // 11-04: defending: a car attacking from behind into a corner: one move to the inside, before it is alongside, once a straight
-  if(atk&&c.ps&&!threat&&!neutral&&!startPh&&!c.fail&&!c.pitReq&&!c.blue&&!c.giveBack&&!obst&&!c.braking&&!(c.dfz&&c.dfz.n>=1)&&race.t>c.defNext&&NEXTC[c.idx]<K.defFar&&NEXTC[c.idx]>40&&atkD*STEP<-(5.6+Math.max(0,atk.spd-c.spd)*.32)){c.defNext=race.t+K.defNext;
+  if(atk&&c.ps&&!threat&&!neutral&&!startPh&&!c.fail&&!c.pitReq&&!c.blue&&!c.giveBack&&!obst&&!c.braking&&!(c.dfz&&c.dfz.n>=1)&&race.t>c.defNext&&NEXTC[c.idx]<K.defFar&&NEXTC[c.idx]>40&&atkD*STEP<-(5.6+Math.max(0,atk.spd-c.spd)*(.45+.17*WET))){c.defNext=race.t+K.defNext;
     if(c.rnd()<K.def*(0.5+0.5*c.ps.def)){const t=cornerSide(c.idx)*lim*0.75-b0;if(clearTo(t,atk)){c.laneT=t;c.defHold=race.t+K.defHold;c.defN++;}}}
   c.sP=sideP;c.sN=sideN;c.w2P=w2P;c.w2N=w2N;c.avHi=sideP?sideP.lat-2.9:null;c.avLo=sideN?sideN.lat+2.9:null;c.avoid=!!(sideP||sideN||threat);   // room for the car alongside, applied to the lane next step
   {const sq=(sideP&&c.avHi<-LIMA)?sideP:(sideN&&c.avLo>LIMA)?sideN:(sideP&&sideN&&c.avHi-c.avLo<0)?(gapTo(c,sideP)>gapTo(c,sideN)?sideP:sideN):null;
