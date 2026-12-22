@@ -2054,6 +2054,32 @@ function tempF(T,C){if(T<C.win[0]){const d=C.win[0]-T;return Math.max(0.55,1-0.0
 const BLANKET=70;function tyreT0(comp){return COMP[comp].wet?38:BLANKET;}
 const wheelS=(ty,C,pk,k)=>wearF(ty.wear[k],C)*(1-(1-tempF(ty.temp[k],C))*0.35)*(pk?1-0.62*pk[k]:1);
 const wheelF=(ty,C,pk,k)=>wearF(ty.wear[k],C)*tempF(ty.temp[k],C)*(pk?1-0.62*pk[k]:1);   // pk: puncture (1 = flat, on the rim)
+// Relative game ratings inspired by 2026 public pace splits. Acceleration
+// and the spread are tuned for short races; higher life means less wear.
+// straight, launch/exit, slow bends, fast bends, tyre life (TEAMS order).
+const CAR_RATINGS=[
+  [96,89,88,98,74], // VELUNE
+  [84,84,84,86,72], // ORVEX
+  [48,62,63,50,71], // NIMORA
+  [68,98,98,90,73], // KAVIRO
+  [66,63,58,70,51], // SOLVIA
+  [73,68,72,63,80], // ZERENO
+  [91,78,61,75,85], // DRAELO
+  [65,71,74,78,97], // TALVON
+  [79,76,75,81,86], // ELYRA
+  [93,86,82,85,69], // ROVANI
+  [58,56,51,55,48]  // IVORIN
+];
+const CAR_SPEC=CAR_RATINGS.map(([straight,exit,slow,fast,life])=>({
+  drag:1-(straight-75)*.0033,
+  pull:1+(exit-75)*.0039,
+  low:1+(slow-75)*.00265, high:1+(fast-75)*.0023,
+  wear:1-(life-75)*.0075
+}));
+const BASE_CAR={drag:1,pull:1,low:1,high:1,wear:1};
+function specOf(c){return CAR_SPEC[c.team]||BASE_CAR;}
+function speedMix(v){const t=Math.min(1,Math.max(0,(v-28)/44));return t*t*(3-2*t);}
+function motorFactor(spec,v){return 1+(spec.pull-1)*(1-speedMix(v));}
 function tyreGrip(c){   // (11-04: reuses one object per car, no garbage: it runs for every car every step)
   const ty=c.ty,C=COMP[ty.comp],pk=c.dmg&&c.dmg.pk,O=c.tgO||(c.tgO={lat:0,brk:0,trc:0,f:0,r:0,kT:0});
   const dirt=1-0.14*(c.dirt||0);
@@ -2063,11 +2089,13 @@ function tyreGrip(c){   // (11-04: reuses one object per car, no garbage: it run
   // the same for the drive off the line: slicks go cold fast in the rain, and that cost only 35 % of its grip loss on the drive (the start was 1.7x slower)
   const wS=!C.wet&&WET>0.2,rT=wS?(wheelS(ty,C,pk,2)+wheelS(ty,C,pk,3))*dirt/2:rr;
   const Gt=C.wet?G:1-(1-wg)*0.4,kT=Gt*rT/Math.max(0.05,G*rr);
-  O.lat=G*(0.5*fr+0.5*rr);O.brk=G*(0.6*fr+0.4*rr);O.trc=Gt*rT;O.f=G*fr;O.r=G*rr;O.kT=kT;return O;
+  const spec=specOf(c),speed=Math.abs(c.spd),corner=spec.low+(spec.high-spec.low)*speedMix(speed);
+  O.lat=G*(.5*fr+.5*rr)*corner;O.brk=G*(.6*fr+.4*rr);O.trc=Gt*rT;
+  O.f=G*fr*corner;O.r=G*rr*corner;O.kT=kT;O.corner=corner;return O;
 }
 function tyreStep(race,c,dt,latA,lonA,slip){
   const ty=c.ty,C=COMP[ty.comp],v=Math.abs(c.spd),s=v/VMAX;
-  const life=Math.max(1.0,C.life*(race.tyreLaps||TYRE_REF))*LAPSEC, base=1/life/LOADNORM;
+  const life=Math.max(1.0,C.life*(race.tyreLaps||TYRE_REF))*LAPSEC, base=specOf(c).wear/life/LOADNORM;
   // v13f: the formation lap is a warm-up at safety-car speed - the tyres barely wear in reality,
   // but weaving to heat them was eating a chunk of life before the race even started.
   // Wear only; the heat below is untouched, so warming the tyres still works. Same for every car.
@@ -2143,8 +2171,9 @@ function aMaxB(v,g,i,dir){const b=bankB(i,dir);if(!b)return aMax(v,g);const cb=1
 function vBank(k,gm,i,dir){const kd=PH.kD/PH.m,b=bankB(i,dir),cb=1/Math.sqrt(1+b*b),sb=b*cb,den=k*Math.max(0.25,1-gm*BANK_F*sb)-gm*kd,num=9.81*(gm*cb+sb);
   return den<=0?VMAX:Math.min(VMAX,Math.sqrt(Math.max(4,num/den)));}
 function brakeAcc(v,g){return aMax(v,g)*0.97*PH.muX+PH.kDrag*v*v/PH.m;}             // best straight-line deceleration
-function driveAcc(v,g,extraP,dragMul){const Fzr=PH.m*9.81*(1-PH.wf)*1.08+PH.kD*v*v*(1-PH.ab);
-  return (Math.min(g*PH.mu*Fzr,(PH.P0+(extraP||0))/Math.max(v,3))-PH.kDrag*(dragMul||1)*v*v)/PH.m;}
+function driveAcc(v,g,extraP,dragMul,spec=BASE_CAR){const Fzr=PH.m*9.81*(1-PH.wf)*1.08+PH.kD*v*v*(1-PH.ab);
+  const pull=motorFactor(spec,v);
+  return (Math.min(g*pull*PH.mu*Fzr,(PH.P0*pull+(extraP||0))/Math.max(v,3))-PH.kDrag*spec.drag*(dragMul||1)*v*v)/PH.m;}
 function steerMax(v){return Math.min(0.36,1.08*(PH.L*aMax(v,1)/Math.max(v*v,25)+0.06));}   // road-wheel angle at full lock (rad); 0.36 rad = about 21 degrees (hairpins)
 const ASSIST={high:{abs:2,tc:2,esc:1,steer:1,cs:0.26,ov:1.0,escB:0.035},normal:{abs:1,tc:1,esc:0.5,steer:1,cs:0.2,ov:1.05,escB:0.04},off:{abs:0,tc:0,esc:0,steer:0,cs:0,ov:1,escB:1},
   // 'off' on a phone: its throttle is a button (or the auto throttle), on or off with nothing between, so the driver has no way to
@@ -2692,7 +2721,7 @@ function stepPlayer(race,c,dt,inp){
 }
 // one integration substep of the player car (ISO axes: x forward, y left, yaw rate r positive = heading angle increasing)
 function carDyn(c,h,S,sw,tg,asst,inp){
-  const m=PH.m,W=m*9.81;let vx=c.vx,vy=c.vy,r=c.r||0;const v=Math.hypot(vx,vy),dMax=steerMax(v);
+  const m=PH.m,W=m*9.81;let vx=c.vx,vy=c.vy,r=c.r||0;const v=Math.hypot(vx,vy),dMax=steerMax(v),spec=specOf(c),pull=motorFactor(spec,v);
   let delta=c.st*dMax;
   if(asst.steer&&vx>3){   // steering assist: the input asks for a turn rate up to (normal: a little past) the grip limit; the assist sets the wheel angle and counter-steers slides
     const g=Math.min(tg.f,tg.r)*S.g*sw,rmax=Math.min((c.gy?aMaxB(v,g,c.idx,c.st>=0?1:-1):aMax(v,g))*asst.ov/vx,vx*Math.tan(0.36)/PH.L),rt=c.st*rmax;
@@ -2712,7 +2741,7 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   const dm=c.dmg,fwE=dm?(dm.fp+dm.fn)/2:0,rwE=dm?dm.rw:0,sF=dm?Math.max(dm.sus[0],dm.sus[1]):0,sR=dm?Math.max(dm.sus[2],dm.sus[3]):0,pk=dm&&dm.pk?dm.pk:Z4;
   // aero balance moves forward under braking (the nose dives towards the ground) and back a little under power
   const abE=PH.ab+Math.max(-0.02,Math.min(0.05,-(c.axL||0)/9.81*PH.abP));
-  const wd=c.dirty||0,sdE=dm?Math.max(dm.sd[0],dm.sd[1]):0,D=PH.kD*v*v*(1-0.25*ao)*(1-0.15*sdE),drag=PH.kDrag*v*v*(1-0.1*ao)*(1-(c.tow||0))*(1-0.04*fwE-0.1*rwE+0.05*sdE)+600*(pk[0]+pk[1]+pk[2]+pk[3])*Math.min(1,v/10),Df=D*abE*(1-0.6*fwE)*(1-1.3*wd),Dr=D*(1-abE)*(1-0.55*rwE)*(1-0.7*wd);   // a flat tyre drags
+  const wd=c.dirty||0,sdE=dm?Math.max(dm.sd[0],dm.sd[1]):0,D=PH.kD*v*v*(1-0.25*ao)*(1-0.15*sdE),drag=PH.kDrag*spec.drag*v*v*(1-0.1*ao)*(1-(c.tow||0))*(1-0.04*fwE-0.1*rwE+0.05*sdE)+600*(pk[0]+pk[1]+pk[2]+pk[3])*Math.min(1,v/10),Df=D*abE*(1-0.6*fwE)*(1-1.3*wd),Dr=D*(1-abE)*(1-0.55*rwE)*(1-0.7*wd);   // a flat tyre drags
   // v13: on a banked turn the road carries cos(bank) of the weight plus BANK_F of the cornering load pressed into it (turning towards the low side)
   const gy=c.gy||0,cbk=gy?1/Math.sqrt(1+gy*gy):1,We=gy?Math.max(0.3*W,W*cbk-BANK_F*m*(c.latG||0)*gy*cbk):W;
   let Fzf=We*PH.wf+Df-m*(c.axL||0)*PH.h/PH.L;Fzf=Math.max(0.12*We,Fzf);const Fzr=Math.max(0.12*We,We+Df+Dr-Fzf);
@@ -2726,12 +2755,12 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   const edge=Math.max(c.kerbW||0,c.surf===SURF.kerb?0.5:0)*Math.min(1,v/24);
   const bump=1-edge*(0.044+0.032*Math.sin(c.prog*9.7));          // kerbs chatter the tyres (gently)
   const capF=PH.mu*S.g*sw*tg.f*bump*loadF*Fzf*(1-0.18*sF),capR=PH.mu*PH.rearMu*S.g*sw*tg.r*bump*loadR*Fzr*(1-0.18*sR);   // lateral limits (wider rear tyres)
-  const thrOn=c.thr>0.05&&c.bp<0.05,cxF=capF*PH.muX;let cxR=capR*(thrOn?PH.muT:PH.muX);                                    // braking / traction limits
+  const thrOn=c.thr>0.05&&c.bp<0.05,cxF=capF*PH.muX/tg.corner;let cxR=capR*(thrOn?PH.muT*pull:PH.muX)/tg.corner;                                    // braking / traction limits
   const vxs=Math.max(vx,1.5),af=delta-Math.atan2(vy+PH.a*r,vxs),ar=-Math.atan2(vy-PH.b*r,vxs);
   const pj=al=>Math.sin(PH.C*Math.atan(PH.B*al)),alPk=Math.tan(Math.PI/(2*PH.C))/PH.B;
   const FyF0=capF*pj(af),FyR0=capR*pj(ar),uF=Math.min(1,Math.abs(FyF0)/capF),uR=Math.min(1,Math.abs(FyR0)/capR);
   // driver demand: throttle on the rears, brakes split by bias, engine braking when both pedals are off
-  const P=PH.P0+(c.boost?PH.Pb*c.beff:0);
+  const P=PH.P0*pull+(c.boost?PH.Pb*c.beff:0);
   let Fd=c.thr*Math.min(P/Math.max(vx,3),30000),Fb=c.bp*PH.Fb;   // v12f: no flat cut off the road - grip (S.g) already limits how much drive the tyres can take
   // lift-off: engine braking + MGU-K harvest act on the rear axle only, so lifting mid-corner unloads the rear and the car tucks in
   const feT=c.thr<0.05&&c.bp<0.05&&vx>3?PH.FeR*Math.min(1,vx/20):0;c.fe=(c.fe||0)+(feT-(c.fe||0))*Math.min(1,h/0.15);let Fe=c.fe;   // the harvest torque ramps in over ~0.15 s
@@ -3036,7 +3065,8 @@ function stepAI(race,c,dt){
   // speed: the racing-line profile on the line, the (slower) centreline profile once the car is well off it (passing, defending);
   // race.gam: the share of the grip the AI uses, by difficulty and circuit (gripUse)
   const aeS=PH.kD*c.spd*c.spd/(PH.m*9.81+PH.kD*c.spd*c.spd),gU=tg.lat*(race.gam||1)*(1-1.2*(c.dirty||0)*aeS),paC=profAt(wrap(c.idx+2),gU,0.2),wl=c.rlw*Math.max(0,Math.min(1,1-(Math.abs(c.lane)-0.8)/2));const pRL=profAtRL(wrap(c.idx+2),gU);c.gU=gU;{let fr=wl<1&&c.defHold>race.t&&!c.sP&&!c.sN;if(fr)for(const o of race.cars){if(o===c||o.gone||o.pit||o.dnf)continue;const g=Math.abs(gapTo(c,o))*STEP,d=Math.abs(o.lat-c.lat);if(g<AI_OFFG&&d>1.4&&d<5.5){fr=false;break;}}const w0=fr?AI_OFFP:1;c.offK=c.offK==null?w0:c.offK+Math.max(-dt,Math.min(dt,w0-c.offK));}const pa=pRL+(paC-pRL)*(1-wl)*c.offK;
-  let tgt=pa*((c.run&&c.run.ph==='push'&&c.run.sk)||c.skill)*dmgPace(c)*(c.runF||1),lead=null,ld=1e9;   // runF: out-lap / cool-down / in-lap pace in a session
+  const carSpec=specOf(c),straightBias=1+(Math.pow(carSpec.drag,-1/3)-1)*speedMix(pa)*Math.max(0,1-Math.abs(TR.K[c.idx])*600);
+  let tgt=pa*straightBias*((c.run&&c.run.ph==='push'&&c.run.sk)||c.skill)*dmgPace(c)*(c.runF||1),lead=null,ld=1e9;   // runF: out-lap / cool-down / in-lap pace in a session
   // v12i: once it brakes for the corner, straight mode stays shut until the car is out of the zone (it reopened the next step: in the end of a zone,
   // where the braking for the corner starts, the target went up 3 % and down again every other step - the car braked and accelerated in turn)
   if(!AERO[c.idx])c.aeLk=false;else if(c.spd>tgt+1)c.aeLk=true;   // (braking for the corner itself: faster than the corner allows without straight mode)
@@ -3103,7 +3133,7 @@ function stepAI(race,c,dt){
       else tgt=Math.min(tgt,pa*0.8);}}
   if(rc.flag==='red')tgt=Math.min(tgt,pa*RED_F);   // red flag: slowly to the pit lane
   {const mul=(yl?(yl>1?0.84:0.93):1)*(c.blue?(race.sess?0.85:0.96):1)*(c.giveBack?0.85:1);if(mul<1)soft=Math.min(soft,tgt*mul);}   // yellow, blue flag, giving a place back (v12h): ease off - soft too
-  {const rl=startPh||c.ybA?Math.max(8,1.1*driveAcc(c.spd,Math.min(1,tg.trc))):8;if(c.softP!=null&&c.softP<1e8&&soft>c.softP+rl*dt)soft=c.softP+rl*dt;}c.softP=soft;   // v12i: a traffic limit lets go gradually
+  {const rl=startPh||c.ybA?Math.max(8,1.1*driveAcc(c.spd,Math.min(1,tg.trc),0,1,carSpec)):8;if(c.softP!=null&&c.softP<1e8&&soft>c.softP+rl*dt)soft=c.softP+rl*dt;}c.softP=soft;   // v12i: a traffic limit lets go gradually
   // 11-07 윤택님 「스타트 때 가운데로 쭉 가면 다 추월」: it let go at 8 m/s2 at most, below what a car pulls from low speed (~11-13), so off the line every
   // car with one ahead in its column was held to 0.8 g for 4-7 s of the first 7 (141-149 km/h at 5 s against 190 for the pole and for the player in the
   // free middle): over 334 simulated starts a player flat out down the middle gained 4.5 places by turn 1. Now it lets go as fast as the car can pull (off the start)
@@ -3126,7 +3156,7 @@ function stepAI(race,c,dt){
   if(c.fail){c.spd=Math.max(0,c.spd-(c.crash?10:5)*dt);c.braking=true;}
   else if(c.spd<tgt){const po=c.passO!=null?race.cars[c.passO]:null,atkB=!!po&&!po.gone&&!po.pit&&po!==lead&&Math.abs(po.lat-c.lat)>1.5&&gapTo(c,po)>-2&&gapTo(c,po)<20;   // v12i: and while it is alongside that car, passing it
     const wantB=!neutral&&((!!lead&&lead!==sc&&ld<30)||atkB||c.defHold>race.t)&&TR.K[c.idx]<0.002&&c.ers>(wasB?0.15:0.3);c.boost=wantB;   // (v12i: once on it stays on to 0.15 MJ - it flickered on and off at 0.3)
-    const gA=9.81*TR.G[c.idx];c.spd=Math.min(Math.min(hardT*(wantB?(c.ovt?1.045:1.025):1),soft),c.spd+Math.max(0.3-gA,driveAcc(c.spd,Math.min(1,tg.trc),wantB?PH.Pb:0,(ae===2?0.9:ae===1?0.95:1)*(1-(c.tow||0)))*(c.lf!=null&&race.t<(race.startT||0)+c.react+2.5?c.lf:1)-gA)*dt);}   // (v12i: the boost no longer takes it past the car it follows - it then had to brake back; 11-06: lf - its launch, rollLaunch)
+    const gA=9.81*TR.G[c.idx];c.spd=Math.min(Math.min(hardT*(wantB?(c.ovt?1.045:1.025):1),soft),c.spd+Math.max(0.3-gA,driveAcc(c.spd,Math.min(1,tg.trc),wantB?PH.Pb:0,(ae===2?0.9:ae===1?0.95:1)*(1-(c.tow||0)),carSpec)*(c.lf!=null&&race.t<(race.startT||0)+c.react+2.5?c.lf:1)-gA)*dt);}   // (v12i: the boost no longer takes it past the car it follows - it then had to brake back; 11-06: lf - its launch, rollLaunch)
   else if(c.spd>hardT)c.spd=Math.max(tgt,c.spd-Math.max(1,brakeAcc(c.spd,tg.brk)*(c.spd>hardT+5?1.03:K.brkA)*(c.aiLk>0?0.82:1)*(c.ofs&&c.ofs.k==='lock'&&c.ofs.ph==='go'?0.8:1)+9.81*TR.G[c.idx])*dt);   // a corner, a stopped car, a flag: brakes (closing fast on a car ahead: harder; slope included; a locked wheel brakes less)
   else{const lift=4+0.14*c.spd,dA=Math.min(brakeAcc(c.spd,tg.brk)*0.92,Math.max(lift,needA*1.15));if(dA>lift+3)c.braking=true;   // v12i: traffic only: lift off (drag and engine braking, ~1.6 g at 300 km/h),
     c.spd=Math.max(tgt,c.spd-Math.max(0.5,dA+9.81*TR.G[c.idx])*dt);}
