@@ -8442,8 +8442,8 @@ const garageCareer=gaRead(GARKEY,{round:0,tier:0,rep:0,credits:0,levels:[0,0,0],
 const gaPrefs=gaRead(PREFKEY,{radio:true,eco:false,scale:100,lift:0,inset:0});
 const gaTeam=()=>teamsPath[garageCareer.tier],gaRival=()=>teamsPath[(garageCareer.tier+1)%teamsPath.length];
 const gaBtn=(id,t,extra='')=>'<button id="'+id+'" '+extra+'>'+t+'</button>';
-function gaSave(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{$('gaStatus').textContent='저장 공간이 부족해요. 백업을 확인하세요.';return false}}
-function gaClose(){cancelAnimationFrame(gaFrame);$('garage').hidden=true;}
+function gaSave(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{if($('gaStatus'))$('gaStatus').textContent='저장 공간이 부족해요. 백업을 확인하세요.';return false}}
+function gaClose(){cancelAnimationFrame(gaFrame);$('garage').hidden=true;$('garage').replaceChildren();}
 let gaFrame=0;
 function gaOpen(page='career'){
   cancelAnimationFrame(gaFrame);
@@ -8555,10 +8555,13 @@ function gaReplay(){
 }
 function gaControls(){
   const g=gaPrefs;
+  const pad=$('steerPad');
+  pad.style.transformOrigin='bottom left';pad.style.scale=String(g.scale/100);
+  pad.style.translate=g.inset+'px '+(-g.lift)+'px';
   for(const el of document.querySelectorAll('#pedals .pedal,#miniBtns,#btnSteer')){
     el.style.transformOrigin=(el.id==='miniBtns'?'right':el.id==='btnSteer'?'left':'center')+' bottom';
     el.style.scale=String(g.scale/100);
-    el.style.translate=(el.id==='miniBtns'?-g.inset:el.id==='btnSteer'?g.inset:0)+'px '+(-g.lift)+'px';
+    el.style.translate=(el.id==='miniBtns'?-g.inset:el.id==='btnSteer'?g.inset:el.dataset.k==='brake'&&pedPos==='split'?0:-g.inset)+'px '+(-g.lift)+'px';
   }
   if(isTouch&&race)layoutTouchHUD();
 }
@@ -8606,7 +8609,30 @@ function gaBackup(){
 
 $('gaRec').onclick=()=>gaOpen('analysis');
 addEventListener('keydown',e=>{if(!$('garage').hidden){e.stopImmediatePropagation();if(e.key==='Escape')gaClose()}},true);
-function setupRace(mode,o){o=o||{};mDraw=40;podiumEnd(false);meshes.forEach(m=>scene.remove(m.root));resetSkids();if(WORLD&&WORLD.crew)WORLD.crew.ready=false;clearDebris();
+// Release only race-owned buffers. KIT retains reusable car bodies, liveries and wheel materials.
+function releaseGrid(){
+  const owned=new Set();
+  if(SW){
+    SW.col.traverse(obj=>{
+      if(obj.geometry)owned.add(obj.geometry);
+      if(obj.material&&obj.material!==KIT.carbonM)owned.add(obj.material);
+      if(obj.isInstancedMesh&&obj.dispose)owned.add(obj);
+    });
+    owned.add(SW.dt);
+    for(const arm of SW.arms){owned.add(arm.geometry);owned.add(arm.material)}
+  }
+  if(MIR){
+    for(const face of MIR.faces)if(face.geometry)owned.add(face.geometry);
+    MIR.faces=[];MIR.heavy=null;
+    for(const k of ['hide','lodS','mh'])if(MIR[k])MIR[k].length=0;
+  }
+  for(const m of meshes){
+    scene.remove(m.root);
+    for(const mat of [m.rlM,m.wingLED,m.latM])if(mat)owned.add(mat);
+  }
+  for(const obj of owned)obj.dispose();
+}
+function setupRace(mode,o){o=o||{};mDraw=40;podiumEnd(false);releaseGrid();resetSkids();if(WORLD&&WORLD.crew)WORLD.crew.ready=false;clearDebris();
   const opts={weather,rainInt,incidents,damage:damageMode,aeroAuto:aeroMode==='auto',assist:isTouch&&assistMode==='off'?'offTouch':assistMode,formation:mode==='race'&&formOn,gridOrder:o.gridOrder,skills:o.skills};
   if(mode==='quali'||mode==='practice')race=makeSession(teamSel,mode,diff,sens,null,Object.assign(opts,{comp:startComp}));
   else race=makeRace(o.career?gaTeam():teamSel,laps,diff,sens,startComp,null,opts);
@@ -9459,7 +9485,7 @@ const STEER_EXPO=0.25;   // 11-01 윤택님 「드래그 더 민감하게」: 0.
 const steerCurve=a=>{const s=a<0?-1:1,x=Math.abs(a);return s*((1-STEER_EXPO)*x+STEER_EXPO*x*x*x);};
 {let pid=null,x0=0,raw=0;const z=$('steerZone'),knob=$('steerKnob'),pad=$('steerPad');
  const setK=a=>{knob.style.transform='translateX('+(a*TOUCH_KT).toFixed(1)+'px)';};   // (v12g: the pad is narrower on small screens)
- const W=()=>Math.min(115,VW()*0.12);   // finger travel to full lock (px); 11-01: was min(130, 14 % of the width)
+ const W=()=>Math.min(115,VW()*.12)*(gaPrefs.scale/100)*(1.12-.04*sens);   // finger travel to full lock (px); 11-01: was min(130, 14 % of the width)
  // 11-01: a new finger always takes over and carries on from the current lock (the zone used to ignore every touch while it still
  // thought an earlier finger was down - one lost pointerup and the steering went deaf)
  z.addEventListener('pointerdown',e=>{pid=e.pointerId;x0=ptX(e)-raw*W();z.setPointerCapture(pid);e.preventDefault();});
@@ -9468,7 +9494,8 @@ const steerCurve=a=>{const s=a<0?-1:1,x=Math.abs(a);return s*((1-STEER_EXPO)*x+S
  // still full lock at the same distance. The knob keeps following the finger 1:1 so it does not feel disconnected.
  z.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;
    raw=Math.max(-1,Math.min(1,(ptX(e)-x0)/W()));const dz=(sens<=2?1.8:0.85)/W();dragAxis=steerCurve(Math.sign(raw)*Math.max(0,(Math.abs(raw)-dz)/(1-dz)));setK(raw);});
- const end=e=>{if(e.pointerId!==pid)return;pid=null;raw=0;dragAxis=0;setK(0);};['pointerup','pointercancel','lostpointercapture'].forEach(t=>z.addEventListener(t,end));}
+ const end=e=>{if(e.pointerId!==pid)return;pid=null;raw=0;dragAxis=0;setK(0);};
+ addEventListener('blur',()=>end({pointerId:pid}));['pointerup','pointercancel','lostpointercapture'].forEach(t=>z.addEventListener(t,end));}
 // 10-31: held while any finger is on it (a second finger lifting no longer lets go of the pedal)
 function holdBtn(el,on,off){const ids=new Set();el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);ids.add(e.pointerId);el.classList.add('on');on();});
   const up=e=>{ids.delete(e.pointerId);if(ids.size)return;el.classList.remove('on');off();};['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,up));}
@@ -9699,7 +9726,7 @@ function layoutTouchHUD(){if(!isTouch)return;
   // v13e: pedals on both sides with drag / button steering - the brake sits just right of the steering control (tilt: both corners, by CSS)
   {const sp=pedPos==='split'&&steerMode!=='tilt';
    BC.toggle('ck-cam',!port&&camM()==='cockpit');
-   document.body.style.setProperty('--gaPad',Math.round(W*.5-H*.313-22-92*gaPrefs.scale/100)+'px');
+   document.body.style.setProperty('--gaPad',Math.round((W*.5-H*.313-22-gaPrefs.inset)*100/gaPrefs.scale-92)+'px');
    if(BC.contains('ped-split')!==sp)BC.toggle('ped-split',sp);
    if(sp){let sc=null;for(const id of['steerPad','btnSteer']){const e=$(id);if(vis(e)){sc=R(e);break;}}document.body.style.setProperty('--brkL',Math.round((sc?sc.right:sa.l+8)+12)+'px');}}
   const peds=[...document.querySelectorAll('#pedals .pedal')].filter(vis).map(R),rP=peds.filter(b=>b.left+b.width/2>W/2),lP=peds.filter(b=>b.left+b.width/2<=W/2);
