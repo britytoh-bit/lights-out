@@ -6633,8 +6633,8 @@ function buildCarGeometry(){
    const g=new THREE.ExtrudeGeometry(sh,{depth:0.03,bevelEnabled:false});g.rotateX(Math.PI/2);g.translate(0,0.085,0);carbon.push(g);}
   for(const s of[-1,1])carbon.push(plate([[0.8,0.055],[-1.08,0.055],[-1.08,0.12],[0.2,0.1],[0.8,0.085]],0.012).translate(0,0,s*0.78));
   for(const s of[-1,1])for(const [z,hh,x0] of[[0.6,0.3,1.3],[0.68,0.26,1.26],[0.76,0.21,1.2]]){const g=plate([[x0,0.09],[0.88,0.09],[0.84,hh-0.05],[0.95,hh],[x0-0.05,hh*0.72]],0.01);g.rotateY(-s*0.07);g.translate(0,0,s*z);carbon.push(g);}   // 2026 floor boards
-  for(const z of[-0.48,-0.24,0,0.24,0.48])carbon.push(plate([[-1.6,0.06],[-2.14,0.06],[-2.14,0.3],[-1.6,0.1]],0.012).translate(0,0,z));
-  carbon.push(plate([[-1.62,0.1],[-2.14,0.3],[-2.14,0.32],[-1.62,0.12]],1.02));   // diffuser roof
+  for(const z of[-0.48,-0.24,0,0.24,0.48])carbon.push(plate([[-1.6,0.06],[-1.89,0.085],[-1.89,0.15],[-1.6,0.1]],0.012).translate(0,0,z));
+  carbon.push(plate([[-1.62,0.1],[-1.89,0.15],[-1.89,0.16],[-1.62,0.12]],1.02));   // diffuser roof
   // front wing: swept mainplane and twin moving flaps (the active flap is a separate group), endplates, nose pylons
   // (built as two halves so each side can bend or break off on its own)
   const fwing={};
@@ -7362,17 +7362,9 @@ function rearAssembly(kit){
     alloy.push(shaft(-1.6,.36,sd*.372,.024,.472),shaft(-1.6,.36,sd*.214,.064,.109));
     for(let j=0;j<4;j++)carbon.push(shaft(-1.6,.36,sd*(.268+j*.017),.051-.004*j,.011));
     carbon.push(wingRod([-2.09,.45,sd*.101],[-1.63,.44,sd*.584],.035,.014));
-    // Tapered diffuser roof and vertical fences. The tunnels remain open at the rear.
-    for(const z of [.114,.292,.477,.545]){
-      carbon.push(plate([[-1.49,.069],[-1.49,.107],[-1.92,.207],[-2.236,.241],[-2.236,.098],[-2.12,.077]],.009).translate(0,0,sd*z));
-    }
-    // Twin carbon braces above the diffuser, joined into the existing tail mesh.
-    carbon.push(wingRod([-2.14,.41,sd*.092],[-2.18,.248,sd*.48],.028,.018),
-      wingRod([-2.16,.466,sd*.11],[-1.63,.44,sd*.584],.037,.015));
-    carbon.push(box(.69,.021,.456,0,0,0).rotateZ(-.214).translate(-1.9,.173,sd*.325));
-    shadow.push(box(.029,.086,.421,-1.75,.105,sd*.328));
-    alloy.push(box(.018,.009,.438,-2.231,.246,sd*.331));
-    for(const z of [.107,.487])alloy.push(new THREE.SphereGeometry(.009,6,4).translate(-2.245,.222,sd*z));
+    // The undertray ends inside the tyre envelope. Leave the ground shadow to the car.
+    carbon.push(plate([[-1.49,.091],[-1.83,.136],[-1.83,.148],[-1.49,.104]],.21).translate(0,0,sd*.194));
+    for(const z of [.225])carbon.push(plate([[-1.52,.086],[-1.83,.093],[-1.83,.136],[-1.52,.10]],.009).translate(0,0,sd*z));
   }
   for(const [group,col] of [[carbon,0x090d14],[alloy,0x373e49],[bronze,0x534b4d],[shadow,0x020306]]){
     const color=new THREE.Color(col).convertSRGBToLinear();
@@ -7606,7 +7598,7 @@ function buildSteeringWheel(kit,c){
     const a=(i-0.5)*0.9,t=add(tickG,tickM,face-0.0098,y+0.0055*Math.cos(a),z+0.0055*Math.sin(a));t.rotation.x=a;});
   add(mergeGeosC(rrs),std({vertexColors:true,roughness:0.4}),0,0,0);
   const arms=[];
-  {const gloveM=new THREE.MeshStandardMaterial({color:0x070e21,roughness:0.87}),cuffM=new THREE.MeshStandardMaterial({color:0x04070d,roughness:0.87}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
+  {const gloveM=new THREE.MeshStandardMaterial({color:0x030716,side:THREE.DoubleSide,roughness:0.93}),cuffM=new THREE.MeshStandardMaterial({color:0x02040a,side:THREE.DoubleSide,roughness:0.87}),suitM=new THREE.MeshStandardMaterial({color:new THREE.Color(tm.p).convertSRGBToLinear().multiplyScalar(0.8),roughness:0.8});
    // v15: gloves that hold the grips (they were two blobs): four fingers curl round the outside of the grip to the back, where the
    // paddles are; the thumb lies along the front of the faceplate by the top buttons; the back of the hand runs into the cuff (team
    // colour). Built round the grip's own axis and tilt, all in the wheel group g, so they turn with the wheel. One mesh for both hands.
@@ -7617,21 +7609,34 @@ function buildSteeringWheel(kit,c){
        const f=new THREE.TorusGeometry(Rm,tb,6,10,a1-a0).rotateX(Math.PI/2).rotateY(s>0?-a0:a1).scale(Rx/Rm,1,Rz/Rm).translate(0,y,0);
        const at=(t,r)=>new THREE.SphereGeometry(r,8,6).translate(Rx*Math.cos(t),y,s*Rz*Math.sin(t));
        hd.push(T(f),T(at(a0,tb)),T(at(1.66,tb*1.18)));});
-     hd.push(T(el(0.017,0.03,0.019,-0.036,0.004,0.004,0)));   // the ball of the thumb on the driver's side of the grip
-     // The thumb bends around the inner shoulder, separate from the index finger.
-     const tube=(pts,r,n=12)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new THREE.Vector3(x,y,s*z))),n,r,9,false);
-     const th=[[-.047,.008,.014],[-.044,.018,-.005],[-.04,.026,-.02],[-.036,.031,-.029],[-.032,.035,-.036]];
-     hd.push(T(tube(th,.0115)),T(el(.013,.012,.012,-.032,.035,-.036,0)));
-     hd.push(T(el(.049,.038,.022,-.038,-.001,.028,s*.12)));
-     pads.push(T(el(.034,.028,.012,-.043,.001,.042,s*.16)));
-     seams.push(T(tube([[-.061,.026,.027],[-.049,.028,.003],[-.044,.035,-.015],[-.04,.04,-.026],[-.034,.045,-.035]],.00115)));
-     for(let j=0;j<4;j++){
-       const y=.025-j*.017;
-       pads.push(T(el(.016,.0075,.009,-.013,y,.033,0)));
-       seams.push(T(tube([[-.027,y-.006,.042],[-.013,y-.006,.04],[.004,y-.006,.032]],.00065,6)));
-     }
-     const band=(r,h,x,mat)=>{const m=add(new THREE.CylinderGeometry(r,r+.001,h,24),mat,x,-.02,s*.17);m.rotation.z=Math.PI/2;m.rotation.y=s*.35;};
-     band(.038,.043,-.095,cuffM);band(.039,.0025,-.104,accM);band(.0388,.001,-.099,accM);
+     // Elliptical sections in millimetres follow the wrist, metacarpals and thumb.
+     const shell=(sections,thumb=false)=>{
+       const pos=[],ix=[],n=16;
+       sections.forEach(([x,y,z,h,w,lean=0],i)=>{
+         for(let j=0;j<n;j++){
+           const t=j*Math.PI*2/n,u=Math.cos(t),v=Math.sin(t),a=i*n+j,b=i*n+(j+1)%n;
+           const X=x+(thumb?w*v:0),Y=y+h*u+lean*v,Z=z+(thumb?0:w*v);
+           pos.push(X*.001,Y*.001,s*Z*.001);
+           if(i)ix.push(a-n,b-n,b,b,a,a-n);
+         }
+       });
+       if(s<0)ix.reverse();
+       const geo=new THREE.BufferGeometry();
+       geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(ix);
+       geo.computeVertexNormals();return T(geo);
+     };
+     hd.push(shell([[-105,-18,25,29,31],[-84,-17,24,30,30],[-67,-14,20,34,32,4],
+       [-51,-9,17,36,34,6],[-36,-5,15,37,35,6],[-24,-3,22,36,27,4],[-12,0,28,33,16],[-3,1,31,29,7],[1,2,31,0,0]]));
+     hd.push(shell([[-44,-7,19,24,17],[-43,-4,5,23,18],[-43,1,-8,24,19],
+       [-41,5,-18,19,16],[-40,10,-23,17,15],[-38,16,-28,15,13],[-36,18,-32,14,12],[-35,18,-36,12,10],[-35,18,-39,9,8],[-35,18,-41,5,5],[-35,18,-42,0,0]],true));
+     const stitch=(pts,r)=>T(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new THREE.Vector3(x*.001,y*.001,s*z*.001))),12,r,6,false));
+     pads.push(stitch([[-76,7,31],[-58,17,26],[-39,24,20],[-24,26,23]],.007),
+       stitch([[-59,-12,-4],[-58,-4,-13],[-55,6,-21],[-50,17,-30],[-45,21,-36]],.0009));
+     seams.push(stitch([[-82,10,23],[-62,20,16],[-39,30,15],[-24,31,20]],.00085),
+       stitch([[-79,8,36],[-60,15,41],[-41,23,42],[-27,24,40]],.00085));
+     for(let j=0;j<4;j++)pads.push(T(el(.015,.007,.009,-.009,.025-j*.017,.035,0)));
+     pads.push(shell([[-118,-20,29,0,0],[-119,-20,29,34,34],[-103,-19,26,35,35],[-85,-16,23,32,32],[-79,-15,22,30,31]]));
+     seams.push(shell([[-100,-19,26,35,36],[-97,-18,25,35,36]]));
      const ag=new THREE.CylinderGeometry(0.034,0.044,1,14);ag.translate(0,0.5,0);const am=new THREE.Mesh(ag,suitM);am.userData.s=s;arms.push(am);}
    g.add(new THREE.Mesh(mergeGeos(hd),gloveM),new THREE.Mesh(mergeGeos(pads),cuffM),new THREE.Mesh(mergeGeos(seams),accM));}
   col.position.set(0.1,isTouch?0.63:0.66,0);col.scale.setScalar(0.8);col.rotation.z=-0.28;   // phones: a little lower, under the speed panel
