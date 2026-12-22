@@ -7258,6 +7258,14 @@ function rearAssembly(kit){
   alloy.push(new THREE.SphereGeometry(1,14,9).scale(.348,.187,.193).translate(-1.73,.391,0));
   for(let j=0;j<5;j++)alloy.push(box(.014,.188,.344,-1.93+.081*j,.387,0));
   bronze.push(pipe(-2.013,.566,.069,.419),bead(-2.159,.566,.07,.006));
+  const shield=new THREE.CylinderGeometry(.094,.128,.25,18,1,true,0,Math.PI);
+  carbon.push(shield.rotateZ(Math.PI/2).translate(-2.006,.552,0));
+  for(let j=0;j<4;j++)alloy.push(bead(-2.145+.027*j,.566,.071,.0022));
+  carbon.push(new THREE.CylinderGeometry(.081,.096,.16,20,1,true).rotateZ(Math.PI/2).translate(-2.047,.566,0));
+  for(const sd of [-1,1]){
+    carbon.push(plate([[-2.205,.316],[-2.105,.482],[-1.94,.525],[-1.52,.598],[-1.58,.42],[-1.91,.274]],.036).translate(0,0,.129*sd));
+    for(let j=0;j<3;j++)alloy.push(box(.008,.009,.028,-2.218,.272+j*.03,.099*sd));
+  }
   alloy.push(bead(-2.221,.566,.069,.006),bead(-2.082,.566,.07,.004));
   shadow.push(new THREE.CircleGeometry(.065,24).rotateY(-Math.PI/2).translate(-2.207,.566,0));
   for(const sd of [-1,1]){
@@ -7273,7 +7281,7 @@ function rearAssembly(kit){
     alloy.push(box(.018,.009,.438,-2.231,.246,sd*.331));
     for(const z of [.107,.487])alloy.push(new THREE.SphereGeometry(.009,6,4).translate(-2.245,.222,sd*z));
   }
-  for(const [group,col] of [[carbon,0x141721],[alloy,0x676b76],[bronze,0x906444],[shadow,0x020306]]){
+  for(const [group,col] of [[carbon,0x141721],[alloy,0x525965],[bronze,0x534b4d],[shadow,0x020306]]){
     const color=new THREE.Color(col).convertSRGBToLinear();
     for(const geo of group){
       const n=geo.attributes.position.count,c=new Float32Array(3*n);
@@ -7328,6 +7336,36 @@ function teamShape(kit,ti){
   };
   if(Q){
     for(const key of ['paint','far_paint','black','generic'])Q[key]=form(src[key],shell);
+    // Form a recessed duct with a rounded perimeter. The four stations
+    // run from the sidepod skin over the rolled rim to the radiator.
+    const [half,deep,lean,exposure]=[
+      [.137,.067,.028,.048],[.166,.056,.058,.041],[.142,.046,.077,.069],
+      [.157,.063,-.014,.033],[.178,.084,.016,.049],[.167,.077,.041,.032],
+      [.149,.053,-.035,.058],[.088,.109,.008,.084],[.154,.071,.05,.024],
+      [.17,.047,.064,.074],[.142,.076,.019,.035]
+    ][ti];
+    const ducts=[src.pylon],rim=[],inner=[];
+    for(const sd of [-1,1]){
+      const pt=(j,level)=>{
+        const theta=j*Math.PI/10,sq=v=>Math.sign(v)*Math.pow(Math.abs(v),.54);
+        const [k,back]=[[1.12,.129],[1,0],[.87,.007],[.77,.098]][level];
+        const u=sq(Math.cos(theta)),v=sq(Math.sin(theta));
+        const z=.415+u*half*k,y=.456+deep*v*k+lean*u*.5;
+        return [.852-(z-.27)*.71+exposure+v*.036-back,y,sd*z];
+      };
+      for(let j=0;j<20;j++)for(let k=0;k<3;k++){
+        const a=pt(j,k),b=pt(j+1,k),c=pt(j+1,k+1),d=pt(j,k+1);
+        const list=k===1?rim:inner;
+        if(sd>0)list.push(...a,...b,...c,...a,...c,...d);
+        else list.push(...a,...c,...b,...a,...d,...c);
+      }
+    }
+    const triangles=arr=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();return g;};
+    ducts.push(triangles(inner));
+
+    // Reuse the kit's carbon material so the lips follow the same visibility
+    // changes as the pylon; do not create a separate draw call per inlet.
+    Q.pylon=mergeGeos([...ducts,triangles(rim)]);
   }else for(const key of ['paint','pods','podL','podR'])G[key]=form(G[key],shell);
   const front=(p,i,x,y,z)=>{
     const t=ramp(Math.abs(z),.54,.82);
