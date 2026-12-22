@@ -1493,7 +1493,7 @@ body.touch #miniBtns :is(#mPit,#mErs):is(.on,:active,[aria-pressed=true]){backgr
 #garage .teal{color:#73eed8}#garage .gaRow button{flex:1}
 #garage input[type=range]{accent-color:#70eed9;width:100%;touch-action:none}
 #garage label{display:block;margin:6px 0}
-#garage canvas{width:100%;height:clamp(118px,42vh,360px);display:block;border-radius:7px;background:#111824}
+#garage canvas{width:100%;height:clamp(126px,calc(100% - 82px),440px);display:block;border-radius:7px;background:#111824}
 #garage table :is(th,td){white-space:nowrap;width:25%;height:auto}
 body.touch.ped-split.ck-cam.ph-land #steerPad{width:clamp(142px,calc(var(--gaPad,240px) - var(--sal,0px)),258px)}
 #garage table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
@@ -1506,7 +1506,7 @@ body.touch.ped-split.ck-cam.ph-land #steerPad{width:clamp(142px,calc(var(--gaPad
 #result #gaRec{font-size:13px;padding:6px 10px;min-height:40px;border:1px solid #8ee4e3;color:#8ee4e3}
 @media(max-width:720px),(max-height:376px){#garage h2{font-size:17px}#garage button{padding:5px 9px;font-size:13px}#garage .gaTile{padding:8px}#garage .gaRow{gap:5px}#garage strong{font-size:19px}}
 
-#garage #gaSeek{flex:3;min-width:0}
+#garage #gaPage #gaFilm+.gaRow button{flex:0 0 auto;min-width:48px;white-space:nowrap}#garage #gaSeek{flex:3;min-width:0}
 #garage #gaPage .gaRow #gaPrev,#garage #gaPage .gaRow #gaNext{flex:0 0 auto}
 </style>
 <script>
@@ -8488,10 +8488,10 @@ const gaPrefs=gaRead(PREFKEY,{radio:true,eco:false,scale:100,lift:0,inset:0});
 const gaTeam=()=>teamsPath[garageCareer.tier],gaRival=()=>teamsPath[(garageCareer.tier+1)%teamsPath.length];
 const gaBtn=(id,t,extra='')=>'<button id="'+id+'" '+extra+'>'+t+'</button>';
 function gaSave(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{if($('gaStatus'))$('gaStatus').textContent='저장 공간이 부족해요. 백업을 확인하세요.';return false}}
-function gaClose(){cancelAnimationFrame(gaFrame);$('garage').hidden=true;$('garage').replaceChildren();}
+function gaClose(){endFilm();$('garage').hidden=true;$('garage').replaceChildren();}
 let gaFrame=0;
 function gaOpen(page='career'){
-  cancelAnimationFrame(gaFrame);
+  endFilm();
   const panel=$('garage'),r=state==='done',tabs=r?['analysis','replay']:['career','options','backup'];
   panel.hidden=false;
   panel.innerHTML='<header><h2>'+(r?'경기 기록':'드라이버 센터')+'</h2><nav>'+tabs.map(k=>gaBtn('ga'+k,({career:'커리어',options:'모바일',backup:'백업',analysis:'분석',replay:'리플레이'})[k],'aria-pressed="'+(page===k)+'"')).join('')+'</nav>'+gaBtn('gaClose','닫기')+'</header><section id="gaPage"></section><footer id="gaStatus" role="status"></footer>';
@@ -8523,23 +8523,37 @@ function gaFinish(r,order){
   r.gaScored=(win?'라이벌 승리':'라이벌 패배')+'　+'+cr+' CR'+(gaSave(GARKEY,c)?'':' · 저장 실패');
 }
 // 8 Hz positions in bounded chunks. Render only on the post-race screen.
+const filmComp=['S','M','H','I','W'];
+function filmBits(c){
+  const speed=Math.abs(c.spd),wear=avgWear(c);
+  const steer=c.isP&&!c.pit&&c.delta!=null?c.delta:Math.atan(PH.L*(c.latG||0)/Math.max(16,speed*speed))+.03*(c.st||0);
+  const d=c.dmg||{};
+  return (c.braking?1:0)|(c.pit?2:0)|(speed>14?4:0)|
+    ((100+Math.round(100*Math.max(-1,Math.min(1,steer/.36))))<<3)|
+    (filmComp.indexOf(c.ty.comp)<<11)|((wear>.69?2:wear>.29?1:0)<<14)|
+    (d.fp>=1?65536:0)|(d.fn>=1?131072:0)|(d.rw>=1?262144:0);
+}
 function gaTick(r){
   if(state!=='race'||r.sess||r.form||TUT||r.player.fin!=null||r.t<=0)return;
   const p=r.player,m=r.logbook||(r.logbook={blocks:[],count:0,next:0,marks:[],radio:12,rank:0});
   if(r.t<m.next)return;m.next=r.t+.12;
-  const n=r.cars.length,stride=n*3+5,i=m.count;
-  if(i>=20000)return;
+  const n=r.cars.length,stride=n*6+5,i=m.count;let ahead=null;
+  if(i<20000){
   if(i%256===0)m.blocks.push(new Float32Array(256*stride));
   const b=m.blocks[i>>8],k=(i%256)*stride;
   b[k]=r.t;b[k+1]=p.spd*3.6;b[k+2]=p.idx;b[k+3]=p.thr;b[k+4]=p.bp;
-  let pos=1,ahead=null;
+  let pos=1;
   for(let j=0;j<n;j++){
-    const c=r.cars[j],z=k+5+j*3;b[z]=c.gone?NaN:c.x;b[z+1]=c.z;b[z+2]=c.a;
+    const c=r.cars[j],z=k+5+j*6;
+    b[z]=(c.gone||c.inGarage)&&!c.isP?NaN:c.x;b[z+1]=c.z;b[z+2]=c.a;
+    b[z+3]=c.idx;b[z+4]=filmBits(c);
+    b[z+5]=c.prog*STEP;
     if(!c.gone&&c.prog>p.prog){pos++;if(!ahead||ahead.prog>c.prog)ahead=c}
   }
   m.count++;
   if(m.rank&&pos<m.rank&&!p.pit&&r.t>3&&m.marks.length<100)m.marks.push([i,'P'+pos+' 진입']);
   m.rank=pos;
+  }
   if(gaPrefs.radio&&r.t>m.radio&&!p.pit&&r.rc.flag==='green'&&toastT<=0){
     const a=pitAdvice(r,p);let msg='';
     if(!COMP[p.ty.comp].wet&&WET>.27)msg=WET>.76?'물 고임 · 풀 웻 추천':'노면이 젖었어요 · 인터 추천';
@@ -8557,19 +8571,117 @@ function gaAnalysis(){
   const row=(label,a)=>'<tr><td>'+label+'</td>'+[0,1,2].map(i=>'<td>'+f(a?.[i])+'</td>').join('')+'</tr>';
   $('gaPage').innerHTML='<div class="gaGrid"><div class="gaTile"><small>'+TRK.name+' · 내 최고 랩</small><strong>'+fmt(p.best)+'</strong>　'+(race.gaScored||'')+'</div><div class="gaTile"><small>팀 동료 '+mate.code+' · 최고 랩</small><strong>'+fmt(mate.best)+'</strong>　'+(race.rival?'라이벌 '+race.rival.code+' P'+(ranking(race).indexOf(race.rival)+1):'')+'</div></div><table><tr><th>구간 기록 (초)</th><th>S1</th><th>S2</th><th>S3</th></tr>'+row('내 최고',p.sec?.best)+row(mate.code,mate.sec?.best)+lapLog.map(l=>row(l.n+'랩'+(l.inv?' · 무효':''),l.s)).join('')+'</table>';
 }
+// Replay shares the WebGL scene. Save display state once. Never advance physics here.
+let filmRestore=null;
+function endFilm(){
+  cancelAnimationFrame(gaFrame);
+  if(filmRestore){filmRestore();filmRestore=null}
+}
+function filmRig(){
+  const restore=[],rig=new THREE.PerspectiveCamera(39,1,.12,760),dummy=new THREE.Object3D();
+  const visibility=o=>{if(o){const v=o.visible;restore.push(()=>o.visible=v)}};
+  const transform=o=>{if(!o)return;const p=o.position.clone(),q=o.quaternion.clone();
+    restore.push(()=>{o.position.copy(p);o.quaternion.copy(q)})};
+  const hide=o=>{if(o){visibility(o);o.visible=false}};
+  for(const obj of [WORLD.rlFull,WORLD.rlCorn,SCM?.root,SW?.g,SMK?.pts,SPR?.pts,SPK?.pts,RAIN?.L,SKID?.im])hide(obj);
+  for(const arm of SW?.arms||[])hide(arm);
+  for(const o of WORLD.crew?.ims||[])hide(o);
+  transform(WORLD.sky);
+  if(WORLD.waveClock){const t=WORLD.waveClock.value;restore.push(()=>WORLD.waveClock.value=t)}
+  const b=WORLD.blobs;
+  if(b){const array=b.instanceMatrix.array.slice(),count=b.count;
+    restore.push(()=>{b.count=count;b.instanceMatrix.array.set(array);b.instanceMatrix.needsUpdate=true})}
+  const cars=meshes.map((m,k)=>{
+    m.root.traverse(visibility);transform(m.root);transform(m.body);
+    for(const o of [...m.fronts,...m.uprights,...m.wheels,...m.fw,m.rw])transform(o);
+    for(const o of [...m.rings,...m.tyres]){const mat=o.material;restore.push(()=>o.material=mat)}
+    for(const o of [...m.fw,m.rw])o.rotation.set(0,0,0);
+    const r=m.rlM.color.clone(),w=m.wingLED.color.clone();
+    restore.push(()=>{m.rlM.color.copy(r);m.wingLED.color.copy(w)});
+    m.helmet.visible=true;if(m.tcPod)m.tcPod.visible=true;
+    for(const o of [m.strut,m.halo])if(o){o.n.visible=true;o.g.visible=false}
+    m.rlG.visible=false;
+    return {m,k,pose:{},v:{},level:-1}
+  });
+  const sh=renderer.shadowMap,was=sh.enabled,dirty=sh.needsUpdate;
+  filmRestore=()=>{for(const fn of restore)fn();sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};
+  sh.enabled=false;
+  return (ctx,read,base,angle,pl,mode)=>{
+    const px=read(5+pl*6),pz=read(6+pl*6),a=angle(7+pl*6),idx=base(8+pl*6);
+    const cs=Math.cos(a),sn=Math.sin(a);
+    if(!Number.isFinite(px+pz+a))return;
+    const pit=!!(base(9+pl*6)&2);
+    const floor=roadSurfY(px,pz,idx)+(pit?pitDepXZ(px,pz,idx):0);
+    const aerial=mode===1&&!pit;
+    if(aerial){
+      // Fixed bank-side positions pan through a segment, cutting as the car leaves it.
+      const span=Math.max(1,Math.round(64/STEP)),q=wrap(Math.floor(idx/span)*span+Math.round(.61*span));
+      const u=T[q],side=(Math.floor(idx/span)%2?1:-1)*Math.max(3,TR.HW[q]-.8);
+      const ex=P[q][0]-u[1]*side,ez=P[q][1]+u[0]*side;
+      rig.position.set(ex,roadSurfY(ex,ez,q)+5.4,ez);
+      rig.lookAt(px,floor+.55,pz);
+      rig.fov=Math.max(17,Math.min(48,650/Math.max(10,Math.hypot(ex-px,ez-pz))));
+    }else{
+      rig.position.set(px-cs*6.9,floor+1.85-6.9*slopeAlong(idx,a),pz-sn*6.9);
+      rig.lookAt(px+cs*3.4,floor+.6,pz+sn*3.4);rig.fov=34;
+    }
+    const canvas=ctx.canvas,screen=renderer.domElement;
+    rig.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);rig.updateProjectionMatrix();
+    if(WORLD.sky)WORLD.sky.position.copy(rig.position);
+    for(const e of cars){
+      const {m,k,v,pose}=e,j=5+6*k;
+      v.x=read(j);v.z=read(j+1);v.a=angle(j+2);v.idx=base(j+3);
+      const flags=base(j+4);v.pit=!!(flags&2);
+      const d=Math.hypot(v.x-px,v.z-pz);
+      m.root.visible=Number.isFinite(d)&&d<180;
+      if(!m.root.visible){if(b){dummy.scale.setScalar(.001);dummy.updateMatrix();b.setMatrixAt(k,dummy.matrix)}continue}
+      carPose(v,pose);m.root.position.set(v.x,pose.py,v.z);m.root.rotation.set(pose.pr,-v.a,pose.pp,'YZX');
+      m.body.position.y=-.012;m.body.rotation.set(0,0,(flags&1)?-.012:0);
+      if(b){dummy.position.set(v.x,pose.py-.02,v.z);dummy.quaternion.copy(m.root.quaternion);dummy.scale.setScalar(1);dummy.updateMatrix();b.setMatrixAt(k,dummy.matrix)}
+      const lv=k===pl||d<15?0:d<38?1:2;
+      if(lv!==e.level){e.level=lv;
+        for(const o of m.lod1)o.visible=lv<1;for(const o of m.lod2)o.visible=lv<2;for(const o of m.lod3)o.visible=true;
+        if(m.px)pxFar(m,lv>=1,false)
+      }
+      for(const o of m.wheels)o.rotation.z=-read(j+5)/.36;
+      const steer=-.36*(((flags>>3)&255)-100)/100;
+      for(const o of m.fronts)o.rotation.y=steer;
+      for(const o of m.uprights)o.rotation.y=steer;
+      if(flags!==e.flags){
+        const compound=filmComp[(flags>>11)&7],fast=!!(flags&4);
+        for(const o of m.rings)o.material=(fast?KIT.decalBlur:KIT.decal)[compound];
+        for(const o of m.tyres)o.material=KIT.tyreMat(compound,fast,(flags>>14)&3);
+        for(const fw of m.fw){fw.visible=!(flags&(fw.sd>0?65536:131072));fw.ep.visible=fw.visible}
+        m.rw.visible=!(flags&262144);
+        e.flags=flags;
+      }
+      m.rlM.color.setHex(flags&1?0xff1307:0x220000);m.wingLED.color.copy(m.rlM.color);
+    }
+    if(b){b.count=cars.length;b.instanceMatrix.needsUpdate=true}
+    if(WORLD.waveClock)WORLD.waveClock.value=read(0);
+    renderer.render(scene,rig);ctx.drawImage(screen,0,0,canvas.width,canvas.height);
+  };
+}
 function gaReplay(){
-  const m=race.logbook,el=$('gaPage');
+  const m=race.logbook,el=$('gaPage');el.style.height='100%';
   if(!m||m.count<2){el.textContent='재생할 주행 기록이 없어요.';return}
-  const n=race.cars.length,stride=5+n*3,pl=race.cars.indexOf(race.player);
-  el.innerHTML='<canvas width="1300" height="340" id="gaFilm"></canvas><div class="gaRow">'+gaBtn('gaPlay','멈춤')+'<input id="gaSeek" type="range" aria-label="재생 위치" min="0" max="'+(m.count-1)+'" value="0">'+gaBtn('gaPrev','이전 장면')+gaBtn('gaNext','다음 장면')+'</div><small id="gaLabel"></small>';
+  const n=race.cars.length,stride=5+n*6,pl=race.cars.indexOf(race.player);
+  el.innerHTML='<canvas width="1300" height="340" id="gaFilm"></canvas><div class="gaRow">'+gaBtn('gaPlay','멈춤')+gaBtn('gaView','추적')+gaBtn('gaRate','1×')+'<input id="gaSeek" type="range" aria-label="재생 위치" min="0" max="'+(m.count-1)+'" value="0">'+gaBtn('gaPrev','이전 장면')+gaBtn('gaNext','다음 장면')+'</div><small id="gaLabel"></small>';
   const ctx=$('gaFilm').getContext('2d'),seek=$('gaSeek'),marks=[[0,'출발'],...m.marks.sort((a,b)=>a[0]-b[0]),[m.count-1,'마지막 기록']];
-  let t=0,run=true,last=performance.now(),cursor=0,preview=false;
+  let t=0,run=true,last=performance.now(),cursor=0,preview=false,mode=0,drawn=-1,speed=1;
+  const renderFilm=filmRig(),views=['추적','중계','지도'];
+  $('gaView').onclick=()=>{mode=(mode+1)%3;drawn=-1;$('gaView').textContent=views[mode]};
+  $('gaRate').onclick=()=>{speed=speed===1?.5:speed===.5?2:1;$('gaRate').textContent=speed+'×'};
   const val=(i,k)=>m.blocks[i>>8][(i%256)*stride+k];
   $('gaPlay').onclick=()=>{if(t>=m.count-1){t=0;preview=false}run=!run};
   seek.oninput=()=>{t=+seek.value;run=false;preview=false};
   function jump(d){cursor=Math.max(0,Math.min(marks.length-1,cursor+d));t=Math.max(0,marks[cursor][0]-20);preview=true;run=true}
   $('gaPrev').onclick=()=>jump(-1);$('gaNext').onclick=()=>jump(1);
   function paint(now){
+    if(!filmRestore)return;
+    try{drawFrame(now)}catch(err){endFilm();errNote(err);gaOpen('analysis')}
+  }
+  function drawFrame(now){
     const i=Math.floor(t),j=Math.min(m.count-1,i+1),f=t-i;
     if(!preview||i>=marks[cursor][0]){
       preview=false;
@@ -8577,23 +8689,37 @@ function gaReplay(){
       while(cursor+1<marks.length&&marks[cursor+1][0]<=i)cursor++;
     }
     const read=k=>val(i,k)*(1-f)+val(j,k)*f;
+    const angle=k=>val(i,k)+angDiff(val(j,k),val(i,k))*f;
+    if(drawn!==t){
+    drawn=t;
+    if(mode!==2)renderFilm(ctx,read,k=>val(i,k),angle,pl,mode);
+    else{
     ctx.fillStyle='#102229';ctx.fillRect(0,0,1300,340);
-    const x=read(5+pl*3),z=read(6+pl*3),idx=val(i,2),yaw=val(i,7+pl*3);
+    const x=read(5+pl*6),z=read(6+pl*6),idx=val(i,2),yaw=angle(7+pl*6);
     ctx.save();ctx.translate(560,170);ctx.scale(11,11);ctx.rotate(-yaw);ctx.translate(-x,-z);
     ctx.lineJoin='round';
     ctx.beginPath();for(let h=-Math.ceil(90/STEP);h<=Math.ceil(90/STEP);h++){const q=P[wrap(idx+h)];ctx.lineTo(q[0],q[1])}
     for(const [color,w] of [['#d3dce4',.42],['#384151',0]]){ctx.strokeStyle=color;ctx.lineWidth=2*TR.HW[idx]+w;ctx.stroke()}
-    for(let h=0;h<n;h++){const k=5+h*3;if(!Number.isFinite(read(k)))continue;
+    for(let h=0;h<n;h++){const k=5+h*6;if(!Number.isFinite(read(k)))continue;
       ctx.save();ctx.translate(read(k),read(k+1));ctx.rotate(val(i,k+2));ctx.fillStyle='#04070b';
       for(const u of [-2,1.25])for(const v of [-1,.55])ctx.fillRect(u,v,.8,.45);
       ctx.fillStyle=h===pl?'#86ffeb':TEAMS[race.cars[h].team].p;ctx.fillRect(-2,-.62,3.2,1.24);ctx.fillRect(1,-.25,1.6,.5);ctx.fillRect(-2.28,-1,.35,2);ctx.fillRect(2.2,-.95,.28,1.9);
       ctx.fillStyle='white';ctx.font='bold 1.35px Arial';ctx.fillText(h===pl?'YOU':race.cars[h].code,-1.7,-1.6);ctx.restore()}
-    ctx.restore();ctx.fillStyle='#0b111def';ctx.fillRect(0,0,405,57);ctx.fillStyle='white';ctx.font='bold 29px Arial';ctx.fillText(fmt(read(0))+'    '+Math.round(read(1))+' km/h',24,39);
+    ctx.restore();}
+    ctx.fillStyle='#0b111def';ctx.fillRect(0,0,405,57);ctx.fillStyle='white';ctx.font='bold 29px Arial';ctx.fillText(fmt(read(0))+'    '+Math.round(read(1))+' km/h',24,39);
     ctx.fillStyle='#0b111dde';ctx.fillRect(0,279,251,61);
     for(let h=0;h<2;h++){ctx.fillStyle='#35404d';ctx.fillRect(24,290+h*17,215,10);ctx.fillStyle=h?'#ff5440':'#73eed8';ctx.fillRect(24,290+h*17,215*read(3+h),10)}
-    seek.value=i;$('gaLabel').textContent='위에서 본 주행 · 가속 / 브레이크　　'+marks[cursor][1]+'　'+(cursor+1)+' / '+marks.length;
+    }
+    seek.value=i;$('gaLabel').textContent=views[mode]+' · 가속 / 브레이크　　'+marks[cursor][1]+'　'+(cursor+1)+' / '+marks.length;
     $('gaPlay').textContent=run?'멈춤':'재생';
-    if(run)t=Math.min(m.count-1,t+Math.min(.15,(now-last)/1000)/Math.max(.05,val(j,0)-val(i,0)));
+    if(run){
+      let elapsed=speed*Math.max(0,Math.min(.25,(now-last)/1000));
+      while(t<m.count-1&&elapsed>0){
+        const ix=Math.floor(t),step=Math.max(.05,val(ix+1,0)-val(ix,0)),remaining=(ix+1-t)*step;
+        if(remaining>elapsed){t+=elapsed/step;break}
+        t=ix+1;elapsed-=remaining;
+      }
+    }
     if(t>=m.count-1)run=false;last=now;gaFrame=requestAnimationFrame(paint)
   }
   gaFrame=requestAnimationFrame(paint)
@@ -10453,7 +10579,7 @@ function handleEvents(){
   gaTick(race);
   if(race.logbook&&race.EV.length&&race.EV.some(e=>e.type==='contact'||e.type==='wall'||e.type==='dmg'&&e.isP)){
     const m=race.logbook;
-    if(m.count&&m.count>(m.lastHit||-15)+12&&m.marks.length<120){m.marks.push([m.count-1,'접촉']);m.lastHit=m.count}
+    if(m.count&&m.count<20000&&m.count>(m.lastHit||-15)+12&&m.marks.length<120){m.marks.push([m.count-1,'접촉']);m.lastHit=m.count}
   }
   for(const e of race.EV){
     if(e.type==='dmg'){onDamage(e);continue;}
@@ -11567,6 +11693,7 @@ function vsTick(now){const d=now-VS.lastV;VS.lastV=now;if(!(d>0&&d<100))return;V
 // first and the frame runs inside a catch; the HUD and the map have their own catch, so the picture still moves if one of them breaks. errNote shows it.
 function frame(now){requestAnimationFrame(frame);try{frameBody(now);}catch(e){errNote(e);}}
 function frameBody(now){
+  if(filmRestore){last=now;return}
   const previousRefresh=VS.lastV;vsTick(now);
   if(gaPrefs.eco&&state==='race'&&now-last<32.5)return;
   if(PERF.lock60&&now-last<12.5&&now-previousRefresh<10)return;   // locked: skip the in-between refresh
