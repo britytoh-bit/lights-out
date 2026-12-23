@@ -4306,8 +4306,8 @@ function buildWorld(scene,renderer,opt){
   W.restorePhotos=()=>{const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}};W.restorePhotos();   // (night: the floodlit environment built with the sky)
   scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogN=scene.fog.near;W.fogF=scene.fog.far;
-  const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x3c4c7a:0xcfe3ff,SS?0x3f3a2c:NT?0x17171b:0x635e59,SS?0.46:NT?0.34:0.50);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
-  const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffedd2,NT?1.8:SS?2.9:3.08);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
+  const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x516694:0xc3deff,SS?0x533931:NT?0x30242a:0x756557,SS?0.51:NT?0.41:0.57);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
+  const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffebd2,NT?1.8:SS?2.85:2.96);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
   if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */W.initialShadowSize=ms;sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
   // v13k: floodlights come from many towers, so a shadow under one is only partly dark - part of the light casts no shadow (was all of it: the shadows went near-black)
   if(NT){const fl=new THREE.DirectionalLight(0xe8eeff,0.8);fl.position.copy(sunDir);scene.add(fl);W.fill=fl;W.fillI=fl.intensity;sun.intensity=1.0;}
@@ -5609,7 +5609,14 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // -- modern towers (glass curtain walls / stone with window bands), merged like the town --
   const glassT=(()=>{const c=mkCanvas(256,256),g=c.getContext('2d');   // one tile: 4 panels x 2 floors = 6 m x 8 m
       for(let fl=0;fl<2;fl++){const y0=fl*128,gr=g.createLinearGradient(0,y0,0,y0+128);gr.addColorStop(0,'#d4e3ec');gr.addColorStop(0.55,'#86a2b6');gr.addColorStop(1,'#4a6379');g.fillStyle=gr;g.fillRect(0,y0,256,128);
-        g.fillStyle='rgba(28,36,46,0.88)';g.fillRect(0,y0+104,256,24);for(let k=0;k<=4;k++){g.fillStyle='#2b3239';g.fillRect(k*64-2,y0,4,128);}g.fillStyle='#2b3239';g.fillRect(0,y0+102,256,3);}
+        g.fillStyle='rgba(28,36,46,0.88)';g.fillRect(0,y0+104,256,24);for(let k=0;k<=4;k++){g.fillStyle='#2b3239';g.fillRect(k*64-2,y0,4,128);}g.fillStyle='#2b3239';g.fillRect(0,y0+102,256,3);
+        for(let k=0;k<4;k++){
+          const x=k*64+2,h=12+((k*31+fl*17)%36);
+          g.fillStyle='rgba(21,46,67,.32)';g.fillRect(x,y0+102-h,60,h);
+          g.fillStyle='rgba(242,251,255,.52)';g.fillRect(x,y0,2,101);g.fillRect(x,y0+106,60,2);
+          g.fillStyle='rgba(12,24,40,.33)';g.fillRect(x,y0,60,8);g.fillRect(x+55,y0,5,102);
+          if((k+fl)%3===0)for(let y=9;y<37;y+=4){g.fillStyle='rgba(244,225,198,.48)';g.fillRect(x+2,y0+y,53,2)}
+        }}
       for(let k=0;k<50;k++){g.fillStyle=`rgba(255,255,255,${Math.random()*0.09})`;g.fillRect(Math.random()*256,Math.random()*256,44,3);}return texFrom(c,true);})();
   const bandT=(()=>{const c=mkCanvas(256,256),g=c.getContext('2d');g.fillStyle='#ebe6dc';g.fillRect(0,0,256,256);
       for(let fl=0;fl<2;fl++){const y0=fl*128,gr=g.createLinearGradient(0,y0+30,0,y0+118);gr.addColorStop(0,'#5d6f7f');gr.addColorStop(1,'#27313b');g.fillStyle=gr;g.fillRect(0,y0+30,256,88);
@@ -5788,7 +5795,10 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
         const [x,z]=ring[i],[a,b]=ring[(i+1)%ring.length],dx=a-x,dz=b-z,len=Math.hypot(dx,dz);
         if(len<.05)continue;
         const yaw=Math.atan2(-dz,dx),U=Math.max(.15,len/34),V=Math.round(H/4)/8;
-        face(facades[style],[[x,base,z],[a,base,b],[a,top,b],[x,top,z]],[0,0,U,0,U,V,0,V],WHT,[sign*dz,0,-sign*dx]);
+        // Bake directional contrast into the existing facade batch, including curved wings.
+        const exposure=.5+.5*sign*(dz*sunDir.x-dx*sunDir.z)/len;
+        const tone=new THREE.Color().setRGB(.48+.52*exposure,.56+.44*exposure,.7+.3*exposure);
+        face(facades[style],[[x,base,z],[a,base,b],[a,top,b],[x,top,z]],[0,0,U,0,U,V,0,V],tone,[sign*dz,0,-sign*dx]);
         const strip=(y,h,d,c)=>light((x+a)/2,y,(z+b)/2,yaw,len+.12,h,d,c);
         strip(top-.8,.85,1.1,key);
         if(style===0||style===2)strip(top-3,.32,.7,edge);
@@ -5807,8 +5817,23 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       g.fillStyle=NT?'#101322':wall;g.fillRect(0,0,256,256);
       for(let y=0;y<8;y++)for(let x=0;x<10;x++){
         const u=x*25.6,v=y*32,lit=hash2(x,y,25+j);
-        g.fillStyle=NT?(lit>.7?edge:lit>.55?key:wall):'#24344a';
-        g.globalAlpha=NT ? .28+.71*lit:1;g.fillRect(u+2,v+3,21,22);g.globalAlpha=1;
+        const pane=g.createLinearGradient(u,v+3,u+4,v+25);
+        if(NT&&lit>.61){
+          pane.addColorStop(0,lit>.91?'#dcf4ff':'#fff2ce');
+          pane.addColorStop(.46,lit>.91?'#92b7ce':'#edb673');
+          pane.addColorStop(1,wall);
+        }else{
+          pane.addColorStop(0,NT?'#11182b':'#557895');
+          pane.addColorStop(.58,NT?wall:'#a4c1d1');
+          pane.addColorStop(1,NT?'#080f1e':'#344558');
+        }
+        g.fillStyle=pane;g.fillRect(u+2,v+3,21,22);
+        g.fillStyle='rgba(4,10,23,.55)';g.fillRect(u,v+25,26,3);
+        g.fillStyle='rgba(242,245,255,.32)';g.fillRect(u+2,v+24,21,1);
+        if(NT&&lit>.61){
+          g.fillStyle='rgba(22,13,23,.62)';g.fillRect(u+15,v+16,7,8);
+          g.fillRect(u+7,v+15,1,9);g.fillStyle='#fff4d1';g.fillRect(u+5,v+13,5,3);
+        }
         // Bake mullions, curtains and overhang shadows once per hotel style.
         const shade=hash2(x,y,97+j);
         g.fillStyle='rgba(6,10,24,.44)';g.fillRect(u+2,v+3,21,3+shade*6);
@@ -5817,10 +5842,10 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
         if(lit>.5)g.fillRect(u+5,v+7,5+8*shade,2);
         if(j%2===0){g.fillStyle='rgba(1,8,21,.57)';g.fillRect(u+2,v+20,21,5)}
         g.fillStyle=j===1||j===4?'#cba579':'#111629';g.fillRect(u,v,j===1?6:2,32);
-        g.fillStyle=key;g.fillRect(u,v+28,26,j===0?2.5:j===2?1.6:.7);
+        g.fillStyle=NT?key:wall;g.fillRect(u,v+28,26,j===0?2.5:j===2?1.6:.7);
         if(j===4){g.fillStyle='#dfc396';g.fillRect(u,v,26,5);}
       }
-      mesh(facades[j],new THREE.MeshBasicMaterial({map:texFrom(canvas,true)}),false);
+      mesh(facades[j],new THREE.MeshBasicMaterial({vertexColors:true,map:texFrom(canvas,true)}),false);
     });
     // One billboard atlas and one static lighting batch for all signs.
     const atlas=mkCanvas(1024,1024),g=atlas.getContext('2d');
@@ -5915,7 +5940,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       face(MB.gf,[Q(ax,az,b0),Q(bx,bz,b0),Q(bx,bz,gt),Q(ax,az,gt)],[0,0,Lq/6,0,Lq/6,(gt-b0)/5,0,(gt-b0)/5],WHT,out);
       const vv=(top-gt)/8;face(MB.up[style],[Q(ax,az,gt),Q(bx,bz,gt),Q(bx,bz,top),Q(ax,az,top)],[0,0,Lq/6,0,Lq/6,vv,0,vv],col,out);}
     face(MB.flat,[Q(-w/2,-d/2,top),Q(w/2,-d/2,top),Q(w/2,d/2,top),Q(-w/2,d/2,top)],[0,0,1,0,1,1,0,1],RG,[0,1,0]);if(w>14&&d>14)box(MB.flat,x,top,z,rot,w*0.45,3+rnd()*3,d*0.45,RG);occMark(x,z,rot,w,d);};
-  const towerMeshes=()=>{if(!MB.flat.i.length&&!MB.up.some(g=>g.i.length))return;const ms=[glassT,bandT].map(t=>new THREE.MeshStandardMaterial({map:t,vertexColors:true,roughness:0.32,metalness:0.3}));ms[1].roughness=0.8;ms[1].metalness=0.05;nightWin(ms[0],[4,2],0.42,[0.06,0.94,0.04,0.8]);nightWin(ms[1],[8,2],0.36,[0.18,0.92,0.25,0.88]);
+  const towerMeshes=()=>{if(!MB.flat.i.length&&!MB.up.some(g=>g.i.length))return;const ms=[glassT,bandT].map(t=>new THREE.MeshStandardMaterial({map:t,vertexColors:true,roughness:0.21,metalness:0.38}));ms[1].roughness=0.8;ms[1].metalness=0.05;nightWin(ms[0],[4,2],0.42,[0.06,0.94,0.04,0.8]);nightWin(ms[1],[8,2],0.36,[0.18,0.92,0.25,0.88]);
     mesh(MB.up[0],ms[0]);mesh(MB.up[1],ms[1]);if(MB.up[2].i.length)mesh(MB.up[2],new THREE.MeshStandardMaterial({map:stoneFT,vertexColors:true,roughness:0.88}));mesh(MB.gf,new THREE.MeshStandardMaterial({map:lobbyT,vertexColors:true,roughness:0.4,metalness:0.2}));mesh(MB.flat,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9}));};
   // a ring of towers beyond a distance from the lap (the city around a circuit)
   const towerFill=(count,dMin,dMax,flMin,flMax)=>{let placed=0;for(let tries=0;placed<count&&tries<count*40;tries++){const x=bx0-dMax+rnd()*(bx1-bx0+2*dMax),z=bz0-dMax+rnd()*(bz1-bz0+2*dMax);
@@ -11280,9 +11305,9 @@ function pitTunIn(x,y,z){const T_=WORLD.pitTun;if(!T_)return 0;const S=T_.S,k=pi
 // around the circuit (bright panels), so cars and wet asphalt still show highlights. k < 1: dimmer (rain)
 function mkNightEnv(renderer,k){k=k==null?1:k;try{const pm=new THREE.PMREMGenerator(renderer),sc=new THREE.Scene();
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(100,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{k:{value:k}},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'uniform float k;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.0?mix(vec3(0.05,0.06,0.10),vec3(0.008,0.01,0.025),pow(h,0.5))+vec3(0.12,0.08,0.05)*exp(-h*10.0):vec3(0.035,0.035,0.04)*(1.0+h*0.5);gl_FragColor=vec4(c*k,1.0);\n#include <encodings_fragment>\n}'})));   // (the PMREM target is RGBE-encoded: the shader must encode its output)
+    fragmentShader:'uniform float k;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.0?mix(vec3(0.05,0.06,0.10),vec3(0.008,0.01,0.025),pow(h,0.5))+vec3(0.12,0.08,0.05)*exp(-h*10.0):vec3(0.035,0.035,0.04)*(1.0+h*0.5);float row=exp(-abs(h-0.065)*32.0);c+=row*mix(vec3(0.045,0.11,0.21),vec3(0.32,0.145,0.045),smoothstep(-0.5,0.6,d.x*d.z*2.0));gl_FragColor=vec4(c*k,1.0);\n#include <encodings_fragment>\n}'})));   // (the PMREM target is RGBE-encoded: the shader must encode its output)
   const lm=new THREE.MeshBasicMaterial({color:new THREE.Color(5.5*k,5.6*k,6*k),side:THREE.DoubleSide});
-  for(let a=0;a<14;a++){const ang=a/14*Math.PI*2,el=0.22+0.3*((a*7)%5)/4,p=new THREE.Mesh(new THREE.PlaneGeometry(10,3.5),lm);p.position.setFromSphericalCoords(80,Math.PI/2-el,ang);p.lookAt(0,0,0);sc.add(p);}
+  for(let a=0;a<14;a++){const ang=a/14*Math.PI*2,el=0.22+0.3*((a*7)%5)/4,p=new THREE.Mesh(new THREE.PlaneGeometry(a%2?18:9,a%2?2:4),lm);p.position.setFromSphericalCoords(80,Math.PI/2-el,ang);p.lookAt(0,0,0);sc.add(p);}
   const t=pm.fromScene(sc,0.03).texture;pm.dispose();return t;}catch(e){return null;}}
 function tunnelFx(dt,W){const tn=W.tunnel;let f=0;
   if(W.pitTun){const c=VP();f=pitTunIn(c.x,c.y,c.z);}
