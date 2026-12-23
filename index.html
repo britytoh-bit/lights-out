@@ -7667,13 +7667,13 @@ function buildCar(kit,scene,c){
     if(!kit.ghostM)ghostMat(kit);
     strut={n:add(G.strut,kit.carbonM,body,true),g:add(G.strutG,kit.ghostS,body)};strut.g.visible=false;strut.g.renderOrder=3;}
   else add(G.carbon,kit.carbonM,body,true);add(G.dark,kit.darkM);add(G.second,M.second,body,true);add(G.metal,kit.mirrorM);add(G.haloD,M.decal,body);}   // v12j: the halo's sponsor decals
-  const wheels=[],fronts=[],rings=[],uprights=[],tyres=[];
+  const wheels=[],fronts=[],rings=[],uprights=[],tyres=[],tgs=[];
   for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const zw=front?WHL.zf:WHL.zr;
     const piv=new THREE.Group();piv.position.set(x,0.36,s*zw);root.add(piv);const spin=new THREE.Group();piv.add(spin);
     if(front){const ug=new THREE.Group();ug.position.set(x,0.36,s*zw);root.add(ug);add(kit.upright,kit.darkM,ug).position.z=-s*0.2;uprights.push(ug);
       if(Q){const d=add(s<0?Q.ductL:Q.ductR,Q.carbonM,ug,true);d.position.set(-x,-0.36,-s*zw);bodyN.push(d);}}
-    const hw=front?WHL.hwf:WHL.hwr;tyres.push(add(front?kit.tyreF:kit.tyreR,kit.tyreMat?kit.tyreMat(c.ty.comp,false):kit.tyreM,spin,true));
-    const r=add(kit.ring2(hw),kit.decal[c.ty.comp],spin);if(s<0)r.rotation.y=Math.PI;rings.push(r);
+    const hw=front?WHL.hwf:WHL.hwr,tg=new THREE.Group();tg.matrixAutoUpdate=false;spin.add(tg);tgs.push(tg);tyres.push(add(front?kit.tyreF:kit.tyreR,kit.tyreMat?kit.tyreMat(c.ty.comp,false):kit.tyreM,tg,true));   // 12-23: tg: the rubber only (dmgLive sags it; the rim stays round)
+    const r=add(kit.ring2(hw),kit.decal[c.ty.comp],tg);if(s<0)r.rotation.y=Math.PI;rings.push(r);
     const cv=add(kit.cover,M.cover,spin);cv.position.z=s*(hw-0.012);if(s<0)cv.rotation.y=Math.PI;
     if(!front){
       const inside=add(hub.geometry,hub.material,spin);
@@ -7718,7 +7718,7 @@ function buildCar(kit,scene,c){
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
       const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
       root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry))casters.push(o);});for(const o of casters)o.castShadow=true;}}
-  return {paint:M.paint,lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
+  return {paint:M.paint,lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,team:c.team,tgs,tyF:[0,1,2,3].map(()=>[1,1,1,0,0]),tySq:false,flat:[null,null,null,null],fwB:[[0,0,0,0],[0,0,0,0]],rwB:[0,0,0],flut:false,scr:[null,null],fwS:[null,null],dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
 function buildSteeringWheel(kit,c){
   // v11b: a modern F1-style wheel (an original design, no team's real wheel): flat-topped faceplate, sculpted grips with a band in the
@@ -8851,6 +8851,14 @@ function gaFinish(r,order){
   });
   r.gaScored=!saved&&!sameCareer()?'다른 창의 기록 유지 · 이번 보상 저장 안 됨':saved?(win?'라이벌 승리':'라이벌 패배')+'　+'+cr+' CR'+note:'저장 실패 · 이번 경기 보상이 저장되지 않았어요';
 }
+// 12-23: the replay showed every car as damaged as it ended the race, from the first frame. A car's damage is noted (a copy, with the frame) whenever it
+// changes - by a hit, a tyre going down, a repair - and the film draws the latest one at or before its frame through dmgVis, backwards as well as forwards
+const DMG0={fp:0,fn:0,rw:0,sus:Z4,pk:Z4,sd:[0,0],sdA:[null,null]};
+function dmgSig(d){let s=Math.round(d.fp*8)+9*Math.round(d.fn*8)+81*Math.round(d.rw*8),f=729;for(let k=0;k<4;k++){s+=f*Math.round(d.sus[k]*8);f*=9;s+=f*Math.round(d.pk[k]*8);f*=9;}return s+f*Math.round(d.sd[0]*8)+f*9*Math.round(d.sd[1]*8);}
+function dmgLog(r,m,i){const L=m.dlog||(m.dlog={sig:new Float64Array(r.cars.length),by:r.cars.map(()=>[]),n:0});
+  for(let j=0;j<r.cars.length;j++){const d=r.cars[j].dmg;if(!d)continue;const s=dmgSig(d);if(s===L.sig[j])continue;L.sig[j]=s;if(L.n>=6000)continue;L.n++;
+    L.by[j].push({i,d:{fp:d.fp,fn:d.fn,rw:d.rw,sus:d.sus.slice(),pk:d.pk.slice(),sd:d.sd.slice(),sdA:d.sdA.slice()}});}}
+function dmgAtFrame(L,j,i){if(!L)return DMG0;const a=L.by[j];let d=DMG0;for(let q=0;q<a.length&&a[q].i<=i;q++)d=a[q].d;return d;}
 // 8 Hz positions in bounded chunks. Render only on the post-race screen.
 const filmComp=['S','M','H','I','W'];
 function filmBits(c){
@@ -8879,6 +8887,7 @@ function gaTick(r){
     b[z+5]=c.prog*STEP;
     if(!c.gone&&c.prog>p.prog){pos++;if(!ahead||ahead.prog>c.prog)ahead=c}
   }
+  dmgLog(r,m,i);
   m.count++;
   if(m.rank&&pos<m.rank&&!p.pit&&r.t>3&&m.marks.length<100)m.marks.push([i,'P'+pos+' 진입']);
   m.rank=pos;
@@ -8952,9 +8961,10 @@ function filmRig(){
     return {m,k,pose:{},v:{},level:-1}
   });
   const sh=renderer.shadowMap,was=sh.enabled,dirty=sh.needsUpdate;
-  filmRestore=()=>{for(const fn of restore)fn();sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};
+  const fake={dmg:null,id:0,pit:null};
+  filmRestore=()=>{for(const fn of restore)fn();meshes.forEach((m,k)=>{m.dmgKey='';if(race.cars[k])dmgVis(m,race.cars[k]);});sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};   // (and the cars as they really are now)
   sh.enabled=false;
-  return (ctx,read,base,angle,pl,mode)=>{
+  return (ctx,read,base,angle,pl,mode,fi)=>{
     const px=read(5+pl*6),pz=read(6+pl*6),a=angle(7+pl*6),idx=base(8+pl*6);
     const cs=Math.cos(a),sn=Math.sin(a);
     if(!Number.isFinite(px+pz+a))return;
@@ -9001,8 +9011,9 @@ function filmRig(){
         for(const o of m.tyres)o.material=KIT.tyreMat(compound,fast,(flags>>14)&3);
         for(const fw of m.fw){fw.visible=!(flags&(fw.sd>0?65536:131072));fw.ep.visible=fw.visible}
         m.rw.visible=!(flags&262144);
-        e.flags=flags;
+        e.flags=flags;e.dmg=null;
       }
+      {const d=dmgAtFrame(race.logbook.dlog,k,fi|0);if(d!==e.dmg){e.dmg=d;fake.dmg=d;fake.id=k;const lv=m.lodLv;m.lodLv=0;m.dmgKey='';dmgVis(m,fake);m.dmgKey='';m.lodLv=lv;}if(m.tySq)dmgLive(m,0,0,true);}   // 12-23: this car's damage as it was at this frame
       m.rlM.color.setHex(flags&1?0xff1307:0x220000);m.wingLED.color.copy(m.rlM.color);
     }
     if(b){b.count=cars.length;b.instanceMatrix.needsUpdate=true}
@@ -9043,7 +9054,7 @@ function gaReplay(mark){
     const angle=k=>val(i,k)+angDiff(val(j,k),val(i,k))*f;
     if(drawn!==t){
     drawn=t;
-    if(mode!==2)renderFilm(ctx,read,k=>val(i,k),angle,pl,mode);
+    if(mode!==2)renderFilm(ctx,read,k=>val(i,k),angle,pl,mode,i);
     else{
     ctx.fillStyle='#102229';ctx.fillRect(0,0,1300,340);
     const x=read(5+pl*6),z=read(6+pl*6),idx=val(i,2),yaw=angle(7+pl*6);
@@ -9149,6 +9160,7 @@ function releaseGrid(){
   for(const m of meshes){
     scene.remove(m.root);
     for(const mat of [m.rlM,m.wingLED,m.latM])if(mat)owned.add(mat);
+    for(const q of [...(m.scr||[]),...(m.fwS||[]),...(m.tear||[]).flatMap(t=>t?[t.h,t.r]:[])])if(q&&q.geometry)owned.add(q.geometry);   // 12-23: this car's own damage shapes
   }
   for(const obj of owned)obj.dispose();
 }
@@ -11029,7 +11041,6 @@ function sync(dt){
      m.roll+=(-Math.max(-60,Math.min(60,lateral))*0.00029+Math.sign(c.lat||0)*m.rumble-m.roll)*k;dmgVis(m,c);const hitT=c.hitAge==null?1:c.hitAge,shock=hitT<.85?Math.sin(hitT*24)*Math.exp(-6*hitT):0;
      if(hitT<.85)c.hitAge+=dt;
      m.body.rotation.z=m.pitch+m.dmgPitch+shock*(c.hitPitch||0);m.body.rotation.x=m.roll+m.dmgRoll+shock*(c.hitRoll||0);
-     if(m.pkAny&&!c.pit&&Math.abs(c.spd)>2){const tt=performance.now()*0.001,pk=c.dmg.pk;for(let k=0;k<4;k++)if(pk[k]>0.3)m.wheels[k].parent.rotation.x=m.cam[k]+Math.sin(tt*(18+Math.abs(c.spd)*1.2)+k*1.7)*0.05*pk[k];}
      {const v=Math.abs(c.spd),dw=PH.kD*v*v/(PH.m*9.81)*(c.aeroOpen===2?0.75:1),cp=c.pit?0:Math.max(-0.5,Math.min(3,v*v*vkAt(c.idx)/9.81)),tg=Math.max(-0.042,-0.0105*dw-0.006*cp);   // v12f: pressed down onto its springs by the downforce and in compressions (ride height ~2.5 cm lower at top speed)
       // Critically damped ride height, independent of cockpit camera motion.
       const target=tg+Math.min(.009,Math.abs(c.hitRoll||0)*.17)*shock;
@@ -11043,6 +11054,7 @@ function sync(dt){
        const slip=w<2?c.lkW?.[w]:c.lkR;
        const drag=c.isP&&!c.pit?Math.min(1,Math.max(0,slip||0)):0;
        if(!lk)sw[w]-=dA*(1-.8*drag*drag)*(w>=2&&c.spinR?1.7:1);m.wheels[w].rotation.z=sw[w];}}
+    if(m.tySq||m.pkAny||m.flut)dmgLive(m,c.spd,race.t,!!c.pit);   // 12-23: a damaged car's moving parts (nothing for an intact one)
     // front wheels show the real road-wheel angle: the player's physics angle, or for other cars the geometric angle
     // for their turn rate (atan(wheelbase * yaw rate / speed)) - a few degrees at speed, near full lock only in hairpins
     {let d;if(c.isP&&!c.pit&&c.delta!=null)d=c.delta;else{const v=Math.abs(c.spd),om=v>0.5?(c.latG||0)/v:0;d=Math.atan(PH.L*om/Math.max(v,4))+0.03*Math.max(-1,Math.min(1,c.st||0));}
@@ -11658,20 +11670,24 @@ let IMPACT=0,FLATPH=0;const CAMF={k:0,y:0,v:0,s:0};   // FLATPH: a flat spot's p
 // Everything is drawn from the car's damage state, so a repaired car (all zero after the stop) looks new again.
 // During a stop, m.fixV (from the stop timeline) marks the parts the crew has already replaced.
 function dmgVis(m,c){const d=c.dmg;if(!d||!m.fw)return;if(!c.pit){m.noseAnim=null;m.rwAnim=null;m.fixV=null;}const na=m.noseAnim,ra=m.rwAnim,fx=m.fixV,pk=d.pk||Z4;
-  const clean=!na&&!ra&&!fx&&!dmgAny(d);if(clean&&m.dmgKey==='clean')return;   // intact car: nothing to do (and no garbage every frame)
-  const key=clean?'clean':(na?na.ph+na.u.toFixed(2):'-')+(ra?ra.ph+ra.u.toFixed(2):'-')+(fx?fx.key:'-')+d.fp.toFixed(2)+d.fn.toFixed(2)+d.rw.toFixed(2)+d.sus.map(v=>v.toFixed(2)).join()+pk.map(v=>v.toFixed(2)).join()+d.sd[0].toFixed(2)+d.sd[1].toFixed(2);
+  const far=m.lodLv>=2,clean=!na&&!ra&&!fx&&!dmgAny(d);if(clean&&m.dmgKey==='clean')return;   // intact car: nothing to do (and no garbage every frame)
+  const key=clean?'clean':(far?'F':'N')+(na?na.ph+na.u.toFixed(2):'-')+(ra?ra.ph+ra.u.toFixed(2):'-')+(fx?fx.key:'-')+d.fp.toFixed(2)+d.fn.toFixed(2)+d.rw.toFixed(2)+d.sus.map(v=>v.toFixed(2)).join()+pk.map(v=>v.toFixed(2)).join()+d.sd[0].toFixed(2)+d.sd[1].toFixed(2);
   if(key===m.dmgKey)return;m.dmgKey=key;
-  for(let k=0;k<2;k++){const v=fx?0:d.sd[k];if(v>=0.1)tearSet(KIT,m,k,d.sdA[k],v);else if(m.tear&&m.tear[k]&&m.tear[k].on){const q=m.tear[k];q.h.visible=q.r.visible=false;q.b=-1;}}
+  for(let k=0;k<2;k++){const v=fx?0:d.sd[k];if(v>=0.1)tearSet(KIT,m,k,d.sdA[k],v);else if(m.tear&&m.tear[k]&&m.tear[k].on){const q=m.tear[k];q.h.visible=q.r.visible=false;q.b=-1;}
+    if(v>=0.02&&!far&&KIT.glb)scrapeSet(KIT,m,k,d.sdA[k],v);else if(m.scr[k])m.scr[k].visible=false;}   // 12-23: paint scraped off that side, in the direction it was dragged (from a light touch on; the hole above from 0.1)
   const fresh=!!na&&(na.ph==='on'||na.ph==='new');
   for(const g of m.fw){const sd=g.sd,h=fresh?0:Math.min(1,sd>0?d.fp:d.fn);
     g.visible=h<1&&!(na&&(na.ph==='gone'||na.ph==='on'));
-    const th=h<0.12?0:Math.min(0.14,0.02+0.16*h);g.rotation.set(sd*th,-sd*0.12*h,-0.06*h);   // outer end droops onto the tarmac and folds back
+    // 12-23: slightly bent (the outer end a little low and back) -> from 0.35 it hangs: the end rests on the road (0.14 rad put it ~8 cm under the tarmac),
+    // folded back and twisted, and it trembles with the speed (dmgLive adds that every frame from the base kept in fwB - this function only runs when the state changes)
+    const hv=smooth((h-0.35)/0.65),th=h<0.05?0:0.012+0.03*smooth(h/0.35),B=m.fwB[sd>0?0:1];B[0]=sd*th;B[1]=-sd*(0.1*h+0.16*hv);B[2]=-(0.05*h+0.12*hv);B[3]=g.visible?hv:0;g.rotation.set(B[0],B[1],B[2]);
     g.ep.visible=h<0.55;g.position.set(FW_X,0.1,sd*0.07);
+    {const j=sd>0?0:1;if(h>=0.08&&h<0.55&&!far)epScuffSet(KIT,m,j,g,h);else if(m.fwS[j])m.fwS[j].visible=false;}   // the endplate's outer face scuffed (it goes with the endplate when that snaps off)
     if(na&&na.ph==='off'){g.position.x+=0.9*na.u;g.position.y+=0.3*na.u;}}
   if(na&&na.ph==='on'){const n=spareNose(m);n.visible=true;n.position.set(0.9*(1-na.u),0.3*(1-na.u),0);}else if(m.nose)m.nose.visible=false;
   // rear wing: bent / gone; in a repair it is lifted up and back off the pylon, then the new one goes on
   {const freshR=!!ra&&(ra.ph==='on'||ra.ph==='new'),h=freshR?0:Math.min(1,d.rw),sg=(c.id%2)?1:-1,th=h<0.15?0:0.05+0.25*h*h;
-   m.rw.visible=h<1&&!(ra&&(ra.ph==='gone'||ra.ph==='on'));m.rw.rotation.set(sg*th,0,0.2*h*h);m.rw.position.set(-2.12,0.8,0);
+   m.rw.visible=h<1&&!(ra&&(ra.ph==='gone'||ra.ph==='on'));m.rw.rotation.set(sg*th,0,0.2*h*h);m.rw.position.set(-2.12,0.8,0);m.rwB[0]=sg*th;m.rwB[1]=0.2*h*h;m.rwB[2]=m.rw.visible?smooth((h-0.4)/0.6):0;
    if(ra&&ra.ph==='off'){m.rw.position.x-=0.9*ra.u;m.rw.position.y+=0.45*ra.u;}}
   if(ra&&ra.ph==='on'){const n=spareRW(m);n.visible=true;n.position.set(-0.9*(1-ra.u),0.45*(1-ra.u),0);}else if(m.rwSpare)m.rwSpare.visible=false;
   // suspension corners (camber / toe, a broken one hangs) and punctures (the wheel sits down on its rim)
@@ -11679,17 +11695,95 @@ function dmgVis(m,c){const d=c.dmg;if(!d||!m.fw)return;if(!c.pit){m.noseAnim=nul
   for(let k=0;k<4;k++){const v=fx&&fx.sus[k]?0:d.sus[k],p=fx&&fx.pk[k]?0:pk[k],sz=(k%2)?1:-1,pv=m.wheels[k].parent,br=v>=0.85;
     const cam=v<0.08?0:sz*(0.05+0.16*v+(br?0.28:0));m.cam[k]=cam;pv.rotation.x=cam;m.toe[k]=v<0.08?0:sz*(0.04+0.1*v)*(k<2?1:-1);
     if(k>=2)pv.rotation.y=m.toe[k];else if(m.uprights[k])m.uprights[k].rotation.x=cam;
-    pv.scale.set(1+0.06*p,1-0.26*p,1);pv.position.y=0.36-0.094*p;   // the wheel squats onto its rim (bottom stays on the ground)
+    // 12-23 puncture in stages (it squashed the whole wheel, rim and all, into an oval): a (0.12-0.62) the tyre goes soft - the sidewall bulges and it sits down
+    // on its rim, the top still round; from 0.5 rubber tears off in strips; b (0.62-0.92) the carcass comes apart and the bare rim runs on the road.
+    // F = the rubber's [sx, sy, sz, lift, on] in the hub's upright frame (dmgLive turns it against the wheel's spin). The rim itself is never scaled.
+    {const a=p<=0.12?0:smooth((p-0.12)/0.5),b=p<=0.62?0:smooth((p-0.62)/0.3),F=m.tyF[k],hw=k<2?WHL.hwf:WHL.hwr,ac=Math.abs(cam);
+     let sx=1+0.03*a,sy=1-0.15*a,sw=1+0.1*a,ty=0.36*(1-sy)*(1-b);sx+=(0.62-sx)*b;sy+=(0.62-sy)*b;sw+=(0.8-sw)*b;
+     F[0]=sx;F[1]=sy;F[2]=sw;F[3]=ty;F[4]=a>0?1:0;if(!F[4])m.tgs[k].matrix.identity();
+     const ext=Math.max(p>=0.5?0.253:0,0.36*sy-ty),y=ext*Math.max(1,0.989*Math.cos(ac)+2.22*hw*Math.sin(ac));   // lowest point on the road: flat, and leaning on a bent corner (a broken one sank ~5 cm into the tarmac)
+     pv.position.y=y;if(k<2&&m.uprights[k])m.uprights[k].position.y=y;
+     if(p>=0.5)flatSet(KIT,m,k,p,far);else if(m.flat[k])m.flat[k].visible=false;}
     dr+=sz*(v*0.03+p*0.02);dp+=(k<2?-1:1)*(v*0.022+p*0.014);}
-  m.pkAny=[0,1,2,3].some(k=>pk[k]>0.3&&!(fx&&fx.pk[k]));
+  m.pkW=m.pkW||[0,0,0,0];for(let k=0;k<4;k++){const w=pk[k]>0.3&&!(fx&&fx.pk[k])?pk[k]:0;if(!w&&m.pkW[k])m.wheels[k].parent.rotation.x=m.cam[k];m.pkW[k]=w;}
+  m.pkAny=m.pkW.some(w=>w>0);m.tySq=m.tyF.some(F=>F[4]);m.flut=m.fwB[0][3]>0||m.fwB[1][3]>0||m.rwB[2]>0;if(m.tySq)dmgLive(m,0,0,true);
   m.dmgRoll=dr;m.dmgPitch=dp;}
+// ---- 12-23 damage detail: what the car itself shows. All of it per car (its own meshes, made when it happens), drawn with materials the grid already
+// shares (kit.tearM, kit.tyreM, the rear hub's) - none of them is changed, so no other car is touched; an intact car has none of it and pays nothing ----
+function dfxRng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>{s=(s*16807)%2147483647;return s/2147483647;};}
+function dfxMesh(par,mat){const q=new THREE.Mesh(new THREE.BufferGeometry(),mat);q.userData.dmgFx=true;q.b=-1;q.receiveShadow=true;par.add(q);return q;}
+function dfxGeo(q,pos,col){q.geometry.dispose();const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('color',new THREE.Float32BufferAttribute(col,3));G.computeVertexNormals();G.computeBoundingSphere();q.geometry=G;}
+// the painted skin's outer |z| on a grid over the sidepod's side (x -0.6..0.52, y 0.27..0.55), for this team's own body shape (teamShape moves the skin by centimetres;
+// SD_Z above is the unshaped model's). Made once per team, the first time one of its cars is scraped: each triangle is laid onto the grid cells it covers (no ray casting).
+const SKN={x0:-0.6,y0:0.27,dx:0.04,dy:0.02,nx:29,ny:15};
+function skinMap(kit,ti){const sh=teamShape(kit,ti);if(sh.skin)return sh.skin;const Z=new Float32Array(SKN.nx*SKN.ny),g=sh.Q&&sh.Q.paint;
+  if(g){const p=g.attributes.position.array,ix=g.index?g.index.array:null,n=ix?ix.length:p.length/3,{x0,y0,dx,dy,nx,ny}=SKN;
+    for(let t=0;t<n;t+=3){const a=(ix?ix[t]:t)*3,b=(ix?ix[t+1]:t+1)*3,c=(ix?ix[t+2]:t+2)*3,ax=p[a],ay=p[a+1],az=p[a+2],bx=p[b],by=p[b+1],bz=p[b+2],cx=p[c],cy=p[c+1],cz=p[c+2];
+      if(az<0.2||bz<0.2||cz<0.2)continue;const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-9)continue;
+      const i0=Math.max(0,Math.ceil((Math.min(ax,bx,cx)-x0)/dx)),i1=Math.min(nx-1,Math.floor((Math.max(ax,bx,cx)-x0)/dx)),j0=Math.max(0,Math.ceil((Math.min(ay,by,cy)-y0)/dy)),j1=Math.min(ny-1,Math.floor((Math.max(ay,by,cy)-y0)/dy));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=x0+i*dx,y=y0+j*dy,u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,w=1-u-v;if(u<-1e-4||v<-1e-4||w<-1e-4)continue;const z=u*az+v*bz+w*cz;if(z>Z[j*nx+i])Z[j*nx+i]=z;}}}
+  return sh.skin=Z;}
+function skinZ(Z,x,y){const gx=(x-SKN.x0)/SKN.dx,gy=(y-SKN.y0)/SKN.dy,i=Math.floor(gx),j=Math.floor(gy);if(i<0||j<0||i>=SKN.nx-1||j>=SKN.ny-1)return NaN;
+  const fx=gx-i,fy=gy-j,q=j*SKN.nx+i,a=Z[q],b=Z[q+1],c=Z[q+SKN.nx],d=Z[q+SKN.nx+1],lo=Math.min(a,b,c,d);if(lo<=0||Math.max(a,b,c,d)-lo>0.1)return NaN;   // (no paint there, or the skin's edge: nothing drawn)
+  return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy;}
+// a gouge from x0 (full height) thinning out to x1, laid on the skin in short steps. V(x,y,out): that point on the part, false where there is none
+const _dfa=[0,0,0],_dfb=[0,0,0],_dfc=[0,0,0],_dfd=[0,0,0];
+function dfxStrip(pos,col,V,x0,x1,y,dy,h0,g,rn){const n=Math.max(2,Math.ceil(Math.abs(x1-x0)/0.04));
+  for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n,xa=x0+(x1-x0)*a,xb=x0+(x1-x0)*b,ha=h0*Math.pow(1-a,0.7),hb=h0*Math.pow(1-b,0.7),ya=y+dy*a,yb=y+dy*b,c=g*(0.8+0.4*rn());
+    if(!V(xa,ya-ha,_dfa)||!V(xa,ya+ha,_dfb)||!V(xb,yb+hb,_dfc)||!V(xb,yb-hb,_dfd))continue;
+    pos.push(_dfa[0],_dfa[1],_dfa[2],_dfb[0],_dfb[1],_dfb[2],_dfc[0],_dfc[1],_dfc[2],_dfa[0],_dfa[1],_dfa[2],_dfc[0],_dfc[1],_dfc[2],_dfd[0],_dfd[1],_dfd[2]);for(let q=0;q<6;q++)col.push(c,c,c*1.04);}}
+// the sidepod's paint scraped off on side k: pale scuffs running the way it was dragged (A.dir), bare carbon where it pressed hardest, chips round the start. Grows with v; the same marks at every step
+function scrapeGeo(kit,ti,k,A,v){const s=k?1:-1,dir=A.dir>0?1:-1,rn=dfxRng((Math.abs(Math.round(A.x*97))+(dir>0?31:7)+k*53)*7919+11),pos=[],col=[],Z=skinMap(kit,ti);let up=0.004;
+  const cx=Math.max(-0.32,Math.min(0.38,A.x)),V=(x,y,o)=>{const z=skinZ(Z,x,y);if(!(z>0))return false;o[0]=x;o[1]=y;o[2]=s*(z+up);return true;};
+  const n=5+Math.round(v*7);
+  for(let j=0;j<12;j++){const y=0.335+0.13*rn(),x0=cx-dir*(0.02+0.14*rn()),L=(0.28+0.7*v)*(0.5+0.7*rn()),h0=(0.009+0.02*v)*(0.6+0.8*rn()),g=0.4+0.32*rn(),dy=(rn()-0.5)*0.03,cr=rn();if(j>=n)continue;
+    up=0.004;dfxStrip(pos,col,V,x0,x0+dir*L,y,dy,h0,g,rn);
+    if(v>=0.05&&(j%2===0||h0>0.009)){up=0.0052;dfxStrip(pos,col,V,x0+dir*0.012,x0+dir*L*(0.3+0.4*cr)*Math.min(1,0.45+v),y,dy*0.5,h0*0.55,0.035,rn);}}   // down to the carbon
+  up=0.0046;for(let j=0,nf=Math.round(v*16);j<nf;j++){const x=cx+dir*(rn()-0.25)*(0.12+0.5*v),y=0.31+0.2*rn(),r=0.005+0.012*rn(),a=rn()*6.28,c=rn()<0.6?0.03:0.55,t1=a+(rn()-0.5)*0.9,t2=a+2.09+(rn()-0.5)*0.9,t3=a+4.18+(rn()-0.5)*0.9;
+    if(V(x+Math.cos(t1)*r*1.7,y+Math.sin(t1)*r,_dfa)&&V(x+Math.cos(t2)*r*1.7,y+Math.sin(t2)*r,_dfb)&&V(x+Math.cos(t3)*r*1.7,y+Math.sin(t3)*r,_dfc)){pos.push(..._dfa,..._dfb,..._dfc);col.push(c,c,c,c,c,c,c,c,c);}}
+  return [pos,col];}
+function scrapeSet(kit,m,k,A,v){tearMats(kit);const q=m.scr[k]||(m.scr[k]=dfxMesh(m.body,kit.tearM));q.visible=true;const b=Math.min(10,Math.floor(v*10));if(b===q.b)return;q.b=b;const G=scrapeGeo(kit,m.team,k,A||{x:0.05,dir:-1},Math.min(1,(b+0.5)/10));dfxGeo(q,G[0],G[1]);}
+// a bent front-wing half: the endplate's outer face scuffed, marks running backwards (in the endplate's own group: it leaves with the endplate).
+// The plate is this team's own (teamShape: its outline goes with vane, then swept back and raised - the same sums here)
+function epScuffGeo(s,h,ti){const rn=dfxRng(s>0?4177:9281),pos=[],col=[],B=BODY_PROFILES[ti]||[],sweep=B[4]||0,rise=B[5]||0,vane=B[6]||0,pt=[[2.175,0.249+vane*0.046],[2.202,0.31+vane*0.03],[2.308,0.338],[2.462,0.323-vane*0.057],[2.59,0.212],[2.74,0.13],[2.826,0.062]];
+  const top=x=>{for(let i=0;i<6;i++)if(x<=pt[i+1][0])return pt[i][1]+(pt[i+1][1]-pt[i][1])*Math.max(0,(x-pt[i][0])/(pt[i+1][0]-pt[i][0]));return 0.06;};let up=0.003;
+  const V=(x,y,o)=>{x=Math.max(2.2,Math.min(2.8,x));y=Math.max(0.04,Math.min(top(x)-0.016,y));o[0]=x-sweep;o[1]=y+rise*ramp(y,0.018,0.17);o[2]=s*(0.828+up);return true;};
+  const n=3+Math.round(h*10);
+  for(let j=0;j<9;j++){const x0=2.79-0.3*rn(),y=0.045+0.2*rn(),L=(0.1+0.45*h)*(0.5+rn()),h0=(0.003+0.014*h)*(0.5+rn()),g=0.42+0.3*rn(),cr=rn();if(j>=n)continue;
+    up=0.003;dfxStrip(pos,col,V,x0,x0-L,y,0,h0,g,rn);if(h>=0.2&&j%2===0){up=0.0042;dfxStrip(pos,col,V,x0-0.01,x0-L*(0.3+0.4*cr),y,0,h0*0.55,0.035,rn);}}
+  return [pos,col];}
+function epScuffSet(kit,m,j,g,h){tearMats(kit);const q=m.fwS[j]||(m.fwS[j]=dfxMesh(g.ep,kit.tearM));q.visible=true;const b=Math.floor(h*8);if(b===q.b)return;q.b=b;const G=epScuffGeo(g.sd,Math.min(1,(b+0.5)/8),m.team);dfxGeo(q,G[0],G[1]);}
+// a flat tyre from half down: the bare rim (seen once the rubber has gone) and strips of torn rubber flailing round with the wheel. Two shared shapes per axle, made the first time
+function flatKit(kit,front){const key=front?'flatF':'flatR';if(kit[key])return kit[key];const hw=front?WHL.hwf:WHL.hwr,parts=[],rn=dfxRng(front?733:1481);
+  const put=(g,hex)=>{const c=new THREE.Color(hex).convertSRGBToLinear(),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(a,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));parts.push(g);};
+  put(new THREE.CylinderGeometry(0.244,0.244,2*hw-0.02,28,1,true).rotateX(Math.PI/2),0x2e3238);
+  for(const z of[-1,1])put(new THREE.TorusGeometry(0.246,0.007,5,28).translate(0,0,z*(hw-0.012)),0x70767d);
+  const pos=[],tri=(a,b,c)=>{pos.push(...a,...b,...c,...a,...c,...b);};   // (both faces: the rubber material is one-sided)
+  for(let i=0;i<9;i++){const a0=i*0.7+rn()*0.4,z0=(rn()-0.5)*1.5*hw,w=0.022+0.04*rn(),len=0.07+0.11*rn(),curl=(0.1+0.16*rn())*(rn()<0.5?-1:1),flap=(rn()-0.5)*0.05;let pa=null,pb=null;
+    for(let q=0;q<=4;q++){const u=q/4,r=0.248+len*u,a=a0+curl*u*u*4,ww=w*(1-0.75*u),z=z0+flap*u*4,A=[Math.cos(a)*r,Math.sin(a)*r,z-ww],B=[Math.cos(a)*r,Math.sin(a)*r,z+ww];if(pa){tri(pa,pb,B);tri(pa,B,A);}pa=A;pb=B;}}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));sg.computeVertexNormals();sg.computeBoundingSphere();
+  return kit[key]={rim:mergeGeosC(parts),shr:sg};}
+function flatSet(kit,m,k,p,far){let f=m.flat[k];
+  if(!f){const fk=flatKit(kit,k<2),sp=m.wheels[k];f=m.flat[k]=new THREE.Group();f.userData.dmgFx=true;f.rim=new THREE.Mesh(fk.rim,rearHub(kit).material);f.shr=new THREE.Mesh(fk.shr,kit.tyreM);f.rim.receiveShadow=f.shr.receiveShadow=true;f.add(f.rim,f.shr);sp.add(f);}
+  f.visible=true;f.shr.visible=!far;const q=0.55+0.45*smooth((p-0.5)/0.35);f.shr.scale.set(q,q,1);}
+// every frame, for a damaged car only (dmgVis above runs only when the state changes): the soft tyre's sag kept upright while the wheel turns under it,
+// a flat's wobble, and the tremble of a wing that hangs loose - each from its base value, so it is exact again when the car stops
+function dmgLive(m,spd,t,still){const v=Math.abs(spd);
+  if(m.tySq||m.pkAny)for(let k=0;k<4;k++){const F=m.tyF[k],pk=F[4]?1:0;
+    if(pk){const th=m.wheels[k].rotation.z,c=Math.cos(th),s=Math.sin(th),e=m.tgs[k].matrix.elements,sx=F[0],sy=F[1];e[0]=sx*c*c+sy*s*s;e[1]=e[4]=(sy-sx)*s*c;e[5]=sx*s*s+sy*c*c;e[10]=F[2];e[12]=s*F[3];e[13]=c*F[3];}
+    if(m.pkW&&m.pkW[k]>0)m.wheels[k].parent.rotation.x=m.cam[k]+(still||v<2?0:Math.sin(t*(18+v*1.2)+k*1.7)*0.05*m.pkW[k]);}
+  if(m.flut){const kf=still?0:Math.min(1,Math.max(0,(v-8)/50));
+    for(let j=0;j<2;j++){const B=m.fwB[j],g=m.fw[j];if(!(B[3]>0))continue;const a=B[3]*kf,w=Math.sin(t*(47+j*9)+j*2.1),w2=0.5+0.5*Math.sin(t*31+j*1.3);g.rotation.set(B[0]-g.sd*0.02*a*w2,B[1]+0.03*a*w,B[2]+0.05*a*w);}   // (it lifts off the road, never down into it)
+    if(m.rwB[2]>0){const a=m.rwB[2]*kf;m.rw.rotation.x=m.rwB[0]+0.025*a*Math.sin(t*39);m.rw.rotation.z=m.rwB[1]+0.03*a*Math.sin(t*53+1);}}}
+// (a fresh nose / wing in the pits is a copy of the car's own: without the old one's marks)
+function dfxStrip0(o){const rm=[];o.traverse(c=>{if(c.userData.dmgFx)rm.push(c);});for(const c of rm)c.parent.remove(c);}
 function spareRW(m){if(m.rwSpare)return m.rwSpare;const g=new THREE.Group(),cl=m.rw.clone(true);cl.rotation.set(0,0,0);cl.position.set(-2.12,0.8,0);cl.traverse(o=>{o.visible=true;});
   g.add(cl);g.visible=false;m.body.add(g);return m.rwSpare=g;}
 // which parts the crew has already replaced at time wt of the stop (new nose / rear wing being fitted, corner fixed, wheel off)
 function fixViewAt(tl,wt){const f={fw:!!(tl.nose&&wt>=tl.nose.n0),rw:!!(tl.rwj&&wt>=tl.rwj.n0),sus:[0,1,2,3].map(w=>tl.fixS[w]!=null&&wt>=tl.fixS[w]),pk:[0,1,2,3].map(w=>wt>=tl.W[w].o1)};
   f.key=(f.fw?'1':'0')+(f.rw?'1':'0')+f.sus.map(b=>b?1:0).join('')+f.pk.map(b=>b?1:0).join('');return f;}
 function spareNose(m){if(m.nose)return m.nose;const g=new THREE.Group();
-  for(const h of m.fw){const cl=h.clone(true);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=true;});g.add(cl);}
+  for(const h of m.fw){const cl=h.clone(true);dfxStrip0(cl);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=true;});g.add(cl);}
   g.visible=false;m.body.add(g);return m.nose=g;}
 function noseAnimAt(N,wt){if(wt<N.o0)return null;if(wt<N.o1)return {ph:'off',u:smooth((wt-N.o0)/(N.o1-N.o0))};if(wt<N.n0)return {ph:'gone',u:0};
   if(wt<N.n1)return {ph:'on',u:smooth((wt-N.n0)/(N.n1-N.n0))};return {ph:'new',u:0};}
@@ -11929,9 +12023,13 @@ function particles(dt){
       if(c.dmg&&sp>12){const d=c.dmg;   // broken bodywork dragging on the tarmac throws sparks
         for(const [h,lz] of[[d.fp,0.82],[d.fn,-0.82]])if(h>=0.45&&h<1&&Math.random()<dt*sp*0.9)emit(SPK,c.x+ca*2.6-sa*lz,0.04,c.z+sa*2.6+ca*lz,ca*c.spd*0.55+(Math.random()-0.5)*3,0.6+Math.random()*1.8,sa*c.spd*0.55+(Math.random()-0.5)*3,0.2+Math.random()*0.25,0.07,0,1,1,0.75,0.35);
         for(let k=0;k<4;k++){const p=d.pk?d.pk[k]:0;if(p<0.3)continue;const lx=wX(k),lz=wZ(k),wx=c.x+ca*lx-sa*lz,wz=c.z+sa*lx+ca*lz;
-          if(p>=0.85&&Math.random()<dt*sp*1.2)emit(SPK,wx,0.03,wz,ca*c.spd*0.5+(Math.random()-0.5)*3,0.5+Math.random()*1.5,sa*c.spd*0.5+(Math.random()-0.5)*3,0.18+Math.random()*0.25,0.07,0,1,1,0.75,0.35);
-          if(Math.random()<dt*sp*0.08*p)spawnShard(wx,0.3,wz,ca*c.spd*0.35,sa*c.spd*0.35,c,RUBBER);
-          if(Math.random()<dt*6*p)emit(SMK,wx,0.2,wz,ca*c.spd*0.2,0.4,sa*c.spd*0.2,0.7+Math.random()*0.5,0.35,0.9,0.12*p,0.3,0.3,0.32);}
+          // 12-23: by stage, as the wheel shows it: soft (under 0.5) a thin haze; tearing (0.5-0.85) the most rubber and dark smoke; on the rim (0.85+) sparks from the rim, little rubber left to burn
+          const tear=p>=0.5&&p<0.85,rimOn=p>=0.85;
+          if(rimOn&&Math.random()<dt*sp*1.6)emit(SPK,wx,0.03,wz,ca*c.spd*0.5+(Math.random()-0.5)*3,0.5+Math.random()*1.5,sa*c.spd*0.5+(Math.random()-0.5)*3,0.18+Math.random()*0.25,0.07,0,1,1,0.75,0.35);
+          if(Math.random()<dt*sp*(tear?0.16:rimOn?0.03:0.02))spawnShard(wx,0.3,wz,ca*c.spd*0.35,sa*c.spd*0.35,c,RUBBER);
+          if(Math.random()<dt*(tear?11:rimOn?3:2.5))emit(SMK,wx,0.2,wz,ca*c.spd*0.2,0.4,sa*c.spd*0.2,0.7+Math.random()*0.5,tear?0.42:0.3,tear?1.1:0.8,tear?0.2:0.08,0.3,0.3,0.32);}
+        for(let k=0;k<2;k++)if(d.sd[k]>=0.55&&Math.random()<dt*sp*0.35){const lz=(k?1:-1)*0.62,lx=(d.sdA[k]?d.sdA[k].x:0.05)-0.25;   // the torn floor edge on that side touching the road now and then
+          emit(SPK,c.x+ca*lx-sa*lz,0.04,c.z+sa*lx+ca*lz,ca*c.spd*0.5+(Math.random()-0.5)*3,0.5+Math.random()*1.4,sa*c.spd*0.5+(Math.random()-0.5)*3,0.18+Math.random()*0.22,0.07,0,1,1,0.75,0.35);}
         for(let k=0;k<4;k++)if(d.sus[k]>=0.8&&Math.random()<dt*sp*0.7){const lx=wX(k),lz=wZ(k);emit(SPK,c.x+ca*lx-sa*lz,0.05,c.z+sa*lx+ca*lz,ca*c.spd*0.5+(Math.random()-0.5)*3,0.8+Math.random()*2,sa*c.spd*0.5+(Math.random()-0.5)*3,0.2+Math.random()*0.3,0.08,0,1,1,0.75,0.35);}}
       if(sp>8&&!c.pit){const sd=c.lat>=0?1:-1;if(Math.abs(c.lat)>sideLimit(c.idx,sd)-1.13&&Math.random()<dt*sp*2.2){const t=T[c.idx],nx=-t[1]*sd,nz=t[0]*sd,va=c.va!=null?c.va:c.a,vx=Math.cos(va)*c.spd,vz=Math.sin(va)*c.spd;   // v15: scraping along the barrier
         for(let q=0;q<3;q++)emit(SPK,c.x+nx*0.85+ca*(Math.random()-0.3)*2,0.1+Math.random()*0.3,c.z+nz*0.85+sa*(Math.random()-0.3)*2,vx*0.55-nx*(1+Math.random()*3)+(Math.random()-0.5)*3,0.6+Math.random()*2.2,vz*0.55-nz*(1+Math.random()*3)+(Math.random()-0.5)*3,0.2+Math.random()*0.3,0.07,0,1,1,0.78,0.38);}}
