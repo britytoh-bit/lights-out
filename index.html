@@ -2769,7 +2769,9 @@ function stepPlayer(race,c,dt,inp){
     const left=Math.max(0,a-Math.min(rate*dt,(a+0.025)*(1-Math.exp(-(29+si*4)*dt))));
     c.st=Math.sign(c.st)*left;
   }else{
-    const stepMax=ramp*dt+(reversing?Math.min(Math.abs(c.st)*0.6,ramp*dt*1.5):0);
+    // Bring full lock in sooner on tight, slow turns. Preserve centre and fast turn-in.
+    const hairpin=ana&&c.spd>0&&!reversing?Math.max(0,Math.min(1,(33-c.spd)/15))*Math.max(0,(Math.abs(tgt)-.45)/.55):0;
+    const stepMax=ramp*(1+.19*hairpin)*dt+(reversing?Math.min(Math.abs(c.st)*0.6,ramp*dt*1.5):0);
     c.st+=Math.max(-stepMax,Math.min(stepMax,tgt-c.st));
   }
   // pedals: keys press the pedal over a few hundredths of a second instead of instantly (brake: ~0.1 s to 90 %)
@@ -2893,7 +2895,9 @@ function carDyn(c,h,S,sw,tg,asst,inp){
   // limit first; in a straight line a bump or a camber difference decides it. Wheel 0 = left (-z), 1 = right (+z); turning right (latG > 0)
   // loads the left one. (Load transfer: m * a_lat * CoG height / front track, ~55 % of it taken at the front - game values.)
   const shF=c.shF||(c.shF=[0.5,0.5]),shA=c.shA||(c.shA=[0.5,0.5]),lkW=c.lkW||(c.lkW=[0,0]),lkS=c.lkS||(c.lkS=[false,false]),fbW=c.fbW||(c.fbW=[0,0]);
-  {const dl=transfer*0.55/Math.max(1,Fzf),nz=0.018*Math.sin(c.prog*0.93+(c.id||0)*1.7)*Math.sin(c.prog*0.37+0.6);   // (0.79 m: half the front track)
+  {// A loaded front tyre on a kerb briefly unloads between ribs under braking.
+   const kerb=c.kerbW===.5&&v>8 ? .024*Math.min(1,(v-8)/22)*Math.sign(c.lat)*Math.sin(c.prog*9.7):0;
+   const dl=transfer*0.55/Math.max(1,Fzf),nz=kerb+0.018*Math.sin(c.prog*0.93+(c.id||0)*1.7)*Math.sin(c.prog*0.37+0.6);   // (0.79 m: half the front track)
    shA[0]=Math.max(0.1,Math.min(0.9,0.5+dl));shA[1]=1-shA[0];shF[0]=Math.max(0.1,Math.min(0.9,shA[0]+nz));shF[1]=1-shF[0];}   // shA: the load as the car's sensors see it; shF with the bumps
   for(let w=0;w<2;w++){let fw=FbF/2;   // the same pressure in both front brakes...
     if(asst.abs===2)fw=Math.min(fw,limF*shA[w]*0.95);   // ...but the assist holds each wheel just under its own limit (a per-wheel ABS)
@@ -10943,7 +10947,9 @@ function sync(dt){
       }m.body.position.y=m.sqY+(v>45?(bumpy(c.idx)-0.5)*0.006*Math.sin(performance.now()*0.05+i)*Math.min(1,(v-45)/40):0)+m.rumble;}}
     // wheels: locked wheels stop, spinning rears turn faster than the road
     {const dA=c.spd*dt/0.36,sw=m.spinW||(m.spinW=[0,0,0,0]);for(let w=0;w<4;w++){const lk=w<2?((c.lkS?c.lkS[w]:c.lockF)||(c.aiLk>0&&c.aiLkW===w)):c.lockR;   // v12h: per wheel
-       if(!lk)sw[w]-=w<2?dA:dA*(c.spinR?1.7:1);m.wheels[w].rotation.z=sw[w];}}
+       const slip=w<2?c.lkW?.[w]:c.lkR;
+       const drag=c.isP&&!c.pit?Math.min(1,Math.max(0,slip||0)):0;
+       if(!lk)sw[w]-=dA*(1-.8*drag*drag)*(w>=2&&c.spinR?1.7:1);m.wheels[w].rotation.z=sw[w];}}
     // front wheels show the real road-wheel angle: the player's physics angle, or for other cars the geometric angle
     // for their turn rate (atan(wheelbase * yaw rate / speed)) - a few degrees at speed, near full lock only in hairpins
     {let d;if(c.isP&&!c.pit&&c.delta!=null)d=c.delta;else{const v=Math.abs(c.spd),om=v>0.5?(c.latG||0)/v:0;d=Math.atan(PH.L*om/Math.max(v,4))+0.03*Math.max(-1,Math.min(1,c.st||0));}
@@ -10952,7 +10958,9 @@ function sync(dt){
     {const ao=c.aeroOpen||0,k=Math.min(1,dt*9);   // straight mode flattens the flaps (wet, low grip: the front ones only - B7.1.1d, it was the rear half-open), corner mode restores them
      for(const pv of m.drs.children){const u=pv.userData,t=ao===2?u.o:u.c;pv.rotation.z+=(t-pv.rotation.z)*k;}
      for(const pv of m.ffp){const u=pv.userData,t=ao>=1?u.o:u.c;pv.rotation.z+=(t-pv.rotation.z)*k;}}
-    if(m.sw){const th=Math.max(-1.6,Math.min(1.6,(m.steer||0)/Math.max(0.05,steerMax(Math.abs(c.spd)))*0.95));m.sw.g.rotation.x=th;   // shows the assist's counter-steer
+    if(m.sw){const speed=Math.abs(c.spd),lock=(m.steer||0)/Math.max(.05,steerMax(speed));
+      const bump=c.pit?0:m.rumble*2.4;
+      const th=Math.max(-1.35,Math.min(1.35,lock*(.86+.38*Math.max(0,1-speed/45))+bump));m.sw.g.rotation.x=th;   // shows the assist's counter-steer
       const co=Math.cos(th),si=Math.sin(th);
       const cl=m.sw.col,wsc=cl.scale.x,wp=cl.position,tc=Math.cos(cl.rotation.z),ts=Math.sin(cl.rotation.z);m.sw.arms.forEach(a=>{const sd=a.userData.s,hx=-.107,hy=-.022,hz=sd*.172,y1=hy*co-hz*si,z1=hy*si+hz*co,wx=wp.x+(hx*tc-y1*ts)*wsc,wy=wp.y+(hx*ts+y1*tc)*wsc,wz=z1*wsc;
         _v.set(wx,wy,wz);const sh=_armS.set(-0.3+m.ck.x,0.3+m.ck.y,sd*0.36),dir=_armD.copy(_v).sub(sh),L=dir.length();a.position.copy(sh);a.quaternion.setFromUnitVectors(_up,dir.normalize());a.scale.set(1,L,1);});}
