@@ -2550,10 +2550,33 @@ function checkPitEntry(race,c){
   const s=pitSideR(r),l=c.lat*s,pl=Math.abs(pitLatR(r));
   if(pl-HALF>=3.2&&(l>=HALF+2.4||(w0-r>=6&&l>=sideLimit(c.idx,s)-1.5))){enterPit(race,c);c.pit.r0=r;c.pit.relax=true;}   // (or right against the barrier where that is closer - Monaco - while there is room to get over)
 }
-function unsafeRelease(race,c){if((c.pit.held||0)>(race.cars.some(o=>o!==c&&o.team===c.team&&o.pit&&o.pit.state==='in'&&o.pit.wait)?1.2:3))return false;   // (v12i: at most 3 s, 1.2 s when the team-mate is waiting for the box)   // v12i: at most 4 s, and only for a car within ~18 m (it held for 32 m: under a safety car, with a train of cars in the lane, 6 s every time)
-  const fl=PIT.side*pitLatR(zoneR(c.idx));
-  for(const o of race.cars){if(o===c||o.gone||!o.pit||o.pit.state==='stop')continue;if(o.pit.state==='in'&&!o.pit.redQ&&o.pit.box<=zoneR(c.idx)+1)continue;   // v12i: one that stops at its own box before it gets here is no danger
-    const dp=gapTo(c,o);if(dp>-4&&dp<3&&Math.abs(o.lat-fl)<2.6&&o.spd>3)return true;}return false;}   // (v12i: a car about to be alongside, within ~8 m; one further back slows for it)
+// 12-23 윤택님 「피트 나오는 차랑 지나가는 차들이 아직도 부딪힘」: the release only looked 8 m back and gave up after 3 s (1.2 s with the team-mate waiting), and a car
+// in the fast lane did not see a car coming out of its box until that car was already in its line - at 80 km/h it was 8 m back a third of a second before the touch
+// (field runs: every pit-lane contact was a car pulling out of its box into one coming down the lane). Now:
+// - the car in the box waits for any car in the lane (or leaving a box behind it) that could not slow for it: nearer than 7 m + v2/32 (about 22 m at the limit);
+// - held over PIT_SIG s, the next car down the lane that can still stop comfortably lets it out (pitLetOut, in stepPit) - a train of cars does not hold it for ever;
+// - a car coming down the lane follows one that is leaving its box ahead from the moment it moves, not once it is across (pitLetOut);
+// - PIT_HOLD s at the very most (then as before: only a car within 8 m holds it).
+const PIT_SIG=1,PIT_HOLD=12;
+function unsafeRelease(race,c){const hard=(c.pit.held||0)>PIT_HOLD,r=zoneR(c.idx),fl=PIT.side*pitLatR(r);
+  for(const o of race.cars){if(o===c||o.gone||!o.pit||o.inGarage)continue;const os=o.pit.state;if(os==='stop'||os==='garage'||os==='red'||os==='join')continue;if(os==='in'&&!o.pit.redQ&&o.pit.box<=r+1)continue;   // v12i: one that stops at its own box before it gets here is no danger
+    const dp=gapTo(c,o);if(!hard&&os==='in'&&o.pit.wait&&dp>0&&dp<7&&(o.spd>0.5||Math.abs(o.lat-fl)<3.6))return true;   // one still pulling over to wait for its team-mate just ahead (nobody follows a waiting car: it was driven into)
+    if(dp>=3||dp<-40)continue;if(!(Math.abs(o.lat-fl)<2.6||(os==='out'&&dp<0)))continue;   // in the fast lane, or on its way into it from a box behind
+    if(dp>-4){if(o.spd>3||!hard)return true;continue;}   // alongside or about to be - moving, or standing in a queue (it pulled out into a queue stopped at the exit light)
+    if(!hard&&o.spd>0.5&&-dp*STEP<7+o.spd*o.spd/32)return true;}return false;}
+// what a car driving down the pit lane (c, at lane step r0) may do for the cars at the boxes ahead: follow one that is pulling out, stop for one that has waited
+function pitLetOut(race,c,r0,along,vt,inL){const pp=c.pit;
+  for(const o of race.cars){if(o===c||o.gone||!o.pit||o.inGarage)continue;const op=o.pit,os=op.state,lv=os==='out'&&op.outR!=null&&zoneR(o.idx)-op.outR<7,sig=inL&&os==='stop'&&op.t<=0&&(op.held||0)>PIT_SIG,
+      fol=!lv&&!sig&&(os==='in'||os==='out')&&!op.wait&&!op.redQ&&!pp.redQ&&(Math.abs(o.lat-PIT.side*pitLatR(Math.max(0,Math.min(PIT.Z,zoneR(o.idx)))))<2.2||(!inL&&Math.abs(o.lat-c.lat)<2.2));   // fol: one ahead in the driving line itself, however far the braking distance reaches (it only looked 22 m ahead: a car slowing hard was run into)
+    if(pp.state==='in'&&!pp.redQ&&o.team===c.team&&(os==='stop'||os==='in')&&!op.redQ){const q=gapTo(c,o);if(q>0&&q<14)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,q*STEP-along-9)));}   // behind the team-mate into the same box: 9 m, not nose to tail
+    if(pp.state==='out'&&os==='in'&&op.wait&&pp.outR!=null&&r0-pp.outR<2){const q=gapTo(c,o);if(q>0&&q<8)pp.cut=true;}
+    if(!lv&&!sig&&!fol)continue;if(lv&&!inL)continue;
+    const dp=gapTo(c,o);if(dp<=0.5||dp>40)continue;if(pp.state==='in'&&!pp.redQ&&pp.box<=zoneR(o.idx)+1)continue;   // we stop before we get there
+    if(fol){vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,dp*STEP-along-8-0.3*c.spd)));continue;}
+    const d=dp*STEP-along;
+    if(lv)vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,d-8-0.3*c.spd)));
+    else if(d>=10+c.spd*c.spd/20)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,d-9.5)));}   // (one too close to stop goes by; the box waits for it)
+  return vt;}
 function boxBusy(race,c){return race.cars.some(o=>o!==c&&!o.gone&&o.team===c.team&&o.pit&&(o.pit.state==='stop'||(o.pit.state==='garage'&&!o.inGarage)));}
 // v11f: the corner speeds ahead (a little under the racing line's), reachable with firm braking (14 m/s2) - the pit autopilot
 // uses it on the exit road and while joining so it never arrives at a corner too fast
@@ -2676,14 +2699,14 @@ function stepPit(race,c,dt,inp){
   // v12i: a car that has to wait for its team-mate in the box (double stack) waits in the working lane, not half across the fast lane
   if(pp.state==='in'&&!pp.redQ&&!pp.wait&&pp.box-r0<14&&boxBusy(race,c))pp.wait=true;
   const latAt=(r)=>{let lt=pitLatR(r);const r0=pp.r0||0,rb=pp.r0!=null?r0+10:Math.max(6,Math.min(PIT.RAMP,40,pitW0()-10));if(r<rb){const k=smooth((r-r0)/(rb-r0));lt=pp.lat0*(1-k)+lt*k;}   // v11f: fully in the lane before the pit wall starts (was: pushed across its end); v12f: a car taken in at the wall (r0) eases over in 20 m
-    const d=pp.box-r,dW=d-(pp.wait?3:0);if(pp.state==='in'&&!pp.redQ&&dW<8&&d>-3)lt+=4.5*smooth(Math.min(1,1-dW/8));if(pp.redQ)lt+=4.5*(pp.byp||0);if(pp.state==='stop'||pp.state==='garage')lt+=4.5;   // into the own box only at the last moment (past the others in the fast lane)
-    if(pp.state==='out'){const e=r-pp.outR;if(e<6)lt+=4.5*(1-smooth(e/6));}return lt;};   // v12i: out of the box straight into the fast lane (12 m; it took 44 m, along the other teams' boxes)
+    const d=pp.box-r,dW=d-(pp.wait?4:0);if(pp.state==='in'&&!pp.redQ&&dW<8&&d>-3)lt+=4.5*smooth(Math.min(1,1-dW/8));if(pp.redQ)lt+=4.5*(pp.byp||0);if(pp.state==='stop'||pp.state==='garage')lt+=4.5;   // into the own box only at the last moment (past the others in the fast lane)
+    if(pp.state==='out'){const e=r-pp.outR,E=pp.cut?3:6;if(e<E)lt+=4.5*(1-smooth(e/E));}return lt;};   // (12-23 cut: a car waiting for its team-mate just ahead - straight across, in 6 m)   // v12i: out of the box straight into the fast lane (12 m; it took 44 m, along the other teams' boxes)
   if(pp.state==='stop'){
     c.spd=0;pp.t-=dt;const ta=Math.atan2(ti.t[1],ti.t[0]);let d=ta-c.a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.a+=d*Math.min(1,dt*4);
     for(let k=0;k<4;k++)c.ty.temp[k]+=(28-c.ty.temp[k])*0.02*dt;
     if(pp.t<=0&&unsafeRelease(race,c)){pp.t=0;pp.held=(pp.held||0)+dt;}   // car coming down the fast lane: wait (unsafe releases are penalised in F1)
     else if(pp.t<=0){const old=c.ty.comp;c.ty=newTyres(c.nextComp,tyreT0(c.nextComp));c.used.add(c.nextComp);c.stints.push(c.nextComp);c.stops++;c.stopTimes.push(pp.service);
-      pp.state='out';pp.outR=r0;pp.relT=race.t;c.nextComp=null;const fixed=dmgAny(c.dmg);if(c.dmg)c.dmg=newDmg();c.flat=0;c.flatW=[0,0,0,0];   // everything repaired, new tyres (flat spots gone)
+      pp.state='out';pp.outR=r0;pp.relT=race.t;pp.cut=race.cars.some(o=>o!==c&&!o.gone&&o.pit&&o.pit.state==='in'&&o.pit.wait&&gapTo(c,o)>0&&gapTo(c,o)<6);c.nextComp=null;const fixed=dmgAny(c.dmg);if(c.dmg)c.dmg=newDmg();c.flat=0;c.flatW=[0,0,0,0];   // everything repaired, new tyres (flat spots gone)
       const rep=!!pp.rep&&pp.rep.n>0,best=!pp.mis&&!rep&&pp.service<(race.bestStop??9);if(best)race.bestStop=pp.service;
       const fast=best&&!race.sess&&pp.service<2.1;
       if(c.isP)race.EV.push({type:'pitGo',comp:c.ty.comp,t:pp.service,nose:!!pp.nose,rep,fixed,mis:pp.mis,best:fast});
@@ -2703,7 +2726,7 @@ function stepPit(race,c,dt,inp){
   else vt=Math.min(vt,pitAheadV(race,c,ti,tyreGrip(c)));   // pit exit road: no faster than the track allows just ahead, nor than the next corner allows (v11f)
   if(PIT.lrm)vt=Math.min(vt,Math.max(12,Math.sqrt(20*PIT.lrm[Math.max(0,Math.min(PIT.Z,r0))])));   // tight bends in the pit road itself (never a crawl)
   {const VP=pitVP(),q=Math.max(0,Math.min(PIT.Z,r0+ti.along/STEP)),a=Math.floor(q),b=Math.min(PIT.Z,a+1);vt=Math.min(vt,VP[a]+(VP[b]-VP[a])*(q-a));}
-  if(pp.state==='in'){let stopAt=pp.redQ?redQR(pp.q):pp.box-(boxBusy(race,c)?3:0);/* v12i: right behind the team-mate's car, 3 steps */const d=(stopAt-r0)*STEP-ti.along;
+  if(pp.state==='in'){let stopAt=pp.redQ?redQR(pp.q):pp.box-(boxBusy(race,c)?4:0);/* v12i: right behind the team-mate's car (12-23: 4 steps, 8 m - at 3 the two cars' ends met) */const d=(stopAt-r0)*STEP-ti.along;
     vt=Math.min(vt,Math.sqrt(2*(pp.redQ?7:11)*Math.max(0,d-0.4-0.1*c.spd)));   // v12i: a firm stop into the box (0.7 g held up the fast lane for 35 m)
     if(pp.redQ){pp.stuckT=c.spd<0.3?(pp.stuckT||0)+dt:0;if((d<1.2&&c.spd<1.2)||pp.stuckT>2.5){redHold(race,c);return;}}
     else if(race.sess&&!c.isP&&d<1.2&&c.spd<1.2){pp.state='garage';pp.t=1e9;pp.hideT=race.t+2.5;pp.stopT=null;c.spd=0;if(c.run){c.run.ph='garage';c.run.k++;}return;}   // session: back into the garage
@@ -2721,6 +2744,7 @@ function stepPit(race,c,dt,inp){
   for(const o of race.cars){if(o===c||o.gone||!o.pit||o.pit.state==='garage'||(c.pit.state==='out'&&o.pit.state==='in'&&o.pit.wait))continue;const dp=gapTo(c,o);if(fw>11&&dp>0&&dp<fw&&(o.pit.state==='out'||(o.pit.state==='join'&&pitSideR(PIT.Z)*o.lat>HALF-4)))vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,dp*STEP-8-0.3*c.spd)));if(dp>0&&dp<11&&Math.abs(o.lat-PIT.side*latAt(Math.max(r0,Math.min(PIT.Z,r0+dp-3))))<2.6)vt=o.spd<1&&dp>=3.6?Math.min(vt,Math.sqrt(2*4*(dp-3.6)*STEP)):Math.min(vt,dp<3.5?0:Math.max(0,o.spd-(dp<6?1.5:0)));}   // 11-06 QA: leaving the box, not behind a car waiting in the working lane for its team-mate (off this line: a car stood 15 s there)
   // v13k: the last 40 m of the exit road - where it runs beside the track (Austin: onto the racing line out of turn 1) - give
   // way to a car on the track that is level or just ahead in the same metres, before the merge, not after it
+  vt=pitLetOut(race,c,r0,ti.along,vt,r0>=limIn&&r0<limOut);   // 12-23: the car ahead in the lane, and the cars at the boxes ahead
   if(pp.state==='out'&&r0>PIT.Z-40)for(const o of race.cars){if(o===c||o.gone||o.pit||o.inGarage||o.dnf||o.spd<2)continue;const dm=gapTo(c,o)*STEP;
     if(dm>0&&dm<25&&Math.abs(o.lat-c.lat)<2.6)vt=Math.min(vt,o.spd*(dm<8?0.9:1));}   // (11-11: not one behind - the blend lane is ours)
   if(pp.state==='out'&&r0>=PIT.Z-PIT.RX){const dMe=Math.max(0,(PIT.Z-1-r0)*STEP-ti.along);if(c.isP)vt=Math.min(vt,pitYield(race,c,ti,dMe,dt,r0>PIT.Z-40));   // 11-08: past the line - let a car coming down the track pass the merge first
