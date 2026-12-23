@@ -2539,10 +2539,14 @@ function enterPit(race,c){
   if(race.sess)c.lapInv=true;   // an in-lap is not a timed lap
   if(c.isP)race.EV.push({type:'pitIn'});
 }
+// 12-23 2nd: two cars turned into the pit entry side by side (one from the far side of the road, asking for the pits 50 m before it) and met on the ramp, where both
+// lines run into the one lane. A car level with another that is going in, and further from the pit side than it, does not turn in this lap (nor decide to, that late)
+function pitAbreast(race,c){for(const o of race.cars){if(o===c||o.gone||o.dnf)continue;const inn=!!o.pit&&o.pit.state==='in'&&zoneR(o.idx)<20;if(!inn&&!(o.pitReq&&!o.pit))continue;
+    if(Math.abs(gapTo(c,o))<5&&Math.abs(o.lat-c.lat)>1.2&&(inn||PIT.side*o.lat>PIT.side*c.lat))return true;}return false;}
 function checkPitEntry(race,c){
   if(c.pit||c.fin!=null||race.form)return;
   const r=zoneR(c.idx);if(r<0)return;
-  if(c.pitReq&&r<=6){enterPit(race,c);return;}
+  if(c.pitReq&&r<=6){if(!c.isP&&pitAbreast(race,c))return;enterPit(race,c);return;}
   // v12f: without a pit request a car is taken in only when it really drives into the pit road: 2.4 m or more past the track edge
   // where the lane has left the track, before the pit wall begins. It used to be any car 0.8 m past the edge in the first 90 m of the
   // pit zone - at Yas Marina, where the lane runs along the inside kerb of the last corner, clipping the apex meant a pit stop.
@@ -2561,18 +2565,19 @@ const PIT_SIG=1,PIT_HOLD=12;
 function unsafeRelease(race,c){const hard=(c.pit.held||0)>PIT_HOLD,r=zoneR(c.idx),fl=PIT.side*pitLatR(r);
   for(const o of race.cars){if(o===c||o.gone||!o.pit||o.inGarage)continue;const os=o.pit.state;if(os==='stop'||os==='garage'||os==='red'||os==='join')continue;if(os==='in'&&!o.pit.redQ&&o.pit.box<=r+1)continue;   // v12i: one that stops at its own box before it gets here is no danger
     const dp=gapTo(c,o);if(!hard&&os==='in'&&o.pit.wait&&dp>0&&dp<7&&(o.spd>0.5||Math.abs(o.lat-fl)<3.6))return true;   // one still pulling over to wait for its team-mate just ahead (nobody follows a waiting car: it was driven into)
+    if(os==='out'&&o.pit.outR!=null&&zoneR(o.idx)-o.pit.outR<7&&dp>-4&&dp<6)return true;   // 12-23 2nd: the car at the next box (or garage) is pulling out this moment - one at a time (two left together and met in the lane: qualifying, every car out of its garage at once)
     if(dp>=3||dp<-40)continue;if(!(Math.abs(o.lat-fl)<2.6||(os==='out'&&dp<0)))continue;   // in the fast lane, or on its way into it from a box behind
     if(dp>-4){if(o.spd>3||!hard)return true;continue;}   // alongside or about to be - moving, or standing in a queue (it pulled out into a queue stopped at the exit light)
-    if(!hard&&o.spd>0.5&&-dp*STEP<7+o.spd*o.spd/32)return true;}return false;}
+    if(o.spd>0.5&&-dp*STEP<(hard?7+0.6*o.spd:7+o.spd*o.spd/32))return true;}return false;}   // (12-23 2nd: past PIT_HOLD still not into one that is alongside within ~0.6 s - 20 m at the limit; a car that has stopped for it does not hold it)
 // what a car driving down the pit lane (c, at lane step r0) may do for the cars at the boxes ahead: follow one that is pulling out, stop for one that has waited
 function pitLetOut(race,c,r0,along,vt,inL){const pp=c.pit;
   for(const o of race.cars){if(o===c||o.gone||!o.pit||o.inGarage)continue;const op=o.pit,os=op.state,lv=os==='out'&&op.outR!=null&&zoneR(o.idx)-op.outR<7,sig=inL&&os==='stop'&&op.t<=0&&(op.held||0)>PIT_SIG,
-      fol=!lv&&!sig&&(os==='in'||os==='out')&&!op.wait&&!op.redQ&&!pp.redQ&&(Math.abs(o.lat-PIT.side*pitLatR(Math.max(0,Math.min(PIT.Z,zoneR(o.idx)))))<2.2||(!inL&&Math.abs(o.lat-c.lat)<2.2));   // fol: one ahead in the driving line itself, however far the braking distance reaches (it only looked 22 m ahead: a car slowing hard was run into)
+      fol=!lv&&!sig&&(os==='in'||os==='out')&&!op.wait&&!op.redQ&&!pp.redQ&&(Math.abs(o.lat-PIT.side*pitLatR(Math.max(0,Math.min(PIT.Z,zoneR(o.idx)))))<2.2||(!inL&&Math.abs(o.lat-c.lat)<3));   // fol: one ahead in the driving line itself, however far the braking distance reaches (it only looked 22 m ahead: a car slowing hard was run into)
     if(pp.state==='in'&&!pp.redQ&&o.team===c.team&&(os==='stop'||os==='in')&&!op.redQ){const q=gapTo(c,o);if(q>0&&q<14)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,q*STEP-along-9)));}   // behind the team-mate into the same box: 9 m, not nose to tail
     if(pp.state==='out'&&os==='in'&&op.wait&&pp.outR!=null&&r0-pp.outR<2){const q=gapTo(c,o);if(q>0&&q<8)pp.cut=true;}
     if(!lv&&!sig&&!fol)continue;if(lv&&!inL)continue;
     const dp=gapTo(c,o);if(dp<=0.5||dp>40)continue;if(pp.state==='in'&&!pp.redQ&&pp.box<=zoneR(o.idx)+1)continue;   // we stop before we get there
-    if(fol){vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,dp*STEP-along-8-0.3*c.spd)));continue;}
+    if(fol){const d=dp*STEP-along;vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,d-8-0.3*c.spd)),d<8?Math.max(0,o.spd-2):VMAX);continue;}   // (12-23 2nd: and never closer than 8 m at the same speed - on the entry ramp two cars 6 m apart touched as their lines met)
     const d=dp*STEP-along;
     if(lv)vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,d-8-0.3*c.spd)));
     else if(d>=10+c.spd*c.spd/20)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,d-9.5)));}   // (one too close to stop goes by; the box waits for it)
@@ -3171,7 +3176,7 @@ function stepAI(race,c,dt){
   const startPh=!c.stEnd;   // cars hold their column there and only make small moves (they used to swerve left-right across the field)
   const r=zoneR(c.idx);
   const dPE=wrap(PIT.E-c.idx)*STEP;   // metres to the pit entry
-  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&aiWantsPit(race,c)&&!yieldToMate(race,c))c.pitReq=true;
+  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&aiWantsPit(race,c)&&!yieldToMate(race,c)&&!(dPE<150&&pitAbreast(race,c)))c.pitReq=true;
   if(c.pitReq&&!c.pit&&dPE>60&&r<0&&yieldToMate(race,c))c.pitReq=false;   // (called in already, still well before the pit entry: it waits a lap)
   const hwA=hwAhead(c.idx,60),lim=hwA-1.6,LIMA=hwA-0.9;   // v13: a narrow stretch ahead (Baku's castle): the lanes close in before it
   // the racing line: c.rlw says how much this car follows it (0 = plain lanes across the track: just after the start, lining up for
