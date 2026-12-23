@@ -7956,6 +7956,12 @@ function buildPitCrew(scene,W,kit){
   for(let t=0;t<NT;t++){col.set(TEAMS[t].p).convertSRGBToLinear();hc.set(TEAMS[t].s).convertSRGBToLinear();col2.copy(lum(hc)<lum(col)?hc:col).multiplyScalar(0.85);   // trousers in the darker team colour
     for(let k=0;k<CN;k++){const f=t*CN+k;C.torso.setColorAt(f,col);C.head.setColorAt(f,hc);for(const q of[0,1]){C.uarm.setColorAt(2*f+q,col);C.farm.setColorAt(2*f+q,col);C.thigh.setColorAt(2*f+q,col2);C.shin.setColorAt(2*f+q,col2);}}}
   // pneumatic wheel guns
+  // Reuse the same instance transforms. Full detail returns before entering the pits.
+  if(isTouch){
+    const farSuit=vcol(new THREE.LatheGeometry([[.125,0],[.145,.31],[.2,.83],[.115,1]].map(p=>new THREE.Vector2(...p)),6),(x,y)=>y<.32?.73:1);
+    const farHelmet=vcol(new THREE.SphereGeometry(.125,7,4).scale(1.08,1,.96),(x,y)=>x>.055&&Math.abs(y)<.045?.05:1);
+    C.crewLOD=[[C.torso,torsoG,farSuit],[C.head,helmG,farHelmet],[C.hand,C.hand.geometry,new THREE.OctahedronGeometry(.046)]];
+  }
   C.gun=mk(mergeGeos([new THREE.BoxGeometry(0.2,0.11,0.1).translate(-0.03,0,0),new THREE.CylinderGeometry(0.036,0.036,0.17,10).rotateZ(Math.PI/2).translate(0.15,0,0),new THREE.BoxGeometry(0.05,0.15,0.05).translate(-0.08,-0.1,0)]),
     new THREE.MeshStandardMaterial({color:0x9aa1a8,roughness:0.3,metalness:0.85}),NT*4,true);
   // jacks: low trolley with the lifting pad at +x, long handle from the back end
@@ -11450,6 +11456,10 @@ function pitFx(dt){
   {let dmin=1e9;for(const f of C.boxF){dmin=Math.min(dmin,Math.hypot(f.x-VP().x,f.z-VP().z));}const vis=dmin<190;
    if(vis!==C.vis){C.vis=vis;for(const k of['torso','head','uarm','farm','thigh','shin','foot','hand','gun','jackB','jackH','wT','wR','wC','lamp','gantry'])C[k].visible=vis;}
    /* 10-30: the 176 loose wheels are drawn in full (no culling) - ~160k triangles in the view and as many again in the shadow map, the pit straight cost twice any other part of a lap. From the track (the boxes are 20 m+ away) the light wheels and no wheel shadows - full detail only in the pit lane, where they are a metre or two away */
+   if(C.crewLOD&&vis){
+     const close=!!race.player.pit||dmin<(C.closeCrew?21:17);
+     if(close!==C.closeCrew){C.closeCrew=close;for(const [im,full,light] of C.crewLOD)im.geometry=close?full:light}
+   }
    const nr=!!race.player.pit||dmin<15;if(C.geoHi&&nr!==C.near){C.near=nr;const G=nr?C.geoHi:C.geoLo;C.wT.geometry=G[0];C.wR.geometry=G[1];C.wC.geometry=G[2];C.wT.castShadow=nr;}
    // 10-31 (phone 「high」 test: the slow points sat on the run to the line, with the 198 crew in view): the crews cast shadows only
    // when I am in the pit lane or within 40 m of a box - from the track their shadows are a few pixels, ~95k triangles in the shadow map
@@ -11698,15 +11708,17 @@ function initParticles(){
   SPR=makePS(1600,mt,THREE.NormalBlending);initRain();initSkids();initDebris();
 }
 let EML=0;   // road height under the car emitting
-function emit(ps,x,y,z,vx,vy,vz,life,size,grow,a0,r,g,b){const i=ps.head;ps.head=(ps.head+1)%ps.max;ps.pts.visible=true;
+function emit(ps,x,y,z,vx,vy,vz,life,size,grow,a0,r,g,b){ps.emitted=true;const i=ps.head;ps.head=(ps.head+1)%ps.max;ps.pts.visible=true;
   ps.pos[i*3]=x;ps.pos[i*3+1]=y+EML;ps.fl[i]=EML;ps.pos[i*3+2]=z;ps.vel[i*3]=vx;ps.vel[i*3+1]=vy;ps.vel[i*3+2]=vz;ps.life[i]=life;ps.age[i]=0;ps.size[i]=size;ps.grow[i]=grow;ps.a0[i]=a0;ps.alpha[i]=a0;ps.col[i*3]=r;ps.col[i*3+1]=g;ps.col[i*3+2]=b;}
 function stepPS(ps,dt,grav,drag){
+  if(!ps.live&&!ps.emitted){ps.pts.visible=false;return}
+  if(ps.emitted){ps.geo.attributes.pcol.needsUpdate=true;ps.emitted=false}
   const P3=ps.pos,V=ps.vel,k=Math.max(0,1-drag*dt);let live=0;
   for(let i=0;i<ps.max;i++){if(ps.life[i]<=0)continue;live++;ps.age[i]+=dt;const f=ps.age[i]/ps.life[i];if(f>=1){ps.life[i]=0;ps.alpha[i]=0;continue;}
     V[i*3+1]-=grav*dt;V[i*3]*=k;V[i*3+1]*=k;V[i*3+2]*=k;P3[i*3]+=V[i*3]*dt;P3[i*3+1]+=V[i*3+1]*dt;P3[i*3+2]+=V[i*3+2]*dt;
     if(P3[i*3+1]<0.02+ps.fl[i]){P3[i*3+1]=0.02+ps.fl[i];V[i*3+1]*=-0.3;}ps.size[i]+=ps.grow[i]*dt;ps.alpha[i]=ps.a0[i]*(1-f)*(f<0.1?f*10:1);}
   const was=ps.live;ps.live=live;ps.pts.visible=live>0;if(!live&&!was)return;   // v15: nothing alive: no uploads, no draw call (one last upload hides the dead ones)
-  ps.geo.attributes.position.needsUpdate=true;ps.geo.attributes.alpha.needsUpdate=true;ps.geo.attributes.size.needsUpdate=true;ps.geo.attributes.pcol.needsUpdate=true;
+  ps.geo.attributes.position.needsUpdate=true;ps.geo.attributes.alpha.needsUpdate=true;ps.geo.attributes.size.needsUpdate=true;
   ps.mat.uniforms.scale.value=renderer.getDrawingBufferSize(_dbs).y/2/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
 }
 function bumpy(i){return fbm(i/40,3.3,N/40,2,61);}
