@@ -4535,7 +4535,9 @@ function buildWorld(scene,renderer,opt){
   W.bkUp=[barrM,wallM,wallM2,topM,fenceM];   // (v15: these read the baked sun too - see bakeGround)
   add(wall(i=>LPv(i)+0.3,1.25,4.2,k=>np(1)(k)&&!inTun(k)),fenceM);add(wall(i=>-LNv(i)-0.3,1.25,4.2,k=>np(-1)(k)&&!inTun(k)),fenceM);
   // fence posts (instanced)
-  {const cnt=Math.ceil(N/3)*2,pg=new THREE.CylinderGeometry(0.06,0.06,4.3,6,1,true);pg.translate(0,2.15,0);const im=new THREE.InstancedMesh(pg,topM,cnt),m4=new THREE.Matrix4();let k=0;
+  // 12-24: an instanced mesh gets a material of its own (also the lamp poles and the crews' loose wheels): one shared with ordinary meshes made three look its
+  // shader up again (every parameter, a 100-part key) each time the drawing went from one kind to the other - 6 times a frame
+  {const cnt=Math.ceil(N/3)*2,pg=new THREE.CylinderGeometry(0.06,0.06,4.3,6,1,true);pg.translate(0,2.15,0);const postM=topM.clone(),im=new THREE.InstancedMesh(pg,postM,cnt),m4=new THREE.Matrix4();let k=0;W.bkUp.push(postM);
    for(let i=0;i<N;i+=3)for(const s of[1,-1]){if(PZ(i,s)||inTun(i)||esw(i,s))continue;const o=latC(i,s>0?LPv(i)+0.3:-(LNv(i)+0.3)),p=P[i],t=T[i];m4.makeTranslation(p[0]-t[1]*o,0,p[1]+t[0]*o);im.setMatrixAt(k++,m4);}im.count=k;scene.add(im);}
   // corner barriers: energy-absorbing block barrier (two-tone blocks with sponsor panels) just proud of the wall, rubber top
   {const c=mkCanvas(1024,128),g=c.getContext('2d'),cols=TH==='city'?['#1f55c8','#f2f2f2']:['#d11f1f','#f2f2f2'];
@@ -4786,7 +4788,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
      for(const d of[150,100,50]){const j=wrap(ti-Math.round(d/STEP)),lim=side>0?TR.LP[j]:TR.LN[j],lat=Math.min(TR.HW[j]+2.55,lim-0.93);if(lat<TR.HW[j]+1.1||PZ(j,side))continue;spots.push([frameAt(j,side*lat),d]);}}
    // instanced: one draw call for the posts, one per number
    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
-   const poles=new THREE.InstancedMesh(poleG,steelM,Math.max(1,spots.length));poles.count=spots.length;spots.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot);m4.compose(v.set(f.x,0,f.z),q,one);poles.setMatrixAt(k,m4);});scene.add(poles);
+   const poles=new THREE.InstancedMesh(poleG,steelM.clone(),Math.max(1,spots.length));poles.count=spots.length;spots.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot);m4.compose(v.set(f.x,0,f.z),q,one);poles.setMatrixAt(k,m4);});scene.add(poles);
    for(const d of[150,100,50]){const ss=spots.filter(x=>x[1]===d);if(!ss.length)continue;const im=new THREE.InstancedMesh(bdG,bms[d],ss.length);im.castShadow=true;
      ss.forEach(([f],k)=>{q.setFromAxisAngle(up,f.rot-Math.PI/2);m4.compose(v.set(f.x,1.58,f.z),q,one);im.setMatrixAt(k,m4);});scene.add(im);}}
   // painted crowd (seated / standing) with alpha
@@ -6808,6 +6810,15 @@ function mergeGeos(list){
   parts.forEach(g=>{const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array.subarray(0,c*2),o*2);o+=c;});
   const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(pos,3));m.setAttribute('normal',new THREE.BufferAttribute(nor,3));m.setAttribute('uv',new THREE.BufferAttribute(uv,2));m.computeBoundingSphere();return m;
 }
+// 12-24: several geometries as one, vertices and triangles as they are (mergeGeos drops the index: three times the vertices). null: they do not match. only: just these attributes
+function joinGeos(L,only){const A=L[0].attributes,ks=only||Object.keys(A);let nv=0,ni=0;
+  for(const g of L){if(!only&&Object.keys(g.attributes).length!==ks.length||g.groups.length||g.drawRange.count!==Infinity||Object.keys(g.morphAttributes).length)return null;
+    for(const k of ks){const a=g.attributes[k];if(!a||a.isInterleavedBufferAttribute||a.itemSize!==A[k].itemSize||a.normalized!==A[k].normalized||a.array.constructor!==A[k].array.constructor)return null;}
+    nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;}
+  const m=new THREE.BufferGeometry(),ix=new (nv>65535?Uint32Array:Uint16Array)(ni);
+  for(const k of ks){const d=new A[k].array.constructor(nv*A[k].itemSize);let o=0;for(const g of L){const a=g.attributes[k],n=a.count*a.itemSize;d.set(a.array.subarray(0,n),o);o+=n;}m.setAttribute(k,new THREE.BufferAttribute(d,A[k].itemSize,A[k].normalized));}
+  let o=0,v=0;for(const g of L){const n=g.attributes.position.count,q=g.index;if(q)for(let i=0;i<q.count;i++)ix[o++]=v+q.getX(i);else for(let i=0;i<n;i++)ix[o++]=v+i;v+=n;}
+  m.setIndex(new THREE.BufferAttribute(ix,1));m.computeBoundingSphere();return m;}
 const XN=3.2, XLEN=5.6, uX=x=>(XN-x)/XLEN;
 // v11, 2026 rules: wheelbase at most 3.40 m (was 3.60), overall width 1.90 m (was 2.00), front tyres 25 mm and rears 30 mm narrower.
 // Only the model: the handling model (PH) keeps its numbers, so lap times and the AI are unchanged.
@@ -7686,9 +7697,10 @@ function buildCar(kit,scene,c){
   const hub=rearHub(kit),tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
   if(Q){Q.dbl(M.paint);const P=glbMats(kit,c.team),nb=(g,m,cast)=>{const me=add(g,m,body,cast);bodyN.push(me);return me;};   // v15: the 3D model's body
-    nb(Q.paint,M.paint,true);nb(Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);
+    const blk=c.isP?null:Q.blackA===undefined?(Q.blackA=joinGeos(Q.halo?[Q.black,Q.strut,Q.halo]:[Q.black,Q.strut],['position','normal'])):Q.blackA;   // 12-24: an AI car's black parts are one mesh (only the player's halo and pillar are drawn soft, on their own; a plain material: no uv)
+    nb(Q.paint,M.paint,true);nb(blk||Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);
     tcPod=nb(Q.tcam,M.tcam);add(Q.pylon,kit.carbonM,body,true);
-    const sn=nb(Q.strut,P.gBlack,true),hn=Q.halo?nb(Q.halo,P.gBlack,true):null;   // 10-29: the halo hoop is its own part (blurred in the cockpit view, like the pillar)
+    const sn=blk?null:nb(Q.strut,P.gBlack,true),hn=Q.halo&&!blk?nb(Q.halo,P.gBlack,true):null;   // 10-29: the halo hoop is its own part (blurred in the cockpit view, like the pillar)
     if(c.isP){if(!kit.ghostM)ghostMat(kit);strut={n:sn,g:add(Q.strut,kit.ghostS,body)};strut.g.visible=false;strut.g.renderOrder=3;if(hn){halo={n:hn,g:add(Q.halo,kit.ghostM,body)};halo.g.visible=false;halo.g.renderOrder=3;}}
     for(const [g,m] of[[Q.far_paint,M.paint],[Q.far_dark,Q.farDarkM]]){const me=add(g,m,body);me.visible=false;bodyF.push(me);}
     const sd=spDecals(kit,c.team,M,c.isP);if(sd){if(c.isP){add(sd.spB,kit.spM,body);if(hn){const h=new THREE.Mesh(sd.spH,kit.spM);h.receiveShadow=true;hn.add(h);}}else add(sd.spA,kit.spM,body);}}   // 11-07: partners on the 3D car (the player's halo ones hang on the halo, so they go with it in the blurred cockpit view)
@@ -7723,7 +7735,11 @@ function buildCar(kit,scene,c){
     for(const [geo,x,y,cA,oA] of[[kit['fflap'+k],2.47,0.16,-0.42,-0.1],[kit['fflap2'+k],2.365,0.215,-0.62,-0.12]]){const pv=flap(g,geo,M.flap,x-FW_X,y-0.1,cA,oA);pv.position.z=-s*0.07;ffp.push(pv);if(geo===kit['fflap2'+k])add(kit['gur'+k],M.gur,pv);}
     g.sd=s;g.ep=ep;fw.push(g);}
   const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);rw.scale.set(style.chord,style.height,style.span);body.add(rw);const ro=rw.position.clone().negate();
-  add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,kit.carbonM,rw,true).position.copy(ro);add(G.rwD,M.decal,rw).position.copy(ro);
+  // 12-24: the rear wing's main plane and endplates as one mesh; a car further off has its main plane in the carbon stand-in (px.pc) and shows the endplates alone (rwE)
+  if(G.rwJ===undefined)G.rwJ=joinGeos([G.rwC,G.rwS]);let rwE=null;
+  if(G.rwJ){add(G.rwJ,kit.carbonM,rw,true).position.copy(ro);if(!c.isP){rwE=add(G.rwS,kit.carbonM,rw);rwE.position.copy(ro);rwE.visible=false;}}
+  else{add(G.rwC,kit.carbonM,rw,true).position.copy(ro);add(G.rwS,kit.carbonM,rw,true).position.copy(ro);}
+  add(G.rwD,M.decal,rw).position.copy(ro);
   const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,style.slotFlap,kit.carbonM,-2.334,.902,-.365,-.065);
   const rf=flap(drs,style.drs,M.rflap,-2.533,1.003,-.52,-.06);add(style.flapDecal,M.decal,rf);
   const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.254,0.3,0);add(kit.epLight,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
@@ -7735,19 +7751,19 @@ function buildCar(kit,scene,c){
   scene.add(root);
   // level of detail: small parts drop out on distant cars (fewer draw calls with the whole field in view)
   const L1=new Set([M.cover,M.helmet,kit.visorM,M.decal,M.tcam,kit.mirrorM,kit.darkM,kit.spM]),L2=new Set([M.flap,M.gur,M.rflap,M.fin,M.second,M.endp]),lod1=[],lod2=[],lod3=[],casters=[];
-  const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.fw.oP,G.fw.oN,G.rwC,G.rwS,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
+  const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.fw.oP,G.fw.oN,G.rwC,G.rwS,G.rwJ,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
   const L1G=new Set([hub.geometry,tail.geo,kit.fflapP,kit.fflapN,kit.fflap2P,kit.fflap2N,kit.gurP,kit.gurN,style.drs,style.slotFlap]);   // v12c: the thin flaps go with the small details (>30 m)
   root.traverse(o=>{if(!o.isMesh)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===kit.epLight||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
   // v12c: beyond 30 m the four carbon parts and the four tyres are drawn as two shared stand-in meshes (8 draw calls -> 2)
   let px=null,pxHide=null;if(!c.isP){if(!kit.pxC){kit.pxC=mergeGeos([G.carbon,G.fw.xP,G.fw.xN,G.fw.rx]);const tg=[];for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const g=(front?kit.tyreFlo:kit.tyreRlo).clone();g.translate(x,0.36,s*(front?WHL.zf:WHL.zr));tg.push(g);}kit.pxT=mergeGeos(tg);}
-    const pc=new THREE.Mesh(Q?kit.pxCg:kit.pxC,kit.carbonM),pt=new THREE.Mesh(kit.pxT,kit.tyreM);pc.visible=pt.visible=false;pc.receiveShadow=pt.receiveShadow=true;body.add(pc);root.add(pt);px={pc,pt,bf:Q?bodyF:null};
-    pxHide=[];root.traverse(o=>{if(o.isMesh&&o!==pc&&o!==pt&&(o.geometry===G.carbon||o.geometry===G.fw.cP||o.geometry===G.fw.cN||o.geometry===G.rwC||o.geometry===kit.tyreF||o.geometry===kit.tyreR||(Q&&o.geometry===Q.pylon)))pxHide.push(o);});if(Q)pxHide.push(...bodyN);
+    const pc=new THREE.Mesh(Q?kit.pxCg:kit.pxC,kit.carbonM),pt=new THREE.Mesh(kit.pxT,kit.tyreM);pc.visible=pt.visible=false;pc.receiveShadow=pt.receiveShadow=true;body.add(pc);root.add(pt);px={pc,pt,bf:Q?bodyF:null,re:rwE};
+    pxHide=[];root.traverse(o=>{if(o.isMesh&&o!==pc&&o!==pt&&(o.geometry===G.carbon||o.geometry===G.fw.cP||o.geometry===G.fw.cN||o.geometry===G.rwC||o.geometry===G.rwJ||o.geometry===kit.tyreF||o.geometry===kit.tyreR||(Q&&o.geometry===Q.pylon)))pxHide.push(o);});if(Q)pxHide.push(...bodyN);
     // 10-30: an AI car's shadow is drawn from one stand-in (the model's light body + the four tyres, ~16k triangles, 1 draw call) that
     // only the sun's shadow camera sees (layer 1) - it was ~29 draw calls and ~55k triangles per car close by. At 7 cm shadow texels
     // the outline is the same. The wing main planes and endplates keep their own shadows (they break off); the thin flaps drop theirs.
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
-      const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
-      root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry))casters.push(o);});for(const o of casters)o.castShadow=true;}}
+      const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS,G.rwJ]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
+      root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry)&&o!==rwE)casters.push(o);});for(const o of casters)o.castShadow=true;}}
   return {paint:M.paint,lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,team:c.team,tgs,tyF:[0,1,2,3].map(()=>[1,1,1,0,0]),tySq:false,flat:[null,null,null,null],fwB:[[0,0,0,0,0],[0,0,0,0,0]],rwB:[0,0,0],flut:false,scr:[null,null],fwS:[null,null],dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
 function buildSteeringWheel(kit,c){
@@ -8053,7 +8069,7 @@ function buildPitCrew(scene,W,kit){
   const NW=NT*16;C.NW=NW;
   C.wheelIndex=new Int16Array(NW);C.slotAt=new Int16Array(NW);
   const hiW=typeof quality==='undefined'||quality==='high';   // v12h: 176 loose wheels: ~211k triangles at full detail, ~97k with the light wheels
-  C.wT=mk(hiW?kit.tyreRw:kit.tyreRwLo,kit.tyreM,NW,true);C.wR=mk(hiW?kit.ring:kit.ringLo,new THREE.MeshStandardMaterial({map:texFrom(dC),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2}),NW*2,false);
+  C.wT=mk(hiW?kit.tyreRw:kit.tyreRwLo,kit.tyreM.clone(),NW,true);if(W.bk)W.bk.up({traverse:f=>f({isMesh:true,material:C.wT.material})});C.wR=mk(hiW?kit.ring:kit.ringLo,new THREE.MeshStandardMaterial({map:texFrom(dC),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2}),NW*2,false);
   C.wC=mk(hiW?kit.cover:kit.coverLo,new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:0.35,metalness:0.7}),NW*2,false);
   if(hiW){C.geoHi=[kit.tyreRw,kit.ring,kit.cover];C.geoLo=[kit.tyrePit,kit.ringPit,kit.coverPit];C.near=true;}   // swapped by distance in pitFx
   // r128 sizes the colour buffer from the current draw count on its first write.
@@ -8205,6 +8221,21 @@ renderer.shadowMap.autoUpdate=false;renderer.physicallyCorrectLights=false;   //
 }
 configureShadows();
 const scene=new THREE.Scene();
+// 12-24 (phone stutter / heat): three works out every object's matrices again each frame - ~2300 of them here, 4 in 10 not shown (the parts a distant car has
+// switched off) and most of the rest standing still. The frame's own pass (no force) now leaves out what is not visible and what has not moved; the numbers for
+// everything drawn are the same. A part left out while its parent moved is marked, so it is right again the moment it is shown. scene.updateMatrixWorld(true) is
+// three's own, everything. (The mirror shows a few parts the main view had off: renderMirror brings those up to date itself.)
+const drawnIn=o=>{const ch=o.children;for(let i=0;i<ch.length;i++){const c=ch[i];if(c.visible&&(!c.isGroup||drawnIn(c)))return true;}return false;};   // is there anything to draw in this group (a distant car's wheels, wing halves and flaps are groups with every part switched off)
+function sceneMats(o,force){
+  if(!o.visible||o.isGroup&&!drawnIn(o)){if(force)o.matrixWorldNeedsUpdate=true;return;}
+  if(o.matrixAutoUpdate){const p=o.position,q=o.quaternion,s=o.scale,c=o._lm||(o._lm=new Float64Array(10).fill(NaN));
+    if(c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z){
+      c[0]=p.x;c[1]=p.y;c[2]=p.z;c[3]=q._x;c[4]=q._y;c[5]=q._z;c[6]=q._w;c[7]=s.x;c[8]=s.y;c[9]=s.z;o.updateMatrix();}}
+  else force=true;   // (its matrix is written by hand - the soft tyre's sag: no telling when)
+  if(o._lp!==o.parent){o._lp=o.parent;force=true;}   // (hung on something else)
+  if(o.matrixWorldNeedsUpdate||force){if(o.parent)o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix);o.matrixWorldNeedsUpdate=false;force=true;}
+  const ch=o.children;for(let i=0;i<ch.length;i++)sceneMats(ch[i],force);}
+scene.updateMatrixWorld=function(force){if(force)THREE.Object3D.prototype.updateMatrixWorld.call(this,true);else sceneMats(this,false);};
 const camera=new THREE.PerspectiveCamera(70,1,0.05,5000);
 let composer=null,bloom=null,fxaa=null,grade=null;
 // ---- screen-space ambient occlusion (high quality): half-res normals+depth pass, hemisphere sampling in view space,
@@ -8335,6 +8366,16 @@ function tileMesh(me,cell){if(!me||!me.parent)return;const g0=me.geometry.index?
     for(const [name,at] of Object.entries(g0.attributes)){const sz=at.itemSize,src=at.array,dst=new src.constructor(L.length*3*sz);let j=0;for(const t of L)for(let v=0;v<3;v++){const o=(3*t+v)*sz;for(let c=0;c<sz;c++)dst[j++]=src[o+c];}g.setAttribute(name,new THREE.BufferAttribute(dst,sz,at.normalized));}
     g.computeBoundingSphere();const m=new THREE.Mesh(g,me.material);m.receiveShadow=me.receiveShadow;m.castShadow=me.castShadow;m.renderOrder=me.renderOrder;m.matrixAutoUpdate=false;m.matrix.copy(me.matrix);par.add(m);}
   par.remove(me);}
+// 12-24: the long bands that run round the whole lap (walls, boards, rails, fences, verges: one mesh per side of the road) are never outside the view, so the two
+// sides - and whatever else is as long and shares their material - are one mesh each: ~25 draw calls fewer in every view, the same triangles in the same places
+function joinBands(W){scene.updateMatrixWorld(true);const by=new Map(),fence=(W.bkUp||[]).filter(m=>m.alphaTest>0),R=Math.max(...P.map(p=>Math.hypot(p[0]-P[0][0],p[1]-P[0][1])))*0.4;let n0=0,n1=0;
+  for(const o of scene.children){const m=o.material,g=o.geometry;
+    if(!o.isMesh||o.isInstancedMesh||Array.isArray(m)||o.children.length||!o.visible||!o.frustumCulled||!o.matrixAutoUpdate||o===W.ground||o===W.roadMesh||o===W.rlFull||o===W.rlCorn||o.customDepthMaterial||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||m.userData.crowd||(m.transparent&&!fence.includes(m))||m.isShaderMaterial||Object.keys(o.userData).some(k=>k!=='noBake'&&k!=='batched')||o.matrixWorld.elements.some((e,i)=>e!==(i%5?0:1)))continue;
+    if(!g.boundingSphere)g.computeBoundingSphere();if(!(g.boundingSphere.radius>R))continue;
+    const k=m.uuid+o.castShadow+o.receiveShadow+o.renderOrder+o.layers.mask;if(!by.has(k))by.set(k,[]);by.get(k).push(o);}
+  for(const L of by.values()){if(L.length<2)continue;const g=joinGeos(L.map(o=>o.geometry));if(!g)continue;const a=L[0],q=new THREE.Mesh(g,a.material);
+    q.castShadow=a.castShadow;q.receiveShadow=a.receiveShadow;q.renderOrder=a.renderOrder;q.userData.noBake=true;for(const o of L){scene.remove(o);o.geometry.dispose();}scene.add(q);n0+=L.length;n1++;}
+  W.bands=[n0,n1];}
 function initWorld(){
   renderer.shadowMap.enabled=quality!=='low';
   WORLD=buildWorld(scene,renderer,{shadows:quality!=='low',q:quality,tod});
@@ -8342,7 +8383,7 @@ function initWorld(){
   // worked out two lights. Folded into the sun: 1.8 in all, and a shadow keeps 0.8/1.8 of it - the same picture. Not on circuits with a
   // tunnel (inside one the fill is dimmed apart from the shadowed sun). Before anything is drawn, so no shader is built twice.
   if(WORLD.fill&&!WORLD.tunnel&&!WORLD.pitTun){const c=THREE.ShaderChunk.lights_fragment_begin,a='? getShadow( directionalShadowMap[ i ],';
-    if(c.includes(a)){THREE.ShaderChunk.lights_fragment_begin=c.replace(a,'? 0.4444 + 0.5556 * getShadow( directionalShadowMap[ i ],');scene.remove(WORLD.fill);WORLD.fill=null;WORLD.sun.intensity=WORLD.sunI=1.8;}}tileMesh(WORLD.ground,1400);/* 10-30: 1400 m cells (were 700): ~20-30 draw calls fewer in every view, the count swung most with the view direction */tileMesh(WORLD.roadMesh,500);applyCrowd();/* 10-31: cutting the merged props into 400 m cells was tried - +10-60 draw calls, -1 % triangles: not kept */applyRL();KIT=buildCarKit();WORLD.crew=buildPitCrew(scene,WORLD,KIT);if(tod==='sunset')renderer.toneMappingExposure=0.8;else if(tod==='night')renderer.toneMappingExposure=0.9;EXPO=renderer.toneMappingExposure;initParticles();
+    if(c.includes(a)){THREE.ShaderChunk.lights_fragment_begin=c.replace(a,'? 0.4444 + 0.5556 * getShadow( directionalShadowMap[ i ],');scene.remove(WORLD.fill);WORLD.fill=null;WORLD.sun.intensity=WORLD.sunI=1.8;}}tileMesh(WORLD.ground,1400);/* 10-30: 1400 m cells (were 700): ~20-30 draw calls fewer in every view, the count swung most with the view direction */tileMesh(WORLD.roadMesh,500);applyCrowd();joinBands(WORLD);/* 10-31: cutting the merged props into 400 m cells was tried - +10-60 draw calls, -1 % triangles: not kept */applyRL();KIT=buildCarKit();WORLD.crew=buildPitCrew(scene,WORLD,KIT);if(tod==='sunset')renderer.toneMappingExposure=0.8;else if(tod==='night')renderer.toneMappingExposure=0.9;EXPO=renderer.toneMappingExposure;initParticles();
   setupComposer();resize();initMirror();
 }
 
@@ -9213,6 +9254,8 @@ function warmUp(){if(!renderer||!scene)return;const prev=renderer.getRenderTarge
   try{renderer.setRenderTarget(composer&&composer.readBuffer?composer.readBuffer:null);renderer.compile(scene,camera);
     const e0=scene.environment;for(const e of envs){scene.environment=e;renderer.compile(scene,camera);}scene.environment=e0;}catch(e){}
   if(tp)scene.remove(tp);
+  // 12-24: the body's outline for the scrape marks (skinMap, skinTop), now for every team - it was worked out at a team's first touch, in the middle of the race
+  if(KIT&&KIT.glb&&race)for(const c of race.cars){skinMap(KIT,c.team);skinTop(KIT,c.team);}
   try{renderer.setRenderTarget(null);if(MIR&&MIR.hs)renderer.compile(MIR.hs,MIR.hc);}catch(e){}
   renderer.setRenderTarget(prev);
   try{if(KIT&&KIT.decalBlur)for(const k in KIT.decalBlur)renderer.initTexture(KIT.decalBlur[k].map);}catch(e){}   // v13j: else they upload as the cars pull away from the grid
@@ -11890,7 +11933,7 @@ function spawnShard(x,y,z,vx,vz,c,col,energy=.28){const D=DEB;if(!D)return;const
   D.W[j]=r()*30;D.W[j+1]=r()*30;D.W[j+2]=r()*30;D.Q[i].setFromEuler(_de.set(r()*6,r()*6,r()*6));
   D.S[i]=rubber?.27+Math.random()*.38:.45+Math.random()**2*(.68+1.2*power);D.age[i]=0;D.life[i]=28+Math.random()*16;D.rest[i]=0;D.car[i]=c.id;D.idx[i]=c.idx;
   D.im.setColorAt(i,col===D.carbon?_dcol.copy(D.carbon).lerp(D.carbonL,Math.random()*0.7):col);D.im.instanceColor.needsUpdate=true;}   // carbon: a few tones, some catch the light
-function spawnPart(src,c,vx,vz){const D=DEB;if(!D||!src)return;src.updateMatrixWorld(true);
+function spawnPart(src,c,vx,vz){const D=DEB;if(!D||!src)return;src.updateWorldMatrix(true,true);
   const o=src.clone(true);src.matrixWorld.decompose(o.position,o.quaternion,o.scale);
   const q0=o.quaternion.clone(),p0=o.position.clone();o.position.set(0,0,0);o.quaternion.identity();o.updateMatrixWorld(true);
   const bb=new THREE.Box3().setFromObject(o);o.position.copy(p0);o.quaternion.copy(q0);scene.add(o);
@@ -12145,7 +12188,7 @@ function initMirror(){if(MIR)return;
   const hs=new THREE.Scene(),hc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);hs.add(new THREE.Mesh(g,mat));
   const on=loadLS('lightsout3d-mirror');MIR={rt,cam,mat,hs,hc,far0:cam.far,frame:0,on:on==null?(!isTouch&&quality!=='low'):on==='1',rect:'',faces:[]};}
 // beyond the first detail step: the carbon parts and tyres as one stand-in each, and the model's light body (v15)
-function pxFar(m,far,lv3){m.px.pc.visible=far&&!lv3;m.px.pt.visible=far;for(const o of m.pxHide)o.visible=!far;if(m.px.bf)for(const o of m.px.bf)o.visible=far;}
+function pxFar(m,far,lv3){m.px.pc.visible=far&&!lv3;if(m.px.re)m.px.re.visible=far&&!lv3;m.px.pt.visible=far;for(const o of m.pxHide)o.visible=!far;if(m.px.bf)for(const o of m.px.bf)o.visible=far;}
 function addMirrorFaces(m){if(!MIR)return;MIR.faces=[];if(quality==='low')return;   // the player's two wing mirrors show the left / right halves of the (flipped) rear view
   for(const s of[-1,1]){const f=m.mirF&&m.mirF[s<0?0:1],g=new THREE.CircleGeometry(1,20);g.scale(f?f[3]:0.066,f?f[4]:0.024,1);const uv=g.attributes.uv;
     for(let i=0;i<uv.count;i++){const um=(s<0?0:0.5)+uv.getX(i)*0.5;uv.setX(i,1-um);}
@@ -12177,7 +12220,7 @@ function renderMirror(){
   for(let i=0;i<meshes.length;i++){const mm=meshes[i],c=race.cars[i];if(!mm||!mm.lod3||c.isP||!mm.root.visible)continue;const d=Math.hypot(c.x-pl.x,c.z-pl.z);
     if(isTouch&&d>(PERF.mirLite?60:90)){mm.root.visible=false;mh.push(mm.root);continue;}
     const lv=d<20?2:3;if(mm.lodLv<lv){lodS.push(mm);
-    for(const o of mm.lod1)o.visible=false;for(const o of mm.lod2)o.visible=false;if(lv>=3)for(const o of mm.lod3)o.visible=false;if(mm.px&&mm.px.bf&&mm.lodLv<1)pxFar(mm,true,lv>=3);}
+    for(const o of mm.lod1)o.visible=false;for(const o of mm.lod2)o.visible=false;if(lv>=3)for(const o of mm.lod3)o.visible=false;if(mm.px&&mm.px.bf&&mm.lodLv<1){pxFar(mm,true,lv>=3);mm.px.pc.updateWorldMatrix(false,false);mm.px.pt.updateWorldMatrix(false,false);if(mm.px.re)mm.px.re.updateWorldMatrix(false,false);for(const o of mm.px.bf)o.updateWorldMatrix(false,false);}}   // (off in the main view: sceneMats left them out)
     if(isTouch&&d>(PERF.mirLite?30:50)&&mm.px&&mm.px.bf)for(const o of[mm.px.pt,mm.px.pc,mm.px.bf[1]])if(o.visible){o.visible=false;mh.push(o);}}
   // 10-30: nothing has moved since the main view was drawn this frame - the scene's ~2200 matrices are not worked out a second time
   renderer.setRenderTarget(MIR.rt);const au=scene.autoUpdate;scene.autoUpdate=false;renderer.render(scene,MIR.cam);scene.autoUpdate=au;renderer.setRenderTarget(null);for(let i=0;i<hide.length;i++)hide[i].visible=true;for(const o of mh)o.visible=true;
