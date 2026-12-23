@@ -2514,7 +2514,7 @@ function applyDmg(race,c,inc,hit,kind){
 function dmgStep(race,c,dt){const d=c.dmg;if(!d||c.dnf||c.gone||c.pit)return;
   for(let k=0;k<4;k++)if(d.pk[k]>0&&d.pk[k]<1){const was=d.pk[k];d.pk[k]=Math.min(1,was+d.pkR[k]*dt*(0.3+0.7*Math.min(1,Math.abs(c.spd)/30)));
     if(was<0.9&&d.pk[k]>=0.9&&c.isP)race.EV.push({type:'flat',k});}
-  if(!c.isP&&!c.fail&&!c.pitReq&&c.fin==null&&(d.pk[0]+d.pk[1]+d.pk[2]+d.pk[3])>0.25&&lapsLeft(race,c)>0.15)c.pitReq=true;}
+  if(!c.isP&&!c.fail&&!c.pitReq&&c.fin==null&&(d.pk[0]+d.pk[1]+d.pk[2]+d.pk[3])>0.25&&lapsLeft(race,c)>0.15&&!(c.pitSkipT!=null&&race.t-c.pitSkipT<6))c.pitReq=true;}
 // pit-stop repairs, done by separate crew members at the same time. Game values: in real F1 only a nose change is
 // a pit-stop job (roughly +5-10 s); rear-wing and suspension repairs are garage work that costs laps.
 // Small knocks (< 0.1) are sorted out within the tyre change at no extra time.
@@ -2546,7 +2546,7 @@ function pitAbreast(race,c){for(const o of race.cars){if(o===c||o.gone||o.dnf)co
 function checkPitEntry(race,c){
   if(c.pit||c.fin!=null||race.form)return;
   const r=zoneR(c.idx);if(r<0)return;
-  if(c.pitReq&&r<=6){if(!c.isP&&pitAbreast(race,c))return;enterPit(race,c);return;}
+  if(c.pitReq&&r<=6){if(!c.isP&&pitAbreast(race,c)){c.pitReq=false;c.pitSkipT=race.t;return;}enterPit(race,c);return;}   // (12-23 3rd: pitSkipT - not asked again before it is past the entry)
   // v12f: without a pit request a car is taken in only when it really drives into the pit road: 2.4 m or more past the track edge
   // where the lane has left the track, before the pit wall begins. It used to be any car 0.8 m past the edge in the first 90 m of the
   // pit zone - at Yas Marina, where the lane runs along the inside kerb of the last corner, clipping the apex meant a pit stop.
@@ -2576,8 +2576,9 @@ function pitLetOut(race,c,r0,along,vt,inL){const pp=c.pit;
     if(pp.state==='in'&&!pp.redQ&&o.team===c.team&&(os==='stop'||os==='in')&&!op.redQ){const q=gapTo(c,o);if(q>0&&q<14)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,q*STEP-along-9)));}   // behind the team-mate into the same box: 9 m, not nose to tail
     if(pp.state==='out'&&os==='in'&&op.wait&&pp.outR!=null&&r0-pp.outR<2){const q=gapTo(c,o);if(q>0&&q<8)pp.cut=true;}
     if(!lv&&!sig&&!fol)continue;if(lv&&!inL)continue;
-    const dp=gapTo(c,o);if(dp<=0.5||dp>40)continue;if(pp.state==='in'&&!pp.redQ&&pp.box<=zoneR(o.idx)+1)continue;   // we stop before we get there
-    if(fol){const d=dp*STEP-along;vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,d-8-0.3*c.spd)),d<8?Math.max(0,o.spd-2):VMAX);continue;}   // (12-23 2nd: and never closer than 8 m at the same speed - on the entry ramp two cars 6 m apart touched as their lines met)
+    const dp=gapTo(c,o);if(!inL&&r0<30&&pp.state==='in'&&os==='in'&&!pp.redQ&&!op.redQ&&dp>-4&&dp<=0.5&&Math.abs(o.lat-c.lat)>1&&PIT.side*o.lat>PIT.side*c.lat)vt=Math.min(vt,Math.max(8,o.spd-5));   // level on the ramp, it has the pit side: fall in behind it
+    if(dp<=0.5||dp>40)continue;if(pp.state==='in'&&!pp.redQ&&pp.box<=zoneR(o.idx)+1)continue;   // we stop before we get there
+    if(fol){const d=dp*STEP-along,ov=o.braking?Math.max(0,o.spd-4):o.spd;vt=Math.min(vt,Math.sqrt(ov*ov+2*9*Math.max(0,d-8-0.3*c.spd)),d<8?Math.max(0,o.spd-2):VMAX);continue;}   // (12-23 3rd: one that is braking will be slower still by the time we react)   // (12-23 2nd: and never closer than 8 m at the same speed - on the entry ramp two cars 6 m apart touched as their lines met)
     const d=dp*STEP-along;
     if(lv)vt=Math.min(vt,Math.sqrt(o.spd*o.spd+2*9*Math.max(0,d-8-0.3*c.spd)));
     else if(d>=10+c.spd*c.spd/20)vt=Math.min(vt,Math.sqrt(2*8*Math.max(0,d-9.5)));}   // (one too close to stop goes by; the box waits for it)
@@ -2760,7 +2761,7 @@ function stepPit(race,c,dt,inp){
   vt=Math.min(vt,scCapV(race,c));   // v13m: red-flag restart - follow the safety car out of the pit lane
   // 11-04: small differences ease in. Following a car in the lane the gap flips between two steps every 2 m of road, so the speed sawed at 11 Hz (+12 / -18 m/s2): the nose nodded and the view with it
   // and the pedals come on and off over a third of a second (jerk limit): no step in the car's pitch at the start or the end of a stop. Below 8 m/s it is the box or the car ahead: straight to it
-  {const dv=vt-c.spd,br=12+0.3*c.spd;if(vt>8){const ta=Math.max(-br,Math.min(ACC*0.9,dv*3.5)),a0=pp.a==null?(c.lonG||0):pp.a;pp.a=a0+Math.max(-45*dt,Math.min(45*dt,ta-a0));c.spd=Math.max(0,c.spd+pp.a*dt);}else{if(dv>0)c.spd=Math.min(vt,c.spd+ACC*0.9*dt);else c.spd=Math.max(vt,c.spd-br*dt);pp.a=(c.spd-v0)/Math.max(dt,1e-4);}}
+  {const dv=vt-c.spd,br=12+0.3*c.spd;if(vt>8){const ta=Math.max(-br,Math.min(ACC*0.9,dv*3.5)),a0=pp.a==null?(c.lonG||0):pp.a;pp.a=a0+Math.max(dv<-5?-1e3:-45*dt,Math.min(45*dt,ta-a0));/* 12-23 3rd: 5 m/s or more too fast - no ease-in */c.spd=Math.max(0,c.spd+pp.a*dt);}else{if(dv>0)c.spd=Math.min(vt,c.spd+ACC*0.9*dt);else c.spd=Math.max(vt,c.spd-br*dt);pp.a=(c.spd-v0)/Math.max(dt,1e-4);}}
   c.braking=c.spd<v0-0.01;c.boost=false;c.latG=c.spd*om;c.lonG=(c.spd-v0)/Math.max(dt,1e-4);
   move(c,dt);barrier(race,c);
   tyreStep(race,c,dt,c.latG,c.lonG,0);
@@ -3176,7 +3177,7 @@ function stepAI(race,c,dt){
   const startPh=!c.stEnd;   // cars hold their column there and only make small moves (they used to swerve left-right across the field)
   const r=zoneR(c.idx);
   const dPE=wrap(PIT.E-c.idx)*STEP;   // metres to the pit entry
-  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&aiWantsPit(race,c)&&!yieldToMate(race,c)&&!(dPE<150&&pitAbreast(race,c)))c.pitReq=true;
+  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&aiWantsPit(race,c)&&!yieldToMate(race,c)&&!(dPE<150&&pitAbreast(race,c))&&!(c.pitSkipT!=null&&race.t-c.pitSkipT<6))c.pitReq=true;
   if(c.pitReq&&!c.pit&&dPE>60&&r<0&&yieldToMate(race,c))c.pitReq=false;   // (called in already, still well before the pit entry: it waits a lap)
   const hwA=hwAhead(c.idx,60),lim=hwA-1.6,LIMA=hwA-0.9;   // v13: a narrow stretch ahead (Baku's castle): the lanes close in before it
   // the racing line: c.rlw says how much this car follows it (0 = plain lanes across the track: just after the start, lining up for
