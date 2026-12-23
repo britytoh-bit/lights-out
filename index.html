@@ -1513,6 +1513,19 @@ body.touch.ped-split.ck-cam.ph-land #steerPad{width:clamp(142px,calc(var(--gaPad
 .rcRail .done{background:#73eed8}.rcRail .next{background:#ff563f}
 .rcSeason{background:#171f2b;color:#d8e1eb;border-radius:6px;padding:9px 14px;margin:9px 0}
 .rcHistory{padding:8px 14px}
+.cupTitle{display:flex;justify-content:space-between;font-size:17px;font-weight:800;padding:0 4px 8px}
+.cupTitle b,.cupGrid .won{color:#ffd080}
+.cupGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.cupGrid article{position:relative;display:flex;gap:10px;align-items:center;min-height:clamp(88px,25vh,160px);padding:12px;color:#909fb5;background:linear-gradient(125deg,#202b3c,#131a25);border:1px solid #ffffff17;border-radius:10px}
+.cupGrid svg{width:clamp(32px,5vw,58px);flex:none}
+.cupGrid em{position:absolute;right:9px;top:6px;font:600 11px "LO Sans KR",sans-serif}
+.cupGrid .won{border-color:#f0bf6466;background:linear-gradient(125deg,#463321,#211f24)}
+.cupGrid b{color:#f3f7fc;font-size:16px}
+#garage .cupGrid small{font-size:12px;word-break:keep-all}
+@media(max-width:740px){#garage header button{padding:6px 8px}.cupGrid article{gap:6px;padding:8px}.cupGrid b{font-size:14px}#menu #mSec #gaOpen{font-size:11px}}
+#pitT.show{overflow:hidden;border-radius:8px;background:#0c131fee;padding-bottom:8px}
+#pitT.show:after{content:"";position:absolute;left:0;bottom:0;height:3px;background:#66f2dd;width:var(--job,0%)}
+#pitT.slow:after{background:#ffab59}
 @media(max-height:400px){#garage .rcTeam,#garage .rcDev{padding:8px 11px}#garage .rcDevRow{padding:4px 0}}
 #garage table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
 #garage td,#garage th{padding:5px;border-bottom:1px solid #ffffff1f}
@@ -4487,7 +4500,7 @@ function buildWorld(scene,renderer,opt){
   W.bkUp=[barrM,wallM,wallM2,topM,fenceM];   // (v15: these read the baked sun too - see bakeGround)
   add(wall(i=>LPv(i)+0.3,1.25,4.2,k=>np(1)(k)&&!inTun(k)),fenceM);add(wall(i=>-LNv(i)-0.3,1.25,4.2,k=>np(-1)(k)&&!inTun(k)),fenceM);
   // fence posts (instanced)
-  {const cnt=Math.floor(N/3)*2,pg=new THREE.CylinderGeometry(0.06,0.06,4.3,6,1,true);pg.translate(0,2.15,0);const im=new THREE.InstancedMesh(pg,topM,cnt),m4=new THREE.Matrix4();let k=0;
+  {const cnt=Math.ceil(N/3)*2,pg=new THREE.CylinderGeometry(0.06,0.06,4.3,6,1,true);pg.translate(0,2.15,0);const im=new THREE.InstancedMesh(pg,topM,cnt),m4=new THREE.Matrix4();let k=0;
    for(let i=0;i<N;i+=3)for(const s of[1,-1]){if(PZ(i,s)||inTun(i)||esw(i,s))continue;const o=latC(i,s>0?LPv(i)+0.3:-(LNv(i)+0.3)),p=P[i],t=T[i];m4.makeTranslation(p[0]-t[1]*o,0,p[1]+t[0]*o);im.setMatrixAt(k++,m4);}im.count=k;scene.add(im);}
   // corner barriers: energy-absorbing block barrier (two-tone blocks with sponsor panels) just proud of the wall, rubber top
   {const c=mkCanvas(1024,128),g=c.getContext('2d'),cols=TH==='city'?['#1f55c8','#f2f2f2']:['#d11f1f','#f2f2f2'];
@@ -8583,7 +8596,7 @@ const TOAST_MAX=2;function toast(m,c,d,hold){d=Math.min(d||1.5,TOAST_MAX);if(hol
 const GARKEY='lightsout3d-career2',PREFKEY='lightsout3d-garage2',teamsPath=[10,2,5,4,7,6,8,1,9,3,0];
 const gaInt=(x,max=1e6)=>Number.isInteger(x)&&x>=0&&x<=max;
 function validCareer(c){
-  return c&&validSeason(c.season,gaInt)&&gaInt(c.tier,10)&&
+  return c&&(c.cups===undefined||gaInt(c.cups,63))&&validSeason(c.season,gaInt)&&gaInt(c.tier,10)&&
     [c.round,c.wins,c.duels,c.rep,c.credits].every(x=>gaInt(x))&&c.duels<=c.round&&c.wins<=c.duels&&
     Array.isArray(c.levels)&&c.levels.length===3&&c.levels.every(x=>gaInt(x,3))&&
     Array.isArray(c.history)&&c.history.length<=12&&c.history.every(h=>h&&gaInt(h.n)&&gaInt(h.team,10)&&gaInt(h.pos,22)&&gaInt(h.cr,9)&&TRACKS.some(t=>t.id===h.track));
@@ -8609,13 +8622,13 @@ let gaFrame=0;
 addEventListener('storage',e=>{
   if((e.key===GARKEY||e.key===null)&&!$('garage').hidden&&$('gacareer')&&loadLS(GARKEY)!==careerSource)gaOpen('career');
 });
-function gaOpen(page='career'){
+function gaOpen(page='career',mark=null){
   endFilm();
-  const panel=$('garage'),r=state==='done',tabs=r?['analysis','replay']:['career','options','backup'];
+  const panel=$('garage'),r=state==='done',tabs=r?['analysis','replay']:['career','awards','options','backup'];
   panel.hidden=false;
-  panel.innerHTML='<header><h2>'+(r?'경기 기록':'드라이버 센터')+'</h2><nav>'+tabs.map(k=>gaBtn('ga'+k,({career:'커리어',options:'모바일',backup:'백업',analysis:'분석',replay:'리플레이'})[k],'aria-pressed="'+(page===k)+'"')).join('')+'</nav>'+gaBtn('gaClose','닫기')+'</header><section id="gaPage"></section><footer id="gaStatus" role="status"></footer>';
+  panel.innerHTML='<header><h2>'+(r?'경기 기록':'드라이버 센터')+'</h2><nav>'+tabs.map(k=>gaBtn('ga'+k,({career:'커리어',awards:'트로피',options:'모바일',backup:'백업',analysis:'분석',replay:'리플레이'})[k],'aria-pressed="'+(page===k)+'"')).join('')+'</nav>'+gaBtn('gaClose','닫기')+'</header><section id="gaPage"></section><footer id="gaStatus" role="status"></footer>';
   tabs.forEach(k=>$('ga'+k).onclick=()=>gaOpen(k));$('gaClose').onclick=gaClose;
-  ({career:gaCareer,options:gaOptions,backup:gaBackup,analysis:gaAnalysis,replay:gaReplay})[page]();
+  ({career:gaCareer,awards:gaAwards,options:gaOptions,backup:gaBackup,analysis:gaAnalysis,replay:gaReplay})[page](mark);
 }
 function newSeason(num=1){
   return {num,round:0,points:0,finishes:0,best:0,signed:false,target:0,score:0,last:0,record:0};
@@ -8636,6 +8649,24 @@ function gaTransaction(change){
   Object.assign(garageCareer,next);return true
 }
 const gaGoals=['완주 2회','라이벌 승리 2회','10위 이내 2회'];
+const cups=[['첫 체커기','한 경기 완주'],['맞대결','라이벌에게 승리'],['시상대','3위 이내 완주'],['우승','1위로 완주'],['계약의 달인','계약 보너스 획득'],['시즌 완주','한 시즌 6경기 모두 완주']];
+function earned(c){
+  let mask=c.cups||0;
+  if(c.wins)mask|=2;
+  for(const h of c.history){
+    if(h.pos)mask|=1|(h.pos<=3?4:0)|(h.pos===1?8:0);
+    if(h.cr>=4)mask|=16;
+  }
+  return mask;
+}
+function gaAwards(){
+  if(badCareer||!sameCareer())return gaOpen();
+  const mask=earned(garageCareer),num=cups.filter((_,i)=>mask&(1<<i)).length;
+  $('gaPage').innerHTML='<div class="cupTitle">커리어 트로피 <b>'+num+' / 6</b></div><div class="cupGrid">'+cups.map(([title,goal],i)=>{
+    const won=mask&(1<<i);
+    return '<article class="'+(won?'won':'')+'"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 10H4Q4 26 18 26M35 10H44Q44 26 30 26M24 30V39M15 41H33" fill="none" stroke="currentColor" stroke-width="3"/><path fill="currentColor" d="M11 5H37Q36 31 24 32Q12 31 11 5"/><path fill="#151d28" d="M24 10L26 15L31 16L27 19L28 24L24 21L20 24L21 19L17 16L22 15Z"/></svg><div><b>'+title+'</b><small>'+goal+'</small></div><em>'+(won?'획득':'도전')+'</em></article>'
+  }).join('')+'</div>';
+}
 function gaCareer(){
   if(badCareer||!sameCareer()){
     const box=$('gaPage');
@@ -8666,7 +8697,7 @@ function gaCareer(){
     page.innerHTML='<div class="gaTile"><div class="rcTop"><strong>'+t.short+' → '+next.short+'</strong>'+gaBtn('gaBack','돌아가기')+'</div><p>필요 평판 '+cost+'점　·　현재 '+c.rep+'점</p><p>완주로 1점, 라이벌을 이기면 추가 1점을 받아요. 3경기 계약이 끝나면 평판을 사용해 이적할 수 있어요.</p><small>차량 개발과 시즌 점수는 유지하고 새 라이벌과 경쟁합니다.</small><div class="gaRow">'+gaBtn('signTeam',!open?'계약 종료까지 '+(3-s.round%3)+'경기':c.rep<cost?'평판 '+(cost-c.rep)+'점 부족':'이적 확정',!open||c.rep<cost?'disabled':'class="hot"')+'</div></div>';
     $('gaBack').onclick=()=>gaOpen();
     $('signTeam').onclick=()=>{if(!open||top||c.rep<cost)return;
-      if(gaTransaction(v=>{v.rep-=cost;v.tier++;v.wins=v.duels=0}))gaOpen()};
+      if(gaTransaction(v=>{v.cups=earned(v);v.rep-=cost;v.tier++;v.wins=v.duels=0}))gaOpen()};
   }
   function goals(start){
     page.innerHTML='<div class="gaTile"><div class="rcTop"><strong>'+t.short+' · 3경기 계약</strong>'+gaBtn('gaBack','돌아가기')+'</div><p>'+(open?'세 경기 중 두 번 달성하면 계약 종료 시 보너스를 받아요.':gaGoals[s.target]+'　·　현재 '+s.score+'회 달성')+'</p><div class="rcLine">'+gaGoals.map((goal,i)=>gaBtn('sign'+i,goal+'<small>+'+(i+1)*2+' CR</small>',open?'':i===s.target?'aria-pressed="true" disabled':'disabled')).join('')+'</div><small>계약 도중에는 목표와 팀을 바꿀 수 없어요. 한 시즌은 6경기이며 10위 이내로 완주하면 순위 점수를 받아요.</small></div>';
@@ -8699,6 +8730,7 @@ function gaFinish(r,order){
   let cr=ok?(pos<=10?3:2):0,note='';
   const saved=gaTransaction(v=>{
     const s=v.season;
+    v.cups=earned(v);if(win)v.cups|=2;
     s.round++;
     if(ok){s.finishes++;s.points+=POINTS[pos-1]||0;s.best=s.best?Math.min(pos,s.best):pos}
     if([ok,win,ok&&pos<=10][s.target])s.score++;
@@ -8708,10 +8740,13 @@ function gaFinish(r,order){
     }else s.signed=true;
     if(s.round===6){
       note+=' · 시즌 '+s.num+' 종료 '+s.points+'점';
+      if(s.finishes===6)v.cups|=32;
       v.season={...newSeason(s.num+1),last:s.points,record:Math.max(s.record,s.points)};
     }
     v.round++;v.rep+=ok?(win?2:1):0;v.credits+=cr;v.duels++;if(win)v.wins++;
     v.history.unshift({n:v.round,team:p.team,track:TRK.id,pos:ok?pos:0,cr});v.history.length=Math.min(v.history.length,12);
+    v.cups=earned(v);
+    const fresh=v.cups&~earned(c);if(fresh)note+=' · 트로피 +'+cups.filter((_,i)=>fresh&(1<<i)).length;
   });
   r.gaScored=!saved&&!sameCareer()?'다른 창의 기록 유지 · 이번 보상 저장 안 됨':saved?(win?'라이벌 승리':'라이벌 패배')+'　+'+cr+' CR'+note:'저장 실패 · 이번 경기 보상이 저장되지 않았어요';
 }
@@ -8763,6 +8798,14 @@ function gaAnalysis(){
   const p=race.player,mate=race.cars.find(c=>!c.isP&&c.team===p.team),f=t=>t==null?'—':t.toFixed(3);
   const row=(label,a)=>'<tr><td>'+label+'</td>'+[0,1,2].map(i=>'<td>'+f(a?.[i])+'</td>').join('')+'</tr>';
   $('gaPage').innerHTML='<div class="gaGrid"><div class="gaTile"><small>'+TRK.name+' · 내 최고 랩</small><strong>'+fmt(p.best)+'</strong>　'+(race.gaScored||'')+'</div><div class="gaTile"><small>팀 동료 '+mate.code+' · 최고 랩</small><strong>'+fmt(mate.best)+'</strong>　'+(race.rival?'라이벌 '+race.rival.code+' P'+(ranking(race).indexOf(race.rival)+1):'')+'</div></div><table><tr><th>구간 기록 (초)</th><th>S1</th><th>S2</th><th>S3</th></tr>'+row('내 최고',p.sec?.best)+row(mate.code,mate.sec?.best)+lapLog.map(l=>row(l.n+'랩'+(l.inv?' · 무효':''),l.s)).join('')+'</table>';
+  const m=race.logbook;
+  if(m&&m.count>1&&m.marks.length){
+    const bar=document.createElement('div');bar.className='gaRow';bar.style.flexWrap='wrap';
+    for(const mark of m.marks.filter(x=>!/^P/.test(x[1])).slice(-5)){
+      const b=document.createElement('button');b.textContent='▶ '+mark[1];b.onclick=()=>gaOpen('replay',mark);bar.append(b);
+    }
+    if(bar.childNodes.length)$('gaPage').insertBefore(bar,$('gaPage').querySelector('table'));
+  }
 }
 // Replay shares the WebGL scene. Save display state once. Never advance physics here.
 let filmRestore=null,filmSound=false;
@@ -8866,7 +8909,7 @@ function filmRig(){
     renderer.render(scene,rig);ctx.drawImage(screen,0,0,canvas.width,canvas.height);
   };
 }
-function gaReplay(){
+function gaReplay(mark){
   const m=race.logbook,el=$('gaPage');el.style.height='100%';
   if(!m||m.count<2){el.textContent='재생할 주행 기록이 없어요.';return}
   const n=race.cars.length,stride=5+n*6,pl=race.cars.indexOf(race.player);
@@ -8881,6 +8924,7 @@ function gaReplay(){
   $('gaPlay').onclick=()=>{if(t>=m.count-1){t=0;preview=false}run=!run;if(!run)stopFilmSound();else if(AC&&AC.state==='suspended')AC.resume()};
   seek.oninput=()=>{stopFilmSound();t=+seek.value;run=false;preview=false};
   function jump(d){cursor=Math.max(0,Math.min(marks.length-1,cursor+d));t=Math.max(0,marks[cursor][0]-20);preview=true;run=true}
+  if(mark){const ix=marks.indexOf(mark);if(ix>0){jump(ix);mode=1;$('gaView').textContent=views[mode]}}
   $('gaPrev').onclick=()=>jump(-1);$('gaNext').onclick=()=>jump(1);
   function paint(now){
     if(!filmRestore)return;
@@ -9196,7 +9240,7 @@ function menuSum(){const set=(id,t)=>{const e=$(id);if(e)e.textContent=t;},d={ea
    const [pv,mid,nx,lv]=pl.querySelectorAll('button');pv.onclick=()=>nb(-1);nx.onclick=()=>nb(1);mid.onclick=()=>mOpen('team');lv.onclick=()=>$('livBtn').click();mk('div','mDots',pw).setAttribute('aria-hidden','true');}
   {const act=mk('div','mAct',R),sec=mk('div','mSec',act),b1=mk('button','mTut',sec),b2=mk('button','mGuide',sec);b1.type=b2.type='button';b1.textContent='운전 배우기';b2.textContent='규칙 가이드';
    b1.onclick=()=>tutStart();b2.onclick=()=>guideOpen();
-   const g=mk('button','gaOpen',sec);g.textContent='커리어 +';g.onclick=()=>gaOpen();act.appendChild(st);}   /* 11-13: the tutorial and the rules guide from the home screen */
+   const g=mk('button','gaOpen',sec);g.textContent='커리어 · 트로피';g.onclick=()=>gaOpen();act.appendChild(st);}   /* 11-13: the tutorial and the rules guide from the home screen */
   /* 11-16 S4: 튜토리얼 「처음이면」 꼬리표, 시작 부제는 글자 노드·(Enter) 뒤 - updStartBtn이 firstChild 글자만 바꿈 */
   R.querySelector('#mTut').insertAdjacentHTML('beforeend','<span id="mTutTag" hidden>4단계</span>');st.insertAdjacentHTML('beforeend','<small id="startSub"></small>');
   const hd=mk('div','mPgH',page),bk=mk('button','mBack',hd);bk.type='button';bk.setAttribute('aria-label','뒤로');bk.innerHTML='<i></i>';bk.onclick=()=>mOpen(null);mk('div','mPgT',hd);
@@ -10321,9 +10365,15 @@ function drawHUD(dt){
   setT('wxI',wxTxt());flagPanel();
   // stationary time in the box, as the broadcast graphic shows it
   {const q=pl.pit,el=$('pitT');let cls='',lbl='피트 스톱',v=0;
-   if(q&&q.state==='stop'&&q.stopT!=null){v=race.t-q.stopT;cls='show';if(q.pen&&v<q.pen)lbl='페널티 '+q.pen+'초 소화';}
+   if(q&&q.state==='stop'&&q.stopT!=null){v=race.t-q.stopT;cls='show';const work=v-(q.pen||0);
+     if(work<0)lbl='페널티 '+q.pen+'초 소화';
+     else if(q.held>0)lbl='출발 대기';
+     else if(q.rep&&q.rep.t>0&&work<q.rep.t)lbl='차량 수리';
+     else if(q.mis&&work>1.8){lbl='교체 지연';cls+=' slow'}
+     else{const tl=pitTL(pl);let done=0;for(const wheel of tl.W)if(work>=wheel.E)done++;
+       lbl=done===4?'출발 준비':(pl.nextComp||pl.ty.comp)+' · 교체 '+done+'/4'}}
    else if(q&&q.state==='out'&&q.relT!=null&&q.stopT!=null&&race.t-q.relT<1.2){v=q.relT-q.stopT;const w=v-(q.pen||0);cls='show '+(w<2.6?'ok':w>4?'slow':'');lbl=q.pen?'정차 (페널티 '+q.pen+'초 포함)':'정차 시간';}
-   if(el._c!==cls){el._c=cls;el.className=cls;}if(cls){setT('pitTl',lbl);setT('pitTv',v.toFixed(1)+'초');}}
+   if(el._c!==cls){el._c=cls;el.className=cls;}if(cls){el.style.setProperty('--job',Math.min(100,Math.round(100*v/Math.max(.1,(q.service||0)+(q.pen||0))))+'%');setT('pitTl',lbl);setT('pitTv',v.toFixed(1)+'초');}}
   // 11-14 (UI 개편 #0 TOP5-1): while the dry race's two-compound rule is still open, a small 「필수」 tag over PIT (gone once a stop to another tyre is done or booked)
   if(isTouch){
     const requested=!!pl.pitReq&&!pl.pit;
@@ -10783,9 +10833,17 @@ function startNote(){const p=race.player;if(p.grid==null||p.fin!=null||p.dnf)ret
   toast(d>0?'출발 +'+d+' · P'+pos:d<0?'출발 −'+(-d)+' · P'+pos:'출발 순위 유지 · P'+pos,d>0?'#3ddc84':d<0?'#ff8a8a':'#fff',2);}
 function handleEvents(){
   gaTick(race);
+  if(race.logbook&&race.EV.length){
+    const m=race.logbook;
+    for(const e of race.EV){
+      const label=e.type==='pitStop'?'피트 스톱':e.type==='rain'?'비 시작':e.type==='rainStop'?'비 그침':null;
+      if(label&&m.count&&m.count<20000&&m.marks.length<140)m.marks.push([m.count-1,label]);
+    }
+  }
   if(race.logbook&&race.EV.length&&race.EV.some(e=>e.type==='contact'||e.type==='wall'||e.type==='dmg'&&e.isP)){
     const m=race.logbook;
-    if(m.count&&m.count<20000&&m.count>(m.lastHit||-15)+12&&m.marks.length<120){m.marks.push([m.count-1,'접촉']);m.lastHit=m.count}
+    if(m.count&&m.count<20000&&m.count>(m.lastHit||-15)+12&&m.marks.length<120){const hit=race.EV.find(e=>e.type==='dmg'&&e.isP);
+      m.marks.push([m.count-1,hit&&hit.lost.some(Boolean)?'날개 파손':hit?'차량 손상':race.EV.some(e=>e.type==='wall')?'벽 충돌':'차량 접촉']);m.lastHit=m.count}
   }
   for(const e of race.EV){
     if(e.type==='dmg'){onDamage(e);continue;}
