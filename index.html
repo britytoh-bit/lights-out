@@ -11705,7 +11705,7 @@ function initDebris(){
   im.frustumCulled=false;im.receiveShadow=true;const c0=new THREE.Color(0x0a0a0b);
   for(let i=0;i<n;i++){_m4.makeScale(0,0,0);im.setMatrixAt(i,_m4);im.setColorAt(i,c0);}
   scene.add(im);
-  DEB={im,n,head:0,P:new Float32Array(n*3),V:new Float32Array(n*3),W:new Float32Array(n*3),Q:Array.from({length:n},()=>new THREE.Quaternion()),S:new Float32Array(n),
+  DEB={im,n,head:0,width:new Float32Array(n),rubber:new Uint8Array(n),P:new Float32Array(n*3),V:new Float32Array(n*3),W:new Float32Array(n*3),Q:Array.from({length:n},()=>new THREE.Quaternion()),S:new Float32Array(n),
     age:new Float32Array(n),life:new Float32Array(n),rest:new Uint8Array(n),fd:new Uint8Array(n),car:new Int16Array(n).fill(-1),idx:new Int32Array(n),parts:[],carbon:new THREE.Color(0x1d2024).convertSRGBToLinear(),carbonL:new THREE.Color(0x5a6068).convertSRGBToLinear()};}
 function clearDebris(){const D=DEB;if(!D)return;D.S.fill(0);D.fd.fill(0);for(let i=0;i<D.n;i++){_m4.makeScale(0,0,0);D.im.setMatrixAt(i,_m4);}D.im.instanceMatrix.needsUpdate=true;
   D.parts.forEach(p=>scene.remove(p.o));D.parts.length=0;}
@@ -11714,10 +11714,14 @@ function nearIdx(x,z,i0){let bi=i0,bd=1e18;for(let k=-6;k<=6;k++){const i=wrap(i
 function debWall(p,v,i0){const i=nearIdx(p.x,p.z,i0),t=T[i],nx=-t[1],nz=t[0],lat=(p.x-P[i][0])*nx+(p.z-P[i][1])*nz,sd=lat>=0?1:-1,L=sideLimit(i,sd)-0.25;
   if(Math.abs(lat)>L){const push=sd*L-lat;p.x+=nx*push;p.z+=nz*push;const vn=v.x*nx+v.z*nz;if(vn*sd>0){v.x-=1.4*vn*nx;v.z-=1.4*vn*nz;}}return i;}
 const _dp=new THREE.Vector3(),_dvv=new THREE.Vector3();
-function spawnShard(x,y,z,vx,vz,c,col){const D=DEB;if(!D)return;const i=D.head,r=()=>Math.random()-0.5,j=i*3,k=0.3+Math.random()*0.5;D.head=(D.head+1)%D.n;
-  D.P[j]=x+r()*0.5;D.P[j+1]=y+Math.random()*0.15;D.P[j+2]=z+r()*0.5;D.V[j]=vx*k+r()*7;D.V[j+1]=1+Math.random()*4.5;D.V[j+2]=vz*k+r()*7;
+function spawnShard(x,y,z,vx,vz,c,col,energy=.28){const D=DEB;if(!D)return;const i=D.head,r=()=>Math.random()-0.5,j=i*3,k=0.3+Math.random()*0.5;D.head=(D.head+1)%D.n;
+  // Tyre crumbs roll low; painted splinters fan out with impact severity.
+  const rubber=col===RUBBER,power=Math.min(1,energy),spread=rubber?3:3+10*power;
+  D.rubber[i]=rubber?1:0;D.width[i]=rubber?1.7:0.52+Math.random()*1.85;
+  D.P[j]=x+r()*.32;D.P[j+1]=y+Math.random()*.09;D.P[j+2]=z+r()*.32;
+  D.V[j]=vx*k+r()*spread;D.V[j+1]=rubber?.35+Math.random()*1.45:.55+Math.random()*(1.6+4*power);D.V[j+2]=vz*k+r()*spread;
   D.W[j]=r()*30;D.W[j+1]=r()*30;D.W[j+2]=r()*30;D.Q[i].setFromEuler(_de.set(r()*6,r()*6,r()*6));
-  D.S[i]=0.5+Math.random()*0.7;D.age[i]=0;D.life[i]=28+Math.random()*16;D.rest[i]=0;D.car[i]=c.id;D.idx[i]=c.idx;
+  D.S[i]=rubber?.27+Math.random()*.38:.45+Math.random()**2*(.68+1.2*power);D.age[i]=0;D.life[i]=28+Math.random()*16;D.rest[i]=0;D.car[i]=c.id;D.idx[i]=c.idx;
   D.im.setColorAt(i,col===D.carbon?_dcol.copy(D.carbon).lerp(D.carbonL,Math.random()*0.7):col);D.im.instanceColor.needsUpdate=true;}   // carbon: a few tones, some catch the light
 function spawnPart(src,c,vx,vz){const D=DEB;if(!D||!src)return;src.updateMatrixWorld(true);
   const o=src.clone(true);src.matrixWorld.decompose(o.position,o.quaternion,o.scale);
@@ -11727,13 +11731,13 @@ function spawnPart(src,c,vx,vz){const D=DEB;if(!D||!src)return;src.updateMatrixW
   D.parts.push({o,v:new THREE.Vector3(vx*k+r()*4,2+Math.random()*3,vz*k+r()*4),w:new THREE.Vector3(r()*9,r()*9,r()*9),rest:false,age:0,car:c.id,idx:c.idx,y0:Math.max(0.02,-bb.min.y+0.005)});
   while(D.parts.length>14){const p=D.parts.shift();scene.remove(p.o);}}
 // debris for one damage event: shards where it broke, the pieces that came off, sparks
-function debrisFor(c,m,e){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.a,vx=Math.cos(va)*c.spd,vz=Math.sin(va)*c.spd,ca=Math.cos(c.a),sa=Math.sin(c.a);
+function debrisFor(c,m,e){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,vx=Math.cos(va)*c.spd,vz=Math.sin(va)*c.spd,ca=Math.cos(c.a),sa=Math.sin(c.a);
   const at=(lx,ly,lz)=>[c.x+ca*lx-sa*lz,ly,c.z+sa*lx+ca*lz],src=[];
   if(ch[0]>0)src.push([at(2.55,0.12,0.6),ch[0]]);if(ch[1]>0)src.push([at(2.55,0.12,-0.6),ch[1]]);if(ch[2]>0)src.push([at(-2.3,0.8,0),ch[2]]);
   for(let k=0;k<4;k++)if(ch[3+k]>0)src.push([at(wX(k),0.36,wZ(k)),ch[3+k]]);
   const team=new THREE.Color(TEAMS[c.team].p).convertSRGBToLinear(),sec=new THREE.Color(TEAMS[c.team].s).convertSRGBToLinear();
   const mul=quality==='low'?0.5:1;
-  for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<.48?DEB.carbon:q<.78?sec:team);}}
+  for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<.48?DEB.carbon:q<.78?sec:team,amt);}}
   if(e.lost[0])spawnPart(m.fw[0],c,vx,vz);if(e.lost[1])spawnPart(m.fw[1],c,vx,vz);if(e.lost[2])spawnPart(m.rw,c,vx,vz);
   m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible)spawnPart(g.ep,c,vx,vz);});   // endplate snapped off
   if(src.length){const p=src[0][0];burst(p[0],p[2],c.spd,va);}}
@@ -11746,12 +11750,13 @@ function stepDebris(dt){const D=DEB;if(!D||!race)return;let upd=false;const cp=c
       D.P[j]+=D.V[j]*dt;D.P[j+1]+=D.V[j+1]*dt;D.P[j+2]+=D.V[j+2]*dt;
       _dp.set(D.P[j],0,D.P[j+2]);_dvv.set(D.V[j],0,D.V[j+2]);D.idx[i]=debWall(_dp,_dvv,D.idx[i]);D.P[j]=_dp.x;D.P[j+2]=_dp.z;D.V[j]=_dvv.x;D.V[j+2]=_dvv.z;
       if(D.P[j+1]<0.035){D.P[j+1]=0.035;
-        if(D.V[j+1]<-1.2){D.V[j+1]*=-0.28;D.V[j]*=0.55;D.V[j+2]*=0.55;D.W[j]*=0.5;D.W[j+1]*=0.5;D.W[j+2]*=0.5;}
-        else{D.V[j+1]=0;const f=Math.exp(-5*dt);D.V[j]*=f;D.V[j+2]*=f;D.W[j]*=f;D.W[j+1]*=f;D.W[j+2]*=f;
+        if(D.V[j+1]<-1.2){const rebound=D.rubber[i]?.45:.19+.12/D.width[i],slide=D.rubber[i]?.48:.76;
+          D.V[j+1]*=-rebound;D.V[j]*=slide;D.V[j+2]*=slide;D.W[j]*=0.5;D.W[j+1]*=0.5;D.W[j+2]*=0.5;}
+        else{D.V[j+1]=0;const f=Math.exp(-(D.rubber[i]?6:3.7)*dt);D.V[j]*=f;D.V[j+2]*=f;D.W[j]*=f;D.W[j+1]*=f;D.W[j+2]*=f;
           if(D.V[j]*D.V[j]+D.V[j+2]*D.V[j+2]<0.08){D.rest[i]=1;D.Q[i].setFromAxisAngle(_up,Math.random()*6.28);D.P[j+1]=0.03;}}}
       if(!D.rest[i]){_dv.set(D.W[j],D.W[j+1],D.W[j+2]);const w=_dv.length();if(w>1e-3){_dq.setFromAxisAngle(_dv.multiplyScalar(1/w),w*dt);D.Q[i].premultiply(_dq);}}}
     if(moved){_v.set(D.P[j],D.P[j+1]+roadY(D.P[j],D.P[j+2],D.idx[i]||0),D.P[j+2]);const dd=_v.distanceTo(cp),f=dd<2.5?Math.max(0,dd-1.5):1;D.fd[i]=f<1?1:0;   // never drawn within 1.5 m of the camera, faded in by 2.5 m
-      _s.setScalar(D.S[i]*f);_m4.compose(_v,D.Q[i],_s);D.im.setMatrixAt(i,_m4);upd=true;}}
+      const size=D.S[i]*f;_s.set(size,size*(D.rubber[i]?4:1),size*D.width[i]);_m4.compose(_v,D.Q[i],_s);D.im.setMatrixAt(i,_m4);upd=true;}}
   if(upd){_s.set(1,1,1);D.im.instanceMatrix.needsUpdate=true;}
   for(let n=D.parts.length-1;n>=0;n--){const p=D.parts[n],o=p.o;p.age+=dt;const car=race.cars[p.car];
     if(p.age>52||(car&&car.gone)){scene.remove(o);D.parts.splice(n,1);continue;}
@@ -11833,11 +11838,29 @@ const SPKS={thr:0.95,k:1.6,t0:0.25,t1:0.35,rate:170,cd:2.5,cap:420,sz:0.22};   /
 function skidShower(c,sp,pll,dt){c.spkC=(c.spkC||0)-dt;
   if(!(c.spkT>0)){if(sp<45||c.spkC>0||pll<=SPKS.thr||Math.random()>=dt*SPKS.k*(pll-SPKS.thr))return 0;c.spkT=SPKS.t0+SPKS.t1*Math.random();c.spkC=SPKS.cd+c.spkT;}
   c.spkT-=dt;return SPK&&SPK.live>SPKS.cap?0:SPKS.rate*(quality==='low'?0.5:1);}
+// Keep visual timers outside race state. A stopped car vents only briefly.
+const ventUntil=new WeakMap();
+function failureMist(c,dt){
+  if(c.fail&&!c.crash&&!c.wreck)ventUntil.set(c,race.t+4);
+  const left=(ventUntil.get(c)||0)-race.t;
+  if(left<=0||(!c.fail&&!c.dnf)||c.crash||c.pit)return;
+  const f=Math.min(1,left/4),ca=Math.cos(c.a),sa=Math.sin(c.a),v=c.spd*.32;
+  const pulse=.78+.22*Math.sin(13*race.t+c.id);
+  for(let count=dt*(quality==='low'?12:26)*pulse*f;count>0;count--){
+    if(count<1&&Math.random()>count)break;
+    const side=(Math.random()-.5)*.34,hot=Math.random()<.36;
+    emit(SMK,c.x-ca*1.83-sa*side,.68,c.z-sa*1.83+ca*side,
+      ca*v+side*2,.7+Math.random()*.72,sa*v+.34+side,1.15+Math.random()*.85,
+      hot?.32:.49,hot?.72:1.27,(hot?.29:.18)*f,hot?.24:.62,hot?.27:.68,hot?.31:.73);
+  }
+}
 function particles(dt){
   if(!SPK||!race)return;
   if(state==='race'||state==='done'){
-    for(const c of race.cars){if(c.gone||c.dnf)continue;const dx=c.x-VP().x,dz=c.z-VP().z;if(dx*dx+dz*dz>150*150)continue;const pit=!!c.pit;if(pit&&(c.inGarage||c.pit.state==='garage'))continue;
+    for(const c of race.cars){if(c.gone||(c.dnf&&!ventUntil.has(c)))continue;const dx=c.x-VP().x,dz=c.z-VP().z;if(dx*dx+dz*dz>150*150)continue;const pit=!!c.pit;if(pit&&(c.inGarage||c.pit.state==='garage'))continue;
       EML=roadY(c.x,c.z,c.idx)+(pit?pitDepXZ(c.x,c.z,c.idx):0);   // (in the pits: the lane's own floor)
+      if(c.fail||c.dnf)failureMist(c,dt);
+      if(c.dnf)continue;
       // 11-14 윤택님 「비 오는 날 피트 들어갈 때·나올 때 타이어 물보라가 안 나온다」: a car in the pits (c.pit: from the entry road to the merge) skipped this whole loop,
       // spray included (the sparks, smoke and skid marks below still skip the pits). The spray also follows the speed in size now, not only in amount: full size from
       // ~160 km/h (kz 1, as before), low and short-lived at the pit limiter; and pulling away hard (ac: the smoothed longitudinal acceleration, the player's
@@ -11865,6 +11888,19 @@ function particles(dt){
       // tyre smoke (under/oversteer, lockups) and dust off track
       // v12h: tyre smoke per wheel: a locked wheel pours out white-blue smoke (a thick puff the moment it locks) - the player's and the AI's;
       // a scrubbing or spinning tyre a lighter haze (the player's)
+      // Lateral tyre scrub follows ground velocity even when the nose turns away.
+      const travel=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,sideSpeed=Math.abs(Math.sin(travel-c.a))*sp;
+      const slide=!c.off&&sideSpeed>5?Math.min(1,(sideSpeed-5)/10):0;
+      if(slide&&WET<.35){
+        const rate=slide*(1-WET/.35)*(quality==='low'?9:19)*dt;
+        for(let w=0;w<4;w++){
+          if(Math.random()>rate)continue;
+          const lx=wX(w),lz=wZ(w),px=c.x+ca*lx-sa*lz,pz=c.z+sa*lx+ca*lz;
+          const vx=Math.cos(travel)*c.spd*.21,vz=Math.sin(travel)*c.spd*.21;
+          emit(SMK,px,.14,pz,vx,.48+Math.random()*.6,vz,1.05+Math.random()*.54,.43,1.55,.24*slide,.81,.85,.9);
+          if(w>=2&&slide>.65&&Math.random()<.13)spawnShard(px,.05,pz,vx,vz,c,RUBBER);
+        }
+      }
       if(sp>5&&!c.off&&(c.isP||c.aiLk>0)){const was=c.lkFx||(c.lkFx=[false,false]);
         for(let w=0;w<4;w++){const front=w<2,lk=front?(c.isP?(c.lkS?c.lkS[w]:c.lockF):(c.aiLk>0&&c.aiLkW===w)):(c.isP&&c.lockR);
           const amt=lk?1:!c.isP?0:front?Math.max(0,(c.slipF||0)-1.2)*0.8:(c.spinR?0.9:Math.max(0,(c.slipR||0)-1.2));
@@ -11873,8 +11909,15 @@ function particles(dt){
           if(amt>0.05&&Math.random()<Math.min(1,amt)*dt*(lk?45:26))emit(SMK,px,0.25,pz,ca*c.spd*0.3+(Math.random()-0.5),0.5+Math.random()*0.5,sa*c.spd*0.3+(Math.random()-0.5),0.9+Math.random()*0.6,lk?0.62:0.42,lk?1.8:1.15,lk?0.32:0.1+0.13*Math.min(1,amt),lk?0.9:0.88,lk?0.93:0.9,lk?0.98:0.94);}}
       else if(c.lkFx){c.lkFx[0]=c.lkFx[1]=false;}
       if(c.isP){const hard=c.surf!==SURF.grass&&c.surf!==SURF.gravel&&sp>4&&!c.pit;
-        for(let w=0;w<4;w++){const front=w<2,on=hard&&(front?((c.lkS?c.lkS[w]:c.lockF)||(c.slipF||0)>1.25):(c.lockR||c.spinR||(c.slipR||0)>1.25)),lx=front?WHL.xf:WHL.xr,lz=(w%2?1:-1)*(front?WHL.zf:WHL.zr);skidMark(w,c.x+ca*lx-sa*lz,c.z+sa*lx+ca*lz,on,EML);}}
-      else{const on=c.aiLk>0&&!c.off&&sp>4;   // 10-31: an AI car's locked front wheel leaves a short skid mark too (slots 4+ in the same pool)
+        for(let w=0;w<4;w++){const front=w<2,on=hard&&(slide>.22||(front?((c.lkS?c.lkS[w]:c.lockF)||(c.slipF||0)>1.25):(c.lockR||c.spinR||(c.slipR||0)>1.25))),lx=front?WHL.xf:WHL.xr,lz=(w%2?1:-1)*(front?WHL.zf:WHL.zr);skidMark(w,c.x+ca*lx-sa*lz,c.z+sa*lx+ca*lz,on,EML);}}
+      else{
+        // Separate contact histories from AI lockups (slots 4..131).
+        if(slide>.22||c.slideMarks){
+          const active=slide>.22&&c.surf!==SURF.grass&&c.surf!==SURF.gravel;
+          for(let w=0;w<4;w++)skidMark(132+c.id*4+w,c.x+ca*wX(w)-sa*wZ(w),c.z+sa*wX(w)+ca*wZ(w),active,EML);
+          c.slideMarks=active;
+        }
+        const on=!c.slideMarks&&c.aiLk>0&&!c.off&&sp>4;   // 10-31: an AI car's locked front wheel leaves a short skid mark too (slots 4+ in the same pool)
         if(on){const lz=(c.aiLkW?1:-1)*WHL.zf;c.aiSk=4+2*((c.id|0)%64)+(c.aiLkW|0);skidMark(c.aiSk,c.x+ca*WHL.xf-sa*lz,c.z+sa*WHL.xf+ca*lz,true,EML);}
         else if(c.aiSk!=null){skidMark(c.aiSk,0,0,false);c.aiSk=null;}}
       if(c.isP&&sp>18&&WET<.15&&quality!=='low'&&(c.spinR||c.lockF||c.kerbW>.5)){
