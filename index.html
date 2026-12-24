@@ -8672,6 +8672,39 @@ function sfx(type){
   else if(type==='contact'){sfxBurst({type:'bandpass',f:900,q:1.2,amp:0.45,dur:0.18});sfxBurst({type:'bandpass',f:3200,q:2,amp:0.15,dur:0.12,delay:0.02});}
   else if(type==='finish'){sfxBurst({type:'bandpass',f:750,q:0.45,amp:0.35,att:1.0,hold:2.6,dur:6});sfxBurst({type:'highpass',f:2500,q:0.5,amp:0.08,att:1.2,hold:2.4,dur:5.5});}
 }
+// (12-24: out of audioUpdate - the replay's broadcast view hears the cars of its own frame through it. tvL: the trackside listener, null at the car)
+function carVoices(cars,pl,tvL,inCar,t,dt){
+  // other cars (nearest four) with distance, pan and doppler
+  // v12i: a voice stays with its car while that car is still among the nearest five (each voice went to whichever car was the n-th
+  // nearest this frame, so in a pack - cars a metre apart swapping places - the voices hopped between cars: the engines warbled, the
+  // pitch and the side jumped). A voice that changes car fades out, takes the new car's pitch, and fades back in.
+  const ca=Math.cos(pl.a),sa=Math.sin(pl.a),pvx=tvL?0:ca*pl.spd,pvz=tvL?0:sa*pl.spd,lx=tvL?tvL.cx:pl.x,lz=tvL?tvL.cz:pl.z,rx=tvL?tvL.rx:-sa,rz=tvL?tvL.rz:ca,kA=tvL?1/tvL.A:1,NV=SND.vox.length,pool=SND.pool||(SND.pool=[]),near=SND.nearL||(SND.nearL=[]);near.length=0;
+  for(const c of cars){if(c===pl||c.gone||c.inGarage||(c.pit&&c.pit.state==='stop'))continue;const dx=c.x-lx,dz=c.z-lz,d=Math.hypot(dx,dz);if(d>=260)continue;
+    const o=pool[near.length]||(pool[near.length]={});o.c=c;o.dx=dx;o.dz=dz;o.d=d;near.push(o);}
+  near.sort((a,b)=>a.d-b.d);
+  const rankOf=c=>{for(let k=0;k<near.length;k++)if(near[k].c===c)return k;return 1e9;};
+  for(const v of SND.vox)if(v.car&&rankOf(v.car)>NV)v.car=null;   // dropped out of the nearest five: free
+  for(let k=0;k<Math.min(NV,near.length);k++){const c=near[k].c;if(SND.vox.some(v=>v.car===c))continue;
+    let fv=SND.vox.find(v=>!v.car);
+    if(!fv){let wr=-1;for(const v of SND.vox){const r=rankOf(v.car);if(r>wr){wr=r;fv=v;}}if(!(wr>=NV&&wr-k>=2))fv=null;}   // all busy: take the furthest one's voice only if it is clearly further
+    if(fv){fv.car=c;fv.sw=2;}}
+  SND.vox.forEach((v,i)=>{const o=v.car?near[rankOf(v.car)]:null;
+    if(!o){v.out.gain.setTargetAtTime(0,t,0.1);v.fade=0;return;}
+    if(v.sw===2){v.sw=1;v.fade=0;v.out.gain.setTargetAtTime(0,t,0.006);return;}   // changing car: out first
+    const snap=v.sw===1;v.sw=0;v.fade=Math.min(1,(v.fade||0)+dt/0.15);if(snap)EngineSound.setLitePu(v,TEAM_PU[o.c.team]);
+    const c=o.c,d=Math.max(1.5,o.d),ux=-o.dx/d,uz=-o.dz/d,cvx=Math.cos(c.a)*c.spd,cvz=Math.sin(c.a)*c.spd;
+    const vs=cvx*ux+cvz*uz,vl=-(pvx*ux+pvz*uz),dop=Math.max(0.6,Math.min(1.6,(343+vl)/(343-vs)));
+    const kmh=Math.abs(c.spd)*3.6,[,rr]=gearRpm(kmh),rp=c.spd<1?(state==='countdown'?(cdLit>0?11000+((i*37)%9-4)*90+Math.sin(SND.T*(5.1+(i%5)*0.7)+i*1.7)*520+Math.sin(SND.T*23+i*2.3)*200:3900+3600*Math.pow(Math.max(0,Math.sin(SND.T*(0.7+(i%7)*0.13)+i*2.1)),60)):race.t<(c.react0??c.react)?12400+Math.sin(SND.T*7.3+i*1.7)*420+Math.sin(SND.T*23+i*2.3)*180:3900):rr;   // 11-08 윤택님 (real F1): on the grid before the lights an idle with now and then a short blip; once the lights come on each car holds its launch revs (~10 000-12 000, each a little different, wandering)
+    const att=Math.pow(Math.min(1,(7+3*SND.gb)/d),1.15)*v.fade*kA*(1+SND.gb),tcv=snap?0.002:0.03;
+    {const hvc=c.braking&&c.spd>22&&!c.pit,cl=hvc?0.6:c.braking?0.05:(c.pit?0.5:(c.spd<1&&race.t<(c.react0??c.react)?0.8:1)),rq=hvc?Math.max(rp,10200):rp;EngineSound.setLite(v,t,rq,dop,0.6*att*(0.4+0.6*cl)*(inCar?0.75:1)*EngineSound.P.vox,600+1700*Math.min(1,20/d)+cl*700,tcv);}
+    if(v.pan){const right=(rx*o.dx+rz*o.dz)/d;v.pan.pan.setTargetAtTime(Math.max(-0.9,Math.min(0.9,right)),t,snap?0.002:0.06);}});
+}
+// the echo and the lateness: only wired in while a trackside camera is listening (nothing to pay in the other views)
+function tvEcho(tvL,t){
+  if(tvL&&!SND.tvW){const dl=AC.createDelay(0.5),fb=SND.G(0.28),lp=SND.F('lowpass',2200,0.5),wet=SND.G(0);dl.delayTime.value=0.13;dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(wet);wet.connect(SND.out);SND.tvW={dl,wet};}
+  if(SND.tvW){const on=!!tvL;if(on!==SND.tvOn){SND.tvOn=on;try{if(on){SND.air.connect(SND.tvW.dl);SND.eAir.connect(SND.tvW.dl);}else{SND.air.disconnect(SND.tvW.dl);SND.eAir.disconnect(SND.tvW.dl);}}catch(e){}}SND.tvW.wet.gain.setTargetAtTime(on?tvL.wet:0,t,0.2);}
+  if(SND.lagD){SND.lagD.delayTime.setTargetAtTime(tvL?tvL.lag:0,t,0.8);SND.eLag.delayTime.setTargetAtTime(tvL?tvL.lag:0,t,0.8);}
+}
 function audioUpdate(dt){
   if(!AC||!SND.eng||!race)return;
   const t=AC.currentTime,live=(state==='race'||state==='countdown'||state==='done')&&!muted&&!(CINE&&CINE.ph==='pod')&&$('result').hidden;   // 11-06 QA: nor under the results (the cool-down lap's engine came back up there); a retired car's engine is off (SND.eM below)
@@ -8684,10 +8717,7 @@ function audioUpdate(dt){
   if(SND.air)SND.air.frequency.setTargetAtTime(tvL?tvL.cut:camM()==='far'?11000:20000,t,0.1);
   {const g0=SND.gb||0,gt=state==='countdown'||(state==='race'&&race.startT!=null&&race.t-race.startT<2.5)?1:0;SND.gb=gt>g0?gt:g0+(gt-g0)*Math.min(1,dt/2.5);SND.sc.gain.setTargetAtTime(0.5*(1+1.2*SND.gb),t,0.05);}   /* 12-02 윤택님 폰 「스타트라인 공회전 소리 크게 안 들림」: measured on the grid the whole mix sat at -24 dBFS (peaks -14.5) - the boosts above were not squashed, it was just quiet. The output stage +9 dB on the lights (peaks about -5.5 dBFS, under the soft clip), back over ~1 s after lights out */   /* 12-04 윤택님 「다 같이 데시벨 올렸다가 출발하면 소리 작아지는 거 너무 이상함」: the start level now holds through the launch (2.5 s after lights out, the field still packed) and eases back over ~6 s as it spreads (was ~1.5 s, a drop you could hear) */   /* 12-02 윤택님 「스타트 출발 시 다 같이 엔진음 더 크게, 다른 차들은 안 들림」: on the start lights only (eases back over ~1 s after lights out) - the player's engine +3.5 dB, the other cars +6 dB and heard from further (10 m for 7 m: the next row +9 dB) (mix only: the sound itself, engineSound.js, untouched) */
   SND.eM.gain.setTargetAtTime(live&&!PREV&&!(race.player&&race.player.dnf)?(tvL?tvL.A:camM()==='far'?0.8:1)*(1+0.5*SND.gb)*(signalMode!=='classic'&&t<signalUntil?.76:1):0,t,t<signalUntil?.018:.1);SND.eAir.frequency.setTargetAtTime(tvL?tvL.cut:camM()==='far'?11000:20000,t,0.1);
-  // the echo and the lateness: only wired in while the TV view is on (nothing to pay in the other views)
-  if(tvL&&!SND.tvW){const dl=AC.createDelay(0.5),fb=SND.G(0.28),lp=SND.F('lowpass',2200,0.5),wet=SND.G(0);dl.delayTime.value=0.13;dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(wet);wet.connect(SND.out);SND.tvW={dl,wet};}
-  if(SND.tvW){const on=!!tvL;if(on!==SND.tvOn){SND.tvOn=on;try{if(on){SND.air.connect(SND.tvW.dl);SND.eAir.connect(SND.tvW.dl);}else{SND.air.disconnect(SND.tvW.dl);SND.eAir.disconnect(SND.tvW.dl);}}catch(e){}}SND.tvW.wet.gain.setTargetAtTime(on?tvL.wet:0,t,0.2);}
-  if(SND.lagD){SND.lagD.delayTime.setTargetAtTime(tvL?tvL.lag:0,t,0.8);SND.eLag.delayTime.setTargetAtTime(tvL?tvL.lag:0,t,0.8);}
+  tvEcho(tvL,t);
   if(!live)return;
   SND.T+=dt;
   const V=engineVoices();SND.eng=V.eng;SND.vox=V.vox;
@@ -8726,30 +8756,7 @@ function audioUpdate(dt){
   // wind
   SND.rnG.gain.setTargetAtTime(race.wx.rain*(inCar?0.09:0.06),t,0.3);SND.hsG.gain.setTargetAtTime(WET*Math.min(1,sp/50)*0.07,t,0.1);
   SND.wF.frequency.setTargetAtTime(300+sp*15,t,0.1);SND.wG.gain.setTargetAtTime(tvL?0:Math.min(EngineSound.P.old?(inCar?0.075:0.05):(inCar?0:0.025),sp*sp*0.00001),t,0.15);   // v12b: softer and lower - at full speed it read as hiss over the engine. 11-05: 윤택님 「풍절음」: as the road above; it no longer goes through a compressor with the engine, so nothing ducks it
-  // other cars (nearest four) with distance, pan and doppler
-  // v12i: a voice stays with its car while that car is still among the nearest five (each voice went to whichever car was the n-th
-  // nearest this frame, so in a pack - cars a metre apart swapping places - the voices hopped between cars: the engines warbled, the
-  // pitch and the side jumped). A voice that changes car fades out, takes the new car's pitch, and fades back in.
-  const ca=Math.cos(pl.a),sa=Math.sin(pl.a),pvx=tvL?0:ca*pl.spd,pvz=tvL?0:sa*pl.spd,lx=tvL?tvL.cx:pl.x,lz=tvL?tvL.cz:pl.z,rx=tvL?tvL.rx:-sa,rz=tvL?tvL.rz:ca,kA=tvL?1/tvL.A:1,NV=SND.vox.length,pool=SND.pool||(SND.pool=[]),near=SND.nearL||(SND.nearL=[]);near.length=0;
-  for(const c of race.cars){if(c===pl||c.gone||c.inGarage||(c.pit&&c.pit.state==='stop'))continue;const dx=c.x-lx,dz=c.z-lz,d=Math.hypot(dx,dz);if(d>=260)continue;
-    const o=pool[near.length]||(pool[near.length]={});o.c=c;o.dx=dx;o.dz=dz;o.d=d;near.push(o);}
-  near.sort((a,b)=>a.d-b.d);
-  const rankOf=c=>{for(let k=0;k<near.length;k++)if(near[k].c===c)return k;return 1e9;};
-  for(const v of SND.vox)if(v.car&&rankOf(v.car)>NV)v.car=null;   // dropped out of the nearest five: free
-  for(let k=0;k<Math.min(NV,near.length);k++){const c=near[k].c;if(SND.vox.some(v=>v.car===c))continue;
-    let fv=SND.vox.find(v=>!v.car);
-    if(!fv){let wr=-1;for(const v of SND.vox){const r=rankOf(v.car);if(r>wr){wr=r;fv=v;}}if(!(wr>=NV&&wr-k>=2))fv=null;}   // all busy: take the furthest one's voice only if it is clearly further
-    if(fv){fv.car=c;fv.sw=2;}}
-  SND.vox.forEach((v,i)=>{const o=v.car?near[rankOf(v.car)]:null;
-    if(!o){v.out.gain.setTargetAtTime(0,t,0.1);v.fade=0;return;}
-    if(v.sw===2){v.sw=1;v.fade=0;v.out.gain.setTargetAtTime(0,t,0.006);return;}   // changing car: out first
-    const snap=v.sw===1;v.sw=0;v.fade=Math.min(1,(v.fade||0)+dt/0.15);if(snap)EngineSound.setLitePu(v,TEAM_PU[o.c.team]);
-    const c=o.c,d=Math.max(1.5,o.d),ux=-o.dx/d,uz=-o.dz/d,cvx=Math.cos(c.a)*c.spd,cvz=Math.sin(c.a)*c.spd;
-    const vs=cvx*ux+cvz*uz,vl=-(pvx*ux+pvz*uz),dop=Math.max(0.6,Math.min(1.6,(343+vl)/(343-vs)));
-    const kmh=Math.abs(c.spd)*3.6,[,rr]=gearRpm(kmh),rp=c.spd<1?(state==='countdown'?(cdLit>0?11000+((i*37)%9-4)*90+Math.sin(SND.T*(5.1+(i%5)*0.7)+i*1.7)*520+Math.sin(SND.T*23+i*2.3)*200:3900+3600*Math.pow(Math.max(0,Math.sin(SND.T*(0.7+(i%7)*0.13)+i*2.1)),60)):race.t<(c.react0??c.react)?12400+Math.sin(SND.T*7.3+i*1.7)*420+Math.sin(SND.T*23+i*2.3)*180:3900):rr;   // 11-08 윤택님 (real F1): on the grid before the lights an idle with now and then a short blip; once the lights come on each car holds its launch revs (~10 000-12 000, each a little different, wandering)
-    const att=Math.pow(Math.min(1,(7+3*SND.gb)/d),1.15)*v.fade*kA*(1+SND.gb),tcv=snap?0.002:0.03;
-    {const hvc=c.braking&&c.spd>22&&!c.pit,cl=hvc?0.6:c.braking?0.05:(c.pit?0.5:(c.spd<1&&race.t<(c.react0??c.react)?0.8:1)),rq=hvc?Math.max(rp,10200):rp;EngineSound.setLite(v,t,rq,dop,0.6*att*(0.4+0.6*cl)*(inCar?0.75:1)*EngineSound.P.vox,600+1700*Math.min(1,20/d)+cl*700,tcv);}
-    if(v.pan){const right=(rx*o.dx+rz*o.dz)/d;v.pan.pan.setTargetAtTime(Math.max(-0.9,Math.min(0.9,right)),t,snap?0.002:0.06);}});
+  carVoices(race.cars,pl,tvL,inCar,t,dt);
   /* 12-02 윤택님 「22대가 같이 rpm 올리는 소리면 더 증폭돼야」: only the three nearest cars have a voice, so the grid sounded like three cars. On the start lights
      (and ~1 s after) a 'grid chorus' - six more loops of the same material (one per power unit, the sixth a second Ferrari), each a little off in pitch and wander,
      spread left and right - stands for the rest of the field. Its level follows SND.gb; nothing new to load */
@@ -9017,19 +9024,30 @@ function gaAnalysis(){
 // Replay shares the WebGL scene. Save display state once. Never advance physics here.
 let filmRestore=null,filmSound=false;
 function stopFilmSound(){
-  if(filmSound&&AC&&SND.eM)SND.eM.gain.setTargetAtTime(0,AC.currentTime,.018);
+  if(filmSound&&AC&&SND.eM)for(const g of [SND.eM,SND.master])g.gain.setTargetAtTime(0,AC.currentTime,.018);
   filmSound=false;
 }
-function playFilmSound(read,dt){
+// 12-24 윤택님 「중계 시점으로 바꾸면 외부 차 소리로」: ear = the trackside camera the picture is from ({x,z,rx,rz}), null when it rides behind the car.
+// There the level, the pitch as it passes, the side, the echo and the cars around are the race's own TV view (tvHear, tvEcho, carVoices).
+function playFilmSound(read,dt,ear,cars,me){
   if(!AC||!SND.eng||muted||document.hidden||AC.state!=='running'){stopFilmSound();return}
-  const t=AC.currentTime,[gear,rpm]=gearRpm(Math.abs(read(1)));
-  if(!filmSound){SND.eM.gain.setTargetAtTime(.78,t,.035);filmSound=true}
-  EngineSound.update(SND.eng,{t,dt:Math.max(.001,Math.min(.08,dt)),rpm,gear,thr:Math.max(0,Math.min(1,read(3)||0)),inCar:false,dop:1,grid:false,pitLim:false});
+  dt=Math.max(.001,Math.min(.08,dt));
+  const t=AC.currentTime,v=Math.abs(read(1))/3.6,[gear,rpm]=gearRpm(v*3.6);
+  let L=null;
+  if(ear){const dx=me.x-ear.x,dz=me.z-ear.z,d=Math.max(2,Math.hypot(dx,dz)),out=(Math.cos(me.a)*dx+Math.sin(me.a)*dz)/d,H=tvHear(d,out*v,.5+.5*out);
+    L={cx:ear.x,cz:ear.z,rx:ear.rx,rz:ear.rz,pan:Math.max(-.8,Math.min(.8,(ear.rx*dx+ear.rz*dz)/d)),...H,A:Math.pow(H.A,.5)};}   // (A: a broadcast mix - the far end of the shot has to be heard on a phone: 0.09 -> 0.3)
+  if(!filmSound)for(const k of ['rdG','wG','sqG','kbG','kbNG','kbAM','kbSG','grG','rnG','hsG'])SND[k].gain.setTargetAtTime(0,t,.01);   // (what the race left on under the silent mix)
+  SND.eM.gain.setTargetAtTime(L?.95*L.A:.78,t,.035);SND.master.gain.setTargetAtTime(L?1.8*L.A:0,t,.035);filmSound=true;
+  for(const f of [SND.air,SND.eAir])f.frequency.setTargetAtTime(L?L.cut:20000,t,.1);
+  tvEcho(L,t);
+  EngineSound.update(SND.eng,{t,dt,rpm,gear,thr:Math.max(0,Math.min(1,read(3)||0)),inCar:false,dop:L?L.dop:1,grid:false,pitLim:false});
+  if(SND.eng.pan)SND.eng.pan.pan.setTargetAtTime(L?L.pan:0,t,.1);
+  if(L)carVoices(cars,me,L,false,t,dt);
 }
 function endFilm(){
   stopFilmSound();
   cancelAnimationFrame(gaFrame);
-  if(filmRestore){filmRestore();filmRestore=null}
+  if(filmRestore){filmRestore();filmRestore=null;TVS.s=null}
 }
 function filmRig(){
   const restore=[],rig=new THREE.PerspectiveCamera(39,1,.12,760),dummy=new THREE.Object3D();
@@ -9067,21 +9085,16 @@ function filmRig(){
     if(!Number.isFinite(px+pz+a))return;
     const pit=!!(base(9+pl*6)&2);
     const floor=roadSurfY(px,pz,idx)+(pit?pitDepXZ(px,pz,idx):0);
-    const aerial=mode===1&&!pit;
-    if(aerial){
-      // Fixed bank-side positions pan through a segment, cutting as the car leaves it.
-      const span=Math.max(1,Math.round(64/STEP)),q=wrap(Math.floor(idx/span)*span+Math.round(.61*span));
-      const u=T[q],side=(Math.floor(idx/span)%2?1:-1)*Math.max(3,TR.HW[q]-.8);
-      const ex=P[q][0]-u[1]*side,ez=P[q][1]+u[0]*side;
-      rig.position.set(ex,roadSurfY(ex,ez,q)+5.4,ez);
-      rig.lookAt(px,floor+.55,pz);
-      rig.fov=Math.max(17,Math.min(48,650/Math.max(10,Math.hypot(ex-px,ez-pz))));
+    const tv=mode===1&&!pit?tvPick({x:px,z:pz,idx,pit:null}):null;   // 12-24: the race's own TV cameras (it cut every 64 m, under a second at speed); none sees the car: from behind it
+    if(tv){
+      rig.position.set(tv.x,hXZ(tv.x,tv.z)+TVH,tv.z);rig.lookAt(px,floor+.5,pz);rig.near=2;
     }else{
+      rig.near=.12;
       rig.position.set(px-cs*6.9,floor+1.85-6.9*slopeAlong(idx,a),pz-sn*6.9);
       rig.lookAt(px+cs*3.4,floor+.6,pz+sn*3.4);rig.fov=34;
     }
     const canvas=ctx.canvas,screen=renderer.domElement;
-    rig.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);rig.updateProjectionMatrix();
+    rig.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);if(tv)rig.fov=Math.max(2.5,Math.min(45,2*Math.atan(4.5/Math.min(1,rig.aspect)/Math.max(1,Math.hypot(tv.x-px,rig.position.y-floor-.5,tv.z-pz)))*180/Math.PI));rig.updateProjectionMatrix();
     if(WORLD.sky)WORLD.sky.position.copy(rig.position);
     for(const e of cars){
       const {m,k,v,pose}=e,j=5+6*k;
@@ -9118,6 +9131,7 @@ function filmRig(){
     if(b){b.count=cars.length;b.instanceMatrix.needsUpdate=true}
     if(WORLD.waveClock)WORLD.waveClock.value=read(0);
     renderer.render(scene,rig);ctx.drawImage(screen,0,0,canvas.width,canvas.height);
+    const e=rig.matrixWorld.elements,l=Math.hypot(e[0],e[2])||1;return tv?{x:tv.x,z:tv.z,rx:e[0]/l,rz:e[2]/l}:null;
   };
 }
 function gaReplay(mark){
@@ -9126,7 +9140,8 @@ function gaReplay(mark){
   const n=race.cars.length,stride=5+n*6,pl=race.cars.indexOf(race.player);
   el.innerHTML='<canvas width="1300" height="340" id="gaFilm"></canvas><div class="gaRow">'+gaBtn('gaPlay','멈춤')+gaBtn('gaView','추적')+gaBtn('gaRate','1×')+'<input id="gaSeek" type="range" aria-label="재생 위치" min="0" max="'+(m.count-1)+'" value="0">'+gaBtn('gaPrev','이전 장면')+gaBtn('gaNext','다음 장면')+'</div><small id="gaLabel"></small>';
   const ctx=$('gaFilm').getContext('2d'),seek=$('gaSeek'),marks=[[0,'출발'],...m.marks.sort((a,b)=>a[0]-b[0]),[m.count-1,'마지막 기록']];
-  let t=0,run=true,last=performance.now(),cursor=0,preview=false,mode=0,drawn=-1,speed=1;
+  let t=0,run=true,last=performance.now(),cursor=0,preview=false,mode=0,drawn=-1,speed=1,ear=null;
+  const heard=race.cars.map(c=>({team:c.team,x:0,z:0,a:0,spd:0,gone:false,pit:null,braking:false}));
   initAudio();if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();
   const renderFilm=filmRig(),views=['추적','중계','지도'];
   $('gaView').onclick=()=>{mode=(mode+1)%3;drawn=-1;$('gaView').textContent=views[mode]};
@@ -9149,11 +9164,11 @@ function gaReplay(mark){
       while(cursor+1<marks.length&&marks[cursor+1][0]<=i)cursor++;
     }
     const read=k=>val(i,k)*(1-f)+val(j,k)*f;
-    if(run)playFilmSound(read,(now-last)/1000);else stopFilmSound();
     const angle=k=>val(i,k)+angDiff(val(j,k),val(i,k))*f;
     if(drawn!==t){
     drawn=t;
-    if(mode!==2)renderFilm(ctx,read,k=>val(i,k),angle,pl,mode,i);
+    ear=null;
+    if(mode!==2)ear=renderFilm(ctx,read,k=>val(i,k),angle,pl,mode,i)||null;
     else{
     ctx.fillStyle='#102229';ctx.fillRect(0,0,1300,340);
     const x=read(5+pl*6),z=read(6+pl*6),idx=val(i,2),yaw=angle(7+pl*6);
@@ -9171,6 +9186,13 @@ function gaReplay(mark){
     ctx.fillStyle='#0b111dde';ctx.fillRect(0,279,251,61);
     for(let h=0;h<2;h++){ctx.fillStyle='#35404d';ctx.fillRect(24,290+h*17,215,10);ctx.fillStyle=h?'#ff5440':'#73eed8';ctx.fillRect(24,290+h*17,215*read(3+h),10)}
     }
+    if(run){
+      if(ear){const h=Math.max(.05,val(j,0)-val(i,0));
+        heard.forEach((c,q)=>{const k=5+q*6,b=val(i,k+4);c.x=read(k);c.z=read(k+1);c.a=angle(k+2);c.gone=!Number.isFinite(c.x+c.z);
+          const v=c.gone||j===i?0:Math.min(110,Math.hypot(val(j,k)-val(i,k),val(j,k+1)-val(i,k+1))/h);c.spd=c.spd?c.spd+(v-c.spd)*Math.min(1,(now-last)/120):v;
+          c.braking=!!(b&1);c.pit=b&2?{state:v<1?'stop':'in'}:null;});}
+      playFilmSound(read,(now-last)/1000,ear,heard,heard[pl]);
+    }else stopFilmSound();
     seek.value=i;$('gaLabel').textContent=views[mode]+' · 가속 / 브레이크　　'+marks[cursor][1]+'　'+(cursor+1)+' / '+marks.length;
     $('gaPlay').textContent=run?'멈춤':'재생';
     if(run){
