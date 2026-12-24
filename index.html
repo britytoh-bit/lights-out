@@ -7293,6 +7293,12 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
     // (z-fighting) and the team colour broke through in jagged bands and triangles. The paint's copy goes; the dark one stays
     {const pa=Q.paint.attributes.position,ix=Q.paint.index;if(ix){const a=ix.array,keep=[],pnl=i=>Math.abs(pa.getX(i)-0.75)<0.004&&pa.getY(i)>0.6&&pa.getY(i)<0.66&&Math.abs(pa.getZ(i))<0.06;
      for(let i=0;i<a.length;i+=3)if(!(pnl(a[i])&&pnl(a[i+1])&&pnl(a[i+2])))keep.push(a[i],a[i+1],a[i+2]);if(keep.length<a.length){Q.paint.setIndex(keep);Q.paintCut=(a.length-keep.length)/3;}}}
+    // 12-24 윤택님 「T캠에서 핸들 쪽에 밑에 바닥이 보인다」: the footwell under the dash showed either side of the wheel: its floor (x 1.0-1.3) as light a grey as the asphalt, its walls as green as the grass.
+    // Nothing inside the car is ever in shade (the double-sided shells cast from their back faces, above), so any lit material reads as the road there.
+    // Its faces leave the carbon and are drawn unlit, near black, on the player's car only (one small draw call; the other cars have nothing to show there)
+    {const p=Q.carbon.attributes.position,a=Q.carbon.index.array,keep=[],foot=[],ft=i=>{const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));return x<1.31&&y>0.39&&z<0.18&&(x>1&&y<0.51||x>0.75&&y<0.615&&z>0.09);};
+     for(let i=0;i<a.length;i+=3)(ft(a[i])&&ft(a[i+1])&&ft(a[i+2])?foot:keep).push(a[i],a[i+1],a[i+2]);
+     Q.carbon.setIndex(keep);Q.foot=new THREE.BufferGeometry();Q.foot.setAttribute('position',p);Q.foot.setIndex(foot);Q.footM=new THREE.MeshBasicMaterial({color:0x020203,side:THREE.DoubleSide});}
     Q.latLight=mergeGeos(Q.mir.filter(Boolean).map(b=>new THREE.BoxGeometry(0.04,0.02,0.014).translate(b[0]+0.02,b[1],b[2]+Math.sign(b[2])*(b[3]+0.008))));
     // Shape the supplied shell once, before projecting decals. Use the same
     // continuous displacement for both detail levels and adjoining materials.
@@ -7721,7 +7727,7 @@ function buildCar(kit,scene,c){
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
   if(Q){Q.dbl(M.paint);const P=glbMats(kit,c.team,M),nb=(g,m,cast)=>{const me=add(g,m,body,cast);bodyN.push(me);return me;};   // v15: the 3D model's body
     const blk=c.isP?null:Q.blackA===undefined?(Q.blackA=joinGeos(Q.halo?[Q.black,Q.strut,Q.halo]:[Q.black,Q.strut],['position','normal'])):Q.blackA;   // 12-24: an AI car's black parts are one mesh (only the player's halo and pillar are drawn soft, on their own; a plain material: no uv)
-    nb(Q.paint,M.paint,true);nb(blk||Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);
+    nb(Q.paint,M.paint,true);nb(blk||Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);if(c.isP)nb(Q.foot,Q.footM);
     tcPod=nb(Q.tcam,M.tcam);add(Q.pylon,CB,body,true);
     const sn=blk?null:nb(Q.strut,P.gBlack,true),hn=Q.halo&&!blk?nb(Q.halo,P.gBlack,true):null;   // 10-29: the halo hoop is its own part (blurred in the cockpit view, like the pillar)
     if(c.isP){if(!kit.ghostM)ghostMat(kit);strut={n:sn,g:add(Q.strut,kit.ghostS,body)};strut.g.visible=false;strut.g.renderOrder=3;if(hn){halo={n:hn,g:add(Q.halo,kit.ghostM,body)};halo.g.visible=false;halo.g.renderOrder=3;}}
