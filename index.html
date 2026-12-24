@@ -3070,11 +3070,11 @@ const aiNear=o=>!!o&&!o.gone&&(!o.pit||o.pit.state==='join')&&Math.abs(gapTo(AIC
   // the side to pass on: a free side beside that car; more room helps up to 2 m, crossing over costs, and a car keeps to the side it
   // already chose for that car (it used to pick afresh every 1.6 s and weave left-right behind the cars ahead, worst off the start)
   const aiPick=(o,off,hard)=>{const orl=aiRel(o),bo=AIC.rlw*AL.lat[o.idx],cur=AIC.lat-AB0;let best=null,bm=-1e9,bs=0;
-    for(const s of[-1,1]){const t=orl+s*off,room=ALM+(hard?0.7:0.3)-Math.abs(bo+t);if(room<0||!aiFree(t)||!aiClear(t,o)||(ASP&&!hard&&!o.dnf&&!o.fail&&o.spd>AIC.spd*0.8-1&&Math.abs(t-cur)>2))continue;   // (11-06: off the start, round a car that got away clearly slower - it used to be followed; 11-11: hard - round a car standing still)
+    for(const s of[-1,1]){const t=orl+s*off,room=ALM+(o.dnf||o.fail?0.7:0.3)-Math.abs(bo+t);if(room<0||!aiFree(t)||!aiClear(t,o)||(ASP&&!hard&&!o.dnf&&!o.fail&&o.spd>AIC.spd*0.8-1&&Math.abs(t-cur)>2))continue;   // (11-06: off the start, round a car that got away clearly slower - it used to be followed; 11-11: hard - round a car standing still)
       // Favour the side that will stay clear as the other car changes line.
       const drift=hard||ASP||o.laneT==null||o.lane==null?0:Math.max(-1.5,Math.min(1.5,o.laneT-o.lane));
       const closing=Math.max(0,s*drift);
-      const sc=hard?Math.min(room,1)-Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?2:0):Math.min(room,2)-1.65*closing-0.8*Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?3:0)+(AIC.ps&&NEXTC[AIC.idx]<250&&cornerSide(AIC.idx)===s?1.5*AIC.ps.agg*AK.insK:0);if(sc>bm){bm=sc;best=t;bs=s;}}
+      const sc=o.dnf||o.fail?Math.min(room,1)-Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?2:0):Math.min(room,2)-1.65*closing-0.8*Math.abs(t-cur)+(AIC.passO===o.id&&AIC.passS===s?3:0)+(AIC.ps&&NEXTC[AIC.idx]<250&&cornerSide(AIC.idx)===s?1.5*AIC.ps.agg*AK.insK:0);if(sc>bm){bm=sc;best=t;bs=s;}}
     if(best!=null){AIC.passO=o.id;AIC.passS=bs;}else if(AIC.passO===o.id)AIC.passO=null;return best;};   // (v12i: no room any more: no longer passing that car)
 // 11-07 윤택님 「여기 AI들은 코스 밖 이탈 절대 안 하지, 그래블 빠지거나」: the AI's aim point was always clamped inside the road and its mistakes
 // (c.err) only cost speed, so no AI car ever left it. Now a big stop can end off the road: 'lock' brakes late (a locked wheel) and runs
@@ -3154,7 +3154,8 @@ const AI_OFFP=0.3,AI_OFFG=25;
 // slower than sv m/s (a slow corner) it keeps up to sg m more gap (the lines cross there, the centre-line gap overstates the room)
 // 12-24: a broken-down car on the road. wkN: how far across it reaches - centre to centre, this many metres clears it (the collide discs; wide when it stands across the road). It was a fixed
 // 3.0-3.8 m: too little for one standing across, 'no room' beside one in line with a narrow street. stopV: the speed a car can still stop from in d metres. It took the braking at its present speed for
-// all of the stop, but the downforce goes with the speed (300 km/h: 110 m, it reckoned 75) - cars ran into a stopped car at up to 130 km/h. They now also see it from 130 m (80) and move over at 2.2/s (0.9)
+// all of the stop, but the downforce goes with the speed (300 km/h: 110 m, it reckoned 75) - cars ran into a stopped car at up to 130 km/h. They now also see it from 130 m (80; 220 m in the wet) and move over at 2.2/s (0.9).
+// Only for a broken-down car: one that just stands there (not away from the grid, spun) or crawls is handled as before
 const wkN=o=>{const t=T[o.idx];return 2.3+1.6*Math.abs(Math.sin(o.a)*t[0]-Math.cos(o.a)*t[1]);};
 // wkV: the speed for one d metres ahead: if its path does not clear it, or the side it is moving to is too far across for the way left (2.2 m/s), stopping 12 m short (room to steer round it); a walk past until it is really over
 const wkV=(c,o,wn,dl,d,g)=>{const b=c.rlw*AL.lat[o.idx]-o.lat,q=b+c.laneT,s=q<0?-1:1,n=wn-s*(b+c.lane);return (s*q<wn?dl<wn:n>0&&n*c.spd>2.2*Math.max(0,d-14))?stopV(d-12,g):d<16&&s*(c.lat-o.lat)<wn-0.2?6:1e9;};
@@ -3267,8 +3268,8 @@ function stepAI(race,c,dt){
     if(dp<0&&dp>-14&&dp>atkD&&!o.dnf&&!o.pit&&Math.abs(dl)<5){atk=o;atkD=dp;}   // 11-04: the car attacking it
     if(dp<0&&dp>-16&&Math.abs(dl)<2.4&&!o.dnf&&!ramp){const cl=o.spd-c.spd;if(cl>9){const tc=(-dp*STEP-5.2)/cl;if(tc<1.3&&tc<tth){tth=tc;threat=o;}}}   // about to be hit from behind
     const stall=!o.dnf&&!o.fail&&o.spd<1&&race.t>(race.startT||0)+1.5&&(o.lnchT??-1)<(race.startT||0),stopped=o.dnf||(o.fail&&o.spd<4)||stall,halted=stopped||(o.spd<3&&(race.t>(race.startT||0)+4||c.spd>o.spd+6)),slow=halted||(!startPh&&c.spd>14&&o.spd<(neutral&&!o.fail?7:Math.max(7,c.spd*0.45)));   // (off the start a slower launch is followed, not dodged)   // broken down, stopped on track (spun, stalled) or crawling (11-04: under a VSC, safety car or yellow a slower car still moving is followed: it was driven round, an overtake)
-    const wn=o.dnf||o.fail?wkN(o):0;if(slow&&dp>0&&dp<(o.dnf?65:40)&&dp<od&&dlp<(wn?wn+1.2:3.4)){od=dp;obst=o;}
-    if(stopped){if(creep&&o===c.obstP)continue;const dls=c.unjam||stall?Math.abs(o.lat-pathLat(c,o.idx)):dlp;if(dp>0&&dp<(o.dnf?65:40)){if(wn&&!c.unjam)vSafe=Math.min(vSafe,wkV(c,o,wn,dls,dp*STEP,tg.brk));else if(dls<(c.unjam?wn?Math.min(2.4,wn):2.4:3.0))vSafe=Math.min(vSafe,stopV(dp*STEP-(stall?15:c.unjam?4.5:7),tg.brk));}continue;}   // 11-11 윤택님 「내가 출발 안 하면 뒤차도 출발 안 함」: stall - a car still standing on the grid 1.5 s after the lights (the player not pulling away, an AI's stalled launch) is driven round like a stopped car: by where this car's path goes, waiting 15 m back, unjammed or not (room to steer round it; from closer the nose rule held it and the creep then pushed the car). It used to be followed (a slower launch), then at 4 s neither side was allowed off the start (both at ~0 m/s), and after 10 s its double yellow made it a car to follow single file: the column behind it stood for good   // (v13: unjam - by where its path goes past it, see below)
+    const wn=o.dnf||o.fail?wkN(o):0;if(slow&&dp>0&&dp<(o.dnf?65+45*WET:40)&&dp<od&&dlp<(wn?wn+1.2:3.4)){od=dp;obst=o;}
+    if(stopped){if(creep&&o===c.obstP)continue;const dls=c.unjam||stall?Math.abs(o.lat-pathLat(c,o.idx)):dlp;if(dp>0&&dp<(o.dnf?65+45*WET:40)){if(wn&&!c.unjam)vSafe=Math.min(vSafe,wkV(c,o,wn,dls,dp*STEP,tg.brk));else if(dp<40&&dls<(c.unjam?2.4:3.0))vSafe=Math.min(vSafe,Math.sqrt(2*bA*Math.max(0,dp*STEP-(stall?15:c.unjam?4.5:7))));}continue;}   // 11-11 윤택님 「내가 출발 안 하면 뒤차도 출발 안 함」: stall - a car still standing on the grid 1.5 s after the lights (the player not pulling away, an AI's stalled launch) is driven round like a stopped car: by where this car's path goes, waiting 15 m back, unjammed or not (room to steer round it; from closer the nose rule held it and the creep then pushed the car). It used to be followed (a slower launch), then at 4 s neither side was allowed off the start (both at ~0 m/s), and after 10 s its double yellow made it a car to follow single file: the column behind it stood for good   // (v13: unjam - by where its path goes past it, see below)
     if(dp>0&&dp<40){const pitB=ramp||(o.pitReq&&wrap(PIT.E-o.idx)*STEP<300),dl=dlp;
       if(pitB&&!c.pitReq)pitAhead=true;
       if(dl<2.6||(pitB&&dl<4&&!(o.pit&&o.pit.state==='join'&&inBlend(o.idx)&&dl>=2.2))){const g=Math.max(0,dp*STEP-5.2-Math.min(2.6,Math.max(0,c.spd-o.spd)*(.11+.08*WET))),bL=Math.max(bA,-(o.aS??o.lonG??0)*1.05,pitB?26:0);vSafe=Math.min(vSafe,Math.sqrt(2*bA*(g+o.spd*o.spd/(2*bL))));}}
@@ -3280,7 +3281,7 @@ function stepAI(race,c,dt){
   // lanes are offsets from this car's line, so other cars are measured the same way - from the line where each of them is: a car
   // that pulls out to pass then runs parallel to the other car's path, even where the line swings across the track in a chicane
   const relOf=aiRel,freeAt=aiFree,clearTo=aiClear,pickSide=aiPick;
-  let oSide=null;if(obst&&!c.fail){const hard=obst.dnf||obst.fail||obst.spd<3;oSide=pickSide(obst,obst.dnf||obst.fail?wkN(obst)+1:hard?3.8:4.0,hard);if(oSide!=null){c.laneT=oSide;c.obT=race.t+0.25;}if(hard&&(od<14||oSide==null&&od<40))tgt=Math.min(tgt,Math.max(oSide==null?6:18,pa*0.7));}   // steer round a stopped, spun or crawling car (also under yellow); no room: wait behind it
+  let oSide=null;if(obst&&!c.fail){const hard=obst.dnf||obst.fail||obst.spd<3;oSide=pickSide(obst,obst.dnf||obst.fail?wkN(obst)+1:hard?3.8:4.0,hard);if(oSide!=null){c.laneT=oSide;if(obst.dnf||obst.fail)c.obT=race.t+0.25;}if(hard&&(od<14||oSide==null&&od<40))tgt=Math.min(tgt,Math.max(oSide==null?6:18,pa*0.7));}   // steer round a stopped, spun or crawling car (also under yellow); no room: wait behind it
   // v12i: traffic targets are 'soft': the car lifts off for them (it used to brake as hard as for a corner). Following a car: hold ~9 m
   // centre to centre, closing at most 2.5 m/s - smoothly with the real gap (it switched between +1.5 and -2 m/s at a 2 m-step threshold,
   // so cars in a train braked at ~3.5 g on the straights a few times a second: the pack looked jerky at speed)
@@ -3863,7 +3864,7 @@ function formPark(race,c){const s=c.fSlot;c.idx=s.idx;c.x=s.x;c.z=s.z;c.a=s.a;c.
 // everyone is in the grid boxes: back to racing rules for the start (the start lights follow)
 function formEnd(race){const F=race.form,rc=race.rc;if(!F)return;
   for(const c of race.cars){c.parked=false;c.fAuto=false;c.fOut=false;c.fk=null;c.fGo=false;c.passT=0;c.blue=null;c.ex=null;c.lane=c.laneT=c.lat;c.rlw=0;c.stEnd=false;c.passO=null;c.stD=false;c.stBlk=false;}
-  rc.flag='green';rc.sc=null;rc.vsc=null;rc.noPass=null;rc.go=false;rc.yellows=[];rc.redFast=false;
+  rc.flag='green';rc.sc=null;rc.vsc=null;rc.noPass=null;rc.go=false;rc.yellows=[];rc.redFast=false;race.deb=[];   // (the road is cleared before the start; race.t starts again from 0 there)
   if(F.kind==='start'){race.t=0;for(const c of race.cars){c.lapStart=0;c.crossT=-99;}}
   else{rc.red=null;race.restart=true;for(const c of race.cars)c.lapInv=true;}
   rc.since=race.t;race.go=false;race.player.jump=false;race.form=null;}
@@ -11216,8 +11217,7 @@ function sync(dt){
     if(!c.isP&&m.lod1){const dx=c.x-camera.position.x,dz=c.z-camera.position.z,d2=(dx*dx+dz*dz)*LODK,
         dLv=d2>LODD[2]?3:d2>LODD[1]?2:d2>LODD[0]?1:0,r=_lodR[i],
         rLv=r>=LODN[2]?3:r>=LODN[1]?2:r>=LODN[0]?1:0,lv=dLv>rLv?dLv:rLv;   // v12c: tighter steps (a pack of cars cost ~45 draw calls each)
-      if(lv!==m.lodLv){m.lodLv=lv;for(const o of m.lod1)o.visible=lv<1;for(const o of m.lod2)o.visible=lv<2;if(m.lod3)for(const o of m.lod3)o.visible=lv<3;
-        if(m.px)pxFar(m,lv>=1,lv>=3);
+      if(lv!==m.lodLv){m.lodLv=lv;lodSet(m,lv);
         if(m.casters){const sh=lv<1;for(const o of m.casters)o.castShadow=sh;}}}   // only cars within 30 m cast real shadows (the rest keep the soft blob under them)
     // v12i: the sim moves a car sideways at once when it touches another car or a wall (overlap pushes): on screen that jump is eased
     // in over ~0.1 s (critically damped, no overshoot) - the car and the camera no longer twitch in a frame. Big jumps (resets) snap.
@@ -12089,15 +12089,16 @@ function spawnPart(src,c,vx,vz,to){const D=DEB;if(!D||!src)return;src.updateWorl
   D.parts.push({o,to,cc,v,w:new THREE.Vector3(r()*9,r()*9,r()*9),rest:false,age:0,car:c.id,idx:c.idx,y0:Math.max(0.02,-bb.min.y+0.005)});
   while(D.parts.length>14){const p=D.parts.shift();scene.remove(p.o);}}
 // debris for one damage event: shards where it broke, the pieces that came off, sparks
-function debrisFor(c,m,e){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,vx=Math.cos(va)*c.spd,vz=Math.sin(va)*c.spd,ca=Math.cos(c.a),sa=Math.sin(c.a);
+function debrisFor(c,m,e,far){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.spunT>0?c.spunV:c.a,vx=Math.cos(va)*c.spd,vz=Math.sin(va)*c.spd,ca=Math.cos(c.a),sa=Math.sin(c.a);
   const at=(lx,ly,lz)=>[c.x+ca*lx-sa*lz,ly,c.z+sa*lx+ca*lz],src=[];
   if(ch[0]>0)src.push([at(2.55,0.12,0.6),ch[0]]);if(ch[1]>0)src.push([at(2.55,0.12,-0.6),ch[1]]);if(ch[2]>0)src.push([at(-2.3,0.8,0),ch[2]]);
   for(let k=0;k<4;k++)if(ch[3+k]>0)src.push([at(wX(k),0.36,wZ(k)),ch[3+k]]);
   const team=new THREE.Color(TEAMS[c.team].p).convertSRGBToLinear(),sec=new THREE.Color(TEAMS[c.team].s).convertSRGBToLinear();
   const mul=quality==='low'?0.5:1;
-  for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<.48?DEB.carbon:q<.78?sec:team,amt);}}
+  if(!far)for(const [p,amt] of src){const n=Math.round(Math.min(36,4+amt*34)*mul);for(let j=0;j<n;j++){const q=Math.random();spawnShard(p[0],p[1],p[2],vx,vz,c,q<.48?DEB.carbon:q<.78?sec:team,amt);}}
   const to=k=>{const D=race.deb||[];for(let j=D.length-1;j>=0;j--)if(D[j].id===c.id&&D[j].k===k)return D[j];};
-  if(e.lost[0])spawnPart(m.fw[0],c,vx,vz,to(0));if(e.lost[1])spawnPart(m.fw[1],c,vx,vz,to(1));if(e.lost[2])spawnPart(m.rw,c,vx,vz,to(2));
+  const lv=m.lod1?m.lodLv:0;if(lv)lodSet(m,0);   // (a car further off shows stand-ins: the parts come off the full model)
+  if(e.lost[0])spawnPart(m.fw[0],c,vx,vz,to(0));if(e.lost[1])spawnPart(m.fw[1],c,vx,vz,to(1));if(e.lost[2])spawnPart(m.rw,c,vx,vz,to(2));if(lv)lodSet(m,lv);if(far)return;
   m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible)spawnPart(g.ep,c,vx,vz);});   // endplate snapped off
   if(src.length){const p=src[0][0];burst(p[0],p[2],c.spd,va);}}
 function stepDebris(dt){const D=DEB;if(!D||!race)return;let upd=false;const cp=camera.position;
@@ -12118,7 +12119,8 @@ function stepDebris(dt){const D=DEB;if(!D||!race)return;let upd=false;const cp=c
       const size=D.S[i]*f;_s.set(size,size*(D.rubber[i]?4:1),size*D.width[i]);_m4.compose(_v,D.Q[i],_s);D.im.setMatrixAt(i,_m4);upd=true;}}
   if(upd){_s.set(1,1,1);D.im.instanceMatrix.needsUpdate=true;}
   for(let n=D.parts.length-1;n>=0;n--){const p=D.parts[n],o=p.o;p.age+=dt;const car=race.cars[p.car];
-    if(p.age>52||(car&&car.gone)){scene.remove(o);D.parts.splice(n,1);continue;}
+    if(p.age>52||(car&&car.gone)||(p.to&&!race.deb.includes(p.to))){scene.remove(o);D.parts.splice(n,1);continue;}
+    {const hx=o.position.x-cp.x,hz=o.position.z-cp.z;o.visible=hx*hx+hz*hz<67600;}   // drawn within 260 m only
     if(p.age>50)o.scale.setScalar(Math.max(0.02,(52-p.age)/2));   // swept away
     if(p.rest)continue;
     p.v.y-=9.81*dt;p.v.multiplyScalar(Math.exp(-0.3*dt));o.position.addScaledVector(p.v,dt);p.idx=debWall(o.position,p.v,p.idx);
@@ -12136,7 +12138,7 @@ function sfxCrash(v,near){if(!AC||muted)return;v=Math.min(1,Math.max(0.05,v));
   if(near)for(let k=0;k<4;k++)sfxBurst({type:'highpass',f:4200+Math.random()*2000,q:0.7,amp:0.05*v,att:0.001,dur:0.05,delay:0.25+Math.random()*0.6});}   // bits landing
 function onDamage(e){const c=race.cars[e.id],m=meshes[e.id];if(!c||!m)return;
   const sev=Math.min(1,(e.hit||0)/20),dist=Math.hypot(c.x-VP().x,c.z-VP().z);
-  if(dist<260)debrisFor(c,m,e);
+  if(dist<260||e.lost.some(Boolean))debrisFor(c,m,e,dist>=260);   // 12-24: a big part always (the AI steers round it, race.deb); the shards only within 260 m
   if(e.isP){IMPACT=Math.max(IMPACT,0.25+0.75*sev);sfxCrash(0.45+0.55*sev,true);
     const d=c.dmg,ch=e.ch,parts=[];
     if(e.lost[0]||e.lost[1])parts.push('앞날개 파손');else if(ch[0]+ch[1]>0.04)parts.push('앞날개 손상');
@@ -12338,6 +12340,7 @@ function initMirror(){if(MIR)return;
   const hs=new THREE.Scene(),hc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);hs.add(new THREE.Mesh(g,mat));
   const on=loadLS('lightsout3d-mirror');MIR={rt,cam,mat,hs,hc,far0:cam.far,frame:0,on:on==null?(!isTouch&&quality!=='low'):on==='1',rect:'',faces:[]};}
 // beyond the first detail step: the carbon parts and tyres as one stand-in each, and the model's light body (v15)
+function lodSet(m,lv){for(const o of m.lod1)o.visible=lv<1;for(const o of m.lod2)o.visible=lv<2;if(m.lod3)for(const o of m.lod3)o.visible=lv<3;if(m.px)pxFar(m,lv>=1,lv>=3);}
 function pxFar(m,far,lv3){m.px.pc.visible=far&&!lv3;if(m.px.re)m.px.re.visible=far&&!lv3;m.px.pt.visible=far;for(const o of m.pxHide)o.visible=!far;if(m.px.bf)for(const o of m.px.bf)o.visible=far;}
 function addMirrorFaces(m){if(!MIR)return;MIR.faces=[];if(quality==='low')return;   // the player's two wing mirrors show the left / right halves of the (flipped) rear view
   for(const s of[-1,1]){const f=m.mirF&&m.mirF[s<0?0:1],g=new THREE.CircleGeometry(1,20);g.scale(f?f[3]:0.066,f?f[4]:0.024,1);const uv=g.attributes.uv;
