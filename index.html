@@ -2009,7 +2009,10 @@ function pitDepXZ(x,z,i0){const f=secF(x,z,i0),j=Math.floor(f),r=zoneR(wrap(j));
     while(o>HALF+1.5){const x=p[0]-t[1]*sd*(o+0.6),z=p[1]+t[0]*sd*(o+0.6);if(clr(x,z,i)>=HALF+1.4)break;o-=0.5;}L[i]=o;}}
  for(const [L,sd] of [[TR.LP,1],[TR.LN,-1]]){const o=L.slice();
    for(let pass=0;pass<3;pass++){for(let i=1;i<=2*N;i++){const a=i%N,b=(i-1)%N;L[a]=Math.min(L[a],L[b]+0.5);}for(let i=2*N-1;i>=0;i--){const a=i%N,b=(i+1)%N;L[a]=Math.min(L[a],L[b]+0.5);}}
-   for(let i=0;i<N;i++)if(keep(i,sd))L[i]=o[i];}}
+   for(let i=0;i<N;i++)if(keep(i,sd))L[i]=o[i];}
+ // 12-25: ... and up to the pit entry: there the barrier stood at the edge of the run-off to the last sample, then the pit road's outer wall began - 2 to 20 m nearer (22 circuits).
+ // A car running that wide was put to the side by all of it in one step
+ {const L=PIT.side>0?TR.LP:TR.LN,w=Math.abs(pitLatR(0))+3;for(let k=1;k<60;k++){const i=wrap(PIT.E-k);L[i]=Math.min(L[i],w+0.5*k);}}}
 // ---------------- surfaces ----------------
 const ZONE=(()=>{const z=new Uint8Array(N);for(let i=0;i<N;i++)if(TR.K[i]>0.01)for(let k=-25;k<=10;k++)z[wrap(i+k)]=1;return z;})();
 const NEXTC=(()=>{const d=new Float32Array(N);let run=1e9;for(let k=2*N-1;k>=0;k--){const i=k%N;run=TR.K[i]>0.006?0:run+STEP;if(k<N)d[i]=run;}return d;})();   // metres to the next real corner
