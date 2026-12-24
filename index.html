@@ -11153,7 +11153,7 @@ function flagPanel(){const rc=race.rc,p=race.player,el=$('flag');let cls='',txt=
 // racing speed - a yellow came and went before it was ever seen. The pill now says it from 300 m out (10 m steps); the rules are the zone's as before.
 let flagYz=null,flagMsg=null;function yellowAhead(race,p){let b=null,bd=151;for(const z of race.rc.yellows){const d=wrap(z.i0-p.idx);if(d>0&&d<bd){bd=d;b=z;}}return b?{z:b,m:Math.max(10,Math.round(bd*STEP/10)*10)}:null;}
 const FLAG_EV=new Set(['sc','vsc','vscEnding','scIn','restart','scGo','red','redResume','green']);let flagPulse=0;
-const MSG={fl:e=>[(e.me?'':e.name+' ')+'패스티스트 랩 '+fmt(e.t),e.me?'#c58bff':'#a87be0'],colPen:e=>[e.me?'충돌 유발 +'+e.s+'초':e.name+' 충돌 유발 +'+e.s+'초',e.me?'#ff8a8a':'#f5c518'],pitRet:()=>['수리 불가 · 리타이어','#ff3b30'],pitRetAI:e=>[e.name+' 리타이어','#ff8a8a'],wall:()=>[race.dmg==='off'?'월 히트 · 타이어 손상':'월 히트!','#ff8a8a'],crash:e=>[e.name+' 크래시','#ff8a8a'],wreck:()=>['크래시 · 리타이어','#ff3b30'],pitIn:()=>['피트 레인 · 리미터 80','#f5c518'],pitStop:e=>e.pen?['페널티 '+e.pen+'초 소화','#fff']:null,   // the stop timer shows a normal stop
+const MSG={fl:e=>[(e.me?'':e.name+' ')+'패스티스트 랩 '+fmt(e.t),e.me?'#c58bff':'#a87be0'],colPen:e=>[e.me?'충돌 유발 +'+e.s+'초':e.name+' 충돌 유발 +'+e.s+'초',e.me?'#ff8a8a':'#f5c518'],pitRet:()=>['수리 불가 · 리타이어','#ff3b30'],pitRetAI:e=>[e.name+' 리타이어','#ff8a8a'],wall:()=>[race.dmg==='off'?'월 히트 · 타이어 손상':'월 히트!','#ff8a8a'],crash:e=>[e.name+' 크래시','#ff8a8a'],wreck:()=>[race.sess&&race.sess.kind==='practice'?'크래시':'크래시 · 리타이어','#ff3b30'],pitIn:()=>['피트 레인 · 리미터 80','#f5c518'],pitStop:e=>e.pen?['페널티 '+e.pen+'초 소화','#fff']:null,   // the stop timer shows a normal stop
   pitGo:e=>['GO! '+(e.mis?'피트 실수 · ':'')+(e.rep?'수리 + ':'')+COMP[e.comp].name+' '+e.t.toFixed(1)+'초'+(e.best?' · 최고':''),e.rep?'#ffb347':e.mis||e.t>3.5?'#ff8a8a':'#3ddc84'],
   aiPit:e=>e.mis?[e.name+' 피트 실수 '+e.t.toFixed(1)+'초','#ffb347']:[e.name+' 최고 피트 '+e.t.toFixed(1)+'초','#3ddc84'],
   aiStart:e=>['출발 실수 · '+e.l.map(x=>x.name).join(' · '),'#ffb347'],flat:()=>['타이어 펑크 · 피트로!','#ff3b30'],pitOut:()=>{const p=race.player,C=COMP[p.ty.comp],T=(p.ty.temp[0]+p.ty.temp[1]+p.ty.temp[2]+p.ty.temp[3])/4;return T<C.win[0]-8?['피트 아웃 · 찬 타이어','#8ecae6']:['피트 아웃','#fff'];},   /* 11-18: 667 알림 줄(안쪽 122px)에 한 줄로 - 「타이어 차가움」은 125px라 「차가움」만 다음 줄로 내려갔음 */
@@ -11200,7 +11200,9 @@ function handleEvents(){
   }
   for(const e of race.EV){
     if(e.type==='dmg'){onDamage(e);continue;}
-    if(e.type==='pdnf'){if(race.sess){toast('크래시 · 세션 종료','#ff3b30',2,1000);sessSimFinish(race);showSess();continue;}state='done';doneT=0;continue;}
+    if(e.type==='pdnf'){const p=race.player,S=race.sess;
+      if(S&&S.kind==='practice'){p.wreck=p.dnf=false;sessToGarage(race,p,3);sessCut();toast('크래시 · 수리한 뒤 다시\u00a0출발','#ff8a8a',2,1000);continue;}   // 12-25: practice and the tutorial go on from the garage with a repaired car - they ended on the screen of a qualifying part (「Q1 결과 · Q2 진출」)
+      if(S){toast('크래시 · 세션 종료','#ff3b30',2,1000);sessSimFinish(race);showSess();continue;}state='done';doneT=0;continue;}
     if(e.type==='sec'){secPop(e);if(e.k===0&&!race.sess&&!race.stNote&&Math.floor(race.player.prog/N)===0){race.stNote=1;startNote();}continue;}
     if(e.type==='lap'){const L=lapLog[lapLog.length-1],d=[];if(!e.inv){if(L)d.push('지난 '+sgn(e.lt-L.t));if(bestLap!=null)d.push('내 기록 '+sgn(e.lt-bestLap));}e.dtx=d.length?' · '+d[d.length-1]:'';lapLog.push({n:lapLog.length+1,t:e.lt,s:e.s,inv:!!e.inv});}   // 10-31: diffs to my last lap and my best here
     if(e.type==='lap'&&!race.sess)lastLapNote();
