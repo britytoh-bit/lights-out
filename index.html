@@ -3177,7 +3177,7 @@ function stepAI(race,c,dt){
   const startPh=!c.stEnd;   // cars hold their column there and only make small moves (they used to swerve left-right across the field)
   const r=zoneR(c.idx);
   const dPE=wrap(PIT.E-c.idx)*STEP;   // metres to the pit entry
-  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&aiWantsPit(race,c)&&!yieldToMate(race,c)&&!(dPE<150&&pitAbreast(race,c))&&!(c.pitSkipT!=null&&race.t-c.pitSkipT<6))c.pitReq=true;
+  if(!c.fail&&((dPE<300&&dPE>40)||(r>=0&&r<4))&&!c.pitReq&&c.fin==null&&!c.isP&&aiWantsPit(race,c)&&!yieldToMate(race,c)&&!(dPE<150&&pitAbreast(race,c))&&!(c.pitSkipT!=null&&race.t-c.pitSkipT<6))c.pitReq=true;
   if(c.pitReq&&!c.pit&&dPE>60&&r<0&&yieldToMate(race,c))c.pitReq=false;   // (called in already, still well before the pit entry: it waits a lap)
   const hwA=hwAhead(c.idx,60),lim=hwA-1.6,LIMA=hwA-0.9;   // v13: a narrow stretch ahead (Baku's castle): the lanes close in before it
   // the racing line: c.rlw says how much this car follows it (0 = plain lanes across the track: just after the start, lining up for
@@ -3216,7 +3216,7 @@ function stepAI(race,c,dt){
   // race.gam: the share of the grip the AI uses, by difficulty and circuit (gripUse)
   const aeS=PH.kD*c.spd*c.spd/(PH.m*9.81+PH.kD*c.spd*c.spd),gU=tg.lat*(race.gam||1)*(1-1.2*(c.dirty||0)*aeS),paC=profAt(wrap(c.idx+2),gU,0.2),wl=c.rlw*Math.max(0,Math.min(1,1-(Math.abs(c.lane)-0.8)/2));const pRL=profAtRL(wrap(c.idx+2),gU);c.gU=gU;{let fr=wl<1&&c.defHold>race.t&&!c.sP&&!c.sN;if(fr)for(const o of race.cars){if(o===c||o.gone||o.pit||o.dnf)continue;const g=Math.abs(gapTo(c,o))*STEP,d=Math.abs(o.lat-c.lat);if(g<AI_OFFG&&d>1.4&&d<5.5){fr=false;break;}}const w0=fr?AI_OFFP:1;c.offK=c.offK==null?w0:c.offK+Math.max(-dt,Math.min(dt,w0-c.offK));}const pa=pRL+(paC-pRL)*(1-wl)*c.offK;
   const carSpec=specOf(c),straightBias=1+carSpec.straightBias*speedMix(pa)*Math.max(0,1-Math.abs(TR.K[c.idx])*600);
-  let tgt=pa*straightBias*((c.run&&c.run.ph==='push'&&c.run.sk)||c.skill)*dmgPace(c)*(c.runF||1),lead=null,ld=1e9;   // runF: out-lap / cool-down / in-lap pace in a session
+  let tgt=pa*straightBias*((c.run&&c.run.ph==='push'&&c.run.sk)||c.skill||1)*dmgPace(c)*(c.runF||1),lead=null,ld=1e9;   // runF: out-lap / cool-down / in-lap pace in a session
   // v12i: once it brakes for the corner, straight mode stays shut until the car is out of the zone (it reopened the next step: in the end of a zone,
   // where the braking for the corner starts, the target went up 3 % and down again every other step - the car braked and accelerated in turn)
   if(!AERO[c.idx])c.aeLk=false;else if(c.spd>tgt+1)c.aeLk=true;   // (braking for the corner itself: faster than the corner allows without straight mode)
@@ -3441,10 +3441,12 @@ function stepRace(race,dt,inp){
   for(const c of race.cars){if(c.gone)continue;const before=c.prog;if(c.pit)c.lapPit=true;if(c.spd>3)c.lnchT=race.t;   // lnchT: last time above 3 m/s (a car that has not got going since the lights went out stands on the grid, stepAI)
     if(c.pit)stepPit(race,c,dt,c.isP?inp:null);
     else if(c.isP){if(c.dnf){c.spd=0;c.vx=c.vy=c.r=0;c.thr=c.bp=0;}
+      else if(vscAuto(race,c))vscDrive(race,c,dt);
       else{let I=c.wreck?{gas:false,brake:true,left:false,right:false,ers:false}:c.fin==null?inp:pilot(race,c,0.55);
         // 11-07 assB (taken in a long bend, joinStep): the autopilot steers 1.5 s, then the wheel goes over to the driver in 2 s, and meanwhile the car goes no
         // faster than the autopilot would (a phone's auto throttle is flat out the moment it hands over: 122 to 162 km/h into Shanghai's tightening spiral, 7.6 m off)
-        if(c.assT>race.t&&c.fin==null&&!c.wreck){if(c.assB){const w=Math.min(1,(c.assT-race.t)/PIT_ASSIST),h=(I.right?1:0)-(I.left?1:0)||Math.max(-1,Math.min(1,I.axis||0)),q=pilot(race,c);I=Object.assign({},I,{left:false,right:false,axis:w*q.axis+(1-w)*h,gas:!!I.gas&&q.gas,brake:!!I.brake||q.brake});}else if(I.left||I.right||Math.abs(I.axis||0)>0.12){c.assT=0;c.handT=HAND_T;c.handSt=c.st;}else I=Object.assign({},I,{left:false,right:false,axis:pilot(race,c).axis});}   // the driver's own steering takes over at once, its fade starting from where the wheel is
+        if(c.asL>race.t&&race.t<c.asM&&!I.left&&!I.right&&Math.abs(I.axis||0)<=0.12&&bendAt(c)){c.assB=true;c.asL=c.assT=race.t+PIT_ASSIST;}   // (after a VSC, vscHand)
+        if(c.assT>race.t&&c.fin==null&&!c.wreck){if(c.assB){const w=Math.min(1,(c.assT-race.t)/PIT_ASSIST),h=(I.right?1:0)-(I.left?1:0)||Math.max(-1,Math.min(1,I.axis||0)),q=pilot(race,c);I=Object.assign({},I,{left:false,right:false,axis:w*q.axis+(1-w)*h,gas:!!I.gas&&q.gas,brake:!!I.brake||q.brake});}else if(I.left||I.right||Math.abs(I.axis||0)>0.12){c.assT=0;c.handT=HAND_T;c.handSt=c.st;}else{const q=pilot(race,c);I=Object.assign({},I,{left:false,right:false,axis:q.axis,gas:!!I.gas&&(q.gas||!(c.asL>race.t))});}}   // the driver's own steering takes over at once, its fade starting from where the wheel is
         stepPlayer(race,c,dt,I);   // after the flag: cool-down lap on autopilot (not parked on the racing line)
         if(c.wreck&&Math.abs(c.spd)<0.4){c.dnf=true;c.spd=0;onDNF(race,c);race.EV.push({type:'pdnf'});}}}
     else stepAI(race,c,dt);
@@ -3508,7 +3510,7 @@ function updWeather(race,dt){const wx=race.wx;
 // - too fast), judged at the end of each mini-sector: the first one too fast is a warning, the 2nd +5 s, the 3rd a warning, the 4th +5 s more, then no more
 // (11-11: FIA 2026 F1 Penalty Guidelines - 2-3 sectors too fast 5 s, 4 sectors 10 s; it was +5 s for every one after the first, 10 s for 3). No forced slowing.
 // Not judged: the part-sector the VSC (or the pit exit) starts in, the pit lane. Game values: k (35 % slower, real VSC deltas are 30-40 %), len (one sector per ~350 m).
-const VSC_P={k:1.35,len:350,lo:10,hi:20,tau:2,ai:[0.1,0.5]},VSC_GB=15,BLUE_W=20,BLUE_P=15;   // VSC_GB: seconds to give a place taken under the VSC back (then no penalty)
+const VSC_P={k:1.35,len:350,lo:10,hi:20,tau:2,ai:[0.1,0.5],me:0.03},VSC_GB=15,BLUE_W=20,BLUE_P=15;   // VSC_GB: seconds to give a place taken under the VSC back (then no penalty)
 // 11-08: in the wet the reference is the field's normal time in the wet (the grip of the right tyre for the track now, WGRIP): it was the dry time, only 0-7 % slower than
 // racing in heavy rain (dry: 9-16 %). Set when each VSC starts (startVSC clears it) and kept for that VSC.
 function vscRef(race){if(race.vscR)return race.vscR;const D=DIFF[race.diff]||DIFF.normal,sk=(D[0]+D[1])/2,wg=Math.max(...Object.keys(WGRIP).map(k=>wetGrip(k,WET)))/WGRIP.S[0],g=(race.gam||1)*wg,v=new Float32Array(N),ds=AL.ds,dt=new Float64Array(N),cum=new Float64Array(N+1);
@@ -3530,8 +3532,10 @@ function vscJudge(race,c,d,k){const v=race.rc.vsc;if(race.vscLog)race.vscLog.pus
   const n=v.cnt[c.id]=(v.cnt[c.id]||0)+1;
   if(n===1||n===3){if(c.isP)race.EV.push({type:'vscWarn',d});}else if(n===2||n===4)addPen(race,c,5,'vscPen',{d});}
 // the AI: aims to cross each line VSC_P.ai s over the minimum (its own value), closing the gap in VSC_P.tau s
-function vscAim(race,c){const R=vscRef(race),i=wrap(c.idx+2),vR=(typeof AL.ds==='number'?AL.ds:AL.ds[i])/R.dt[i],A=VSC_P.ai,dT=A[0]+(A[1]-A[0])*((c.id*0.6180339)%1),d=c.vd?c.vd.d:dT;
-  return vR*Math.max(0.75,Math.min(1.04,1-(dT-d)/VSC_P.tau));}
+function vscAim(race,c){const R=vscRef(race),i=wrap(c.idx+(c.isP?0:2)),vR=(typeof AL.ds==='number'?AL.ds:AL.ds[i])/R.dt[i],A=VSC_P.ai,dT=c.isP?VSC_P.me:A[0]+(A[1]-A[0])*((c.id*0.6180339)%1),d=c.vd?c.vd.d:dT;let v=vR*Math.max(0.75,Math.min(1.04,1-(dT-d)/VSC_P.tau));
+  // 12-24: the player's car on the VSC autopilot: a place owed - let that car by; a car that was ahead and is level now (side by side as the VSC came out) - drop in behind it
+  if(c.isP){if(c.vgb&&Object.keys(c.vgb).length)v=Math.min(v,vR*0.7);for(const o of race.cars){if(o===c||c.relPrev[o.id]!==1||o.gone||o.pit||o.dnf||o.fail||o.ofs||o.spunT>0||o.spd<8)continue;const g=o.prog-c.prog;if(g<4&&g>-2)v=Math.min(v,o.spd-1.5);}}
+  return v;}
 function yellowAt(race,i){let y=0;for(const z of race.rc.yellows)if(wrap(i-z.i0)<=z.len)y=Math.max(y,z.dbl?2:1);return y;}
 function addYellow(race,i,dbl,dur){const z={i,i0:wrap(i-55),len:65,dbl,until:race.t+dur,since:race.t};race.rc.yellows.push(z);return z;}
 // v12g: race control closer to the real thing (FIA: single waved yellow - a hazard beside or partly on the track; double waved yellow -
@@ -3576,6 +3580,22 @@ function onDNF(race,c){const rc=race.rc,off=Math.abs(c.lat)-TR.HW[c.idx],r=c.rnd
   c.recover=mode==='yellow'&&!red?race.t+24:null;rc.incidents.push(c);
   if(red){startRed(race,(rc.flag==='sc'||rc.flag==='vsc')&&!same?'multi':hit>=20?'barrier':'crash');return;}
   if(rc.flag==='green'){if(mode==='vsc')startVSC(race);else if(mode==='sc')startSC(race);}}
+// 12-24 윤택님 「VSC 때는 속도 딱 리밋 맞춰서 자동주행하게 해줘」: under the VSC the player's car drives itself as the AI cars do (stepAI: the racing line, the gap to the car
+// ahead, round a stopped car, a called pit stop) VSC_P.me s over the minimum time (at its own spot, not 4 m ahead: that ran under it wherever the speed rises). Sliding, spun, reversing, facing across the road or well off it, the driver keeps it.
+// When it ends the wheel goes back as after a pit exit (assT / assB): at once to a driver who steers on a straight, over PIT_ASSIST s in a bend; with nobody steering the
+// autopilot takes the car through the bend first (asM: 6 s at most; a phone's auto throttle ran it wide otherwise).
+function vscAuto(race,c){const sl=c.va-c.a,on=race.rc.flag==='vsc'&&c.fin==null&&!c.wreck&&!c.fail&&!race.form&&!race.sess&&c.spd>=0&&Math.abs(Math.atan2(Math.sin(sl),Math.cos(sl)))<0.15&&Math.abs(c.r||0)<(c.vA?0.8:9)&&Math.abs(c.lat)<TR.HW[c.idx]+(c.vA?4:2);
+  if(on&&!c.vA){const t=T[c.idx];let d=Math.atan2(t[1],t[0])-c.a;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)>0.6)return false;
+    c.vA=true;c.lane=c.laneT=c.lat;c.rlw=0;c.passT=0;c.softP=null;c.stEnd=true;c.assT=0;c.handT=0;c.jamT=0;c.unjam=false;c.creepT=0;c.ofs=null;c.vAr=c.r=0;}
+  else if(!on&&c.vA)vscHand(race,c);
+  return on;}
+function vscHand(race,c){c.vA=false;c.lane=c.laneT=c.lat;c.rlw=0;c.r=(c.r||0)+(c.vAr||0);c.avoid=false;c.sP=c.sN=c.w2P=c.w2N=null;
+  c.assB=bendAt(c);c.asL=c.assT=race.t+PIT_ASSIST;c.asM=race.t+6;}
+const bendAt=c=>{for(let j=0,n=Math.max(15,Math.round(c.spd*1.5/STEP));j<=n;j+=3)if(TR.K[wrap(c.idx+j)]>0.006)return true;return false;};
+function vscDrive(race,c,dt){const a0=c.a,l0=c.lat;stepAI(race,c,dt);c.vAr=Math.atan2(Math.sin(c.a-a0),Math.cos(c.a-a0))/dt;
+  c.latV=(c.latV||0)+(Math.max(-8,Math.min(8,(c.lat-l0)/dt))-(c.latV||0))*Math.min(1,dt*8);
+  const ac=c.aS||0,th=c.braking?0:Math.max(0,Math.min(0.8,0.3+ac/12)),bk=c.braking?Math.max(0.15,Math.min(1,-ac/35)):0;c.thr+=(th-c.thr)*Math.min(1,dt*8);c.bp+=(bk-c.bp)*Math.min(1,dt*12);
+  c.va=c.a;c.vx=c.spd;c.vy=0;c.r=0;c.slip=0;c.lockF=c.lockR=c.spinR=false;if(c.lkS)c.lkS[0]=c.lkS[1]=false;c.slideAng=0;c.delta=Math.atan(PH.L*c.vAr/Math.max(c.spd,4));if(c.pit)c.vA=false;}
 function startVSC(race,why){const rc=race.rc;rc.flag='vsc';rc.since=race.t;race.vscR=null;rc.vsc={end:race.t+20+Math.random()*10,ending:false,cnt:{},pw:false,why:why||''};for(const c of race.cars)c.vd=null;race.EV.push({type:'vsc',why:why||''});}
 function startSC(race,why){const rc=race.rc,L=race.cars.find(c=>c.id===rc.leaderId)||race.player;rc.flag='sc';rc.since=race.t;rc.why=why||'';
   for(const c of race.cars)if(c.ovt){c.ovt=false;c.ovtE=0;c.ers=Math.min(c.ers,ERS_MAX);}   // 11-11: Overtake Mode is switched off when the safety car comes out (B7.2.3c)
@@ -3952,12 +3972,12 @@ function qualiGrid(race){const S=race.sess,ids=q=>(S.res[q-1]||[]).map(r=>r.id);
   const p=race.player,pi=order.indexOf(p.id);if(p.gridPen&&pi>=0){order.splice(pi,1);order.splice(Math.min(order.length,pi+p.gridPen),0,p.id);}
   return order.map(id=>race.cars[id].code);}
 // autopilot for the player's car while the game fast-forwards (red-flag in-lap): follows the track at the allowed pace, into the pits
-function pilot(race,c,cap){const toE=wrap(PIT.E-c.idx)*STEP,lt=c.pitReq&&toE<260?PIT.side*(HALF-1.2):0,li=wrap(c.idx+Math.round((8+Math.max(0,c.spd)*0.55)/STEP)),p=P[li],t=T[li],tx=p[0]-t[1]*lt,tz=p[1]+t[0]*lt;
+function pilot(race,c,cap){const toE=wrap(PIT.E-c.idx)*STEP,rl=c.asL>race.t,v=Math.max(5,c.spd),la=rl?4+v*0.35:8+Math.max(0,c.spd)*0.55,li=wrap(c.idx+Math.round(la/STEP)),lt=c.pitReq&&toE<260?PIT.side*(HALF-1.2):rl?AL.lat[li]:0,p=P[li],t=T[li],tx=p[0]-t[1]*lt,tz=p[1]+t[0]*lt;
   let da=Math.atan2(tz-c.z,tx-c.x)-c.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
   let tg=profAt(wrap(c.idx+3),tyreGrip(c).lat)*(cap||0.93);if(race.rc.flag==='red')tg=Math.min(tg,profAt(wrap(c.idx+2),1)*RED_F);if(c.pitReq&&toE<260)tg=Math.min(tg,Math.sqrt(30*30+2*10*Math.max(0,toE-10)));
   for(const o of race.cars){if(o===c||o.gone||o.pit||o.inGarage)continue;const dp=gapTo(c,o);if(dp>0&&dp<16&&(race.rc.flag!=='green'||Math.abs(o.lat-c.lat)<2.6))tg=Math.min(tg,o.spd+(dp>6?1:-2));}   // single file: never passes under a red flag
   {const sc=race.rc.sc;if(sc&&sc.on&&sc.phase!=='pit'){const dp=sc.prog-c.prog;if(dp>0&&dp<70)tg=Math.min(tg,Math.sqrt(Math.max(0,sc.spd*sc.spd+2*12*Math.max(0,dp*STEP-16))));}}   // v12i: and stays behind the safety car
-  return {gas:c.spd<tg,brake:c.spd>tg+2,axis:Math.max(-1,Math.min(1,da*2.4))};}
+  return {gas:c.spd<tg,brake:c.spd>tg+2,axis:Math.max(-1,Math.min(1,rl?2*Math.sin(da)/la*v*v/aMax(v,tyreGrip(c).lat):da*2.4))};}   // (rl: 12-24, after a VSC - on the racing line, steering as stepAI does)
 // grid: the player holds the car on the brake while revving; moving before lights out is a jump start
 function gridStep(race,dt,inp){const p=race.player;
   if(inp.gas&&!inp.brake)stepPlayer(race,p,dt,{gas:true});else p.spd=0;
@@ -9951,7 +9971,7 @@ const GUIDE=()=>{const T=isTouch,k=(t,kb)=>T?t:kb,ty=(c,l,n)=>`<span><i style="-
       '블루가 <b>'+BLUE_W+'초</b> 계속되면 경고, 그 뒤 <b>'+BLUE_P+'초</b> 안에 안 비키면 <em>+5초</em>. 예선의 블루는 14쪽.']},
   {h:'깃발 ②  세이프티카 · VSC · 레드',n:'깃발 ②<small> SC·레드</small>',v:'<div class="gFl">'+fl('#f5c518','SC','세이프티카')+fl('#f5c518','VSC','가상 SC')+fl('#e3261d','','레드')+'</div>',
    t:['<b>세이프티카(SC)</b>: 앞차를 따라 한 줄로, <b>추월 금지</b>(어기면 <em>+5초</em>). 세이프티카가 들어가면 선두가 가속할 때 재시작, 결승선을 지나기 전엔 추월 금지.',
-      '<b>VSC</b>(가상 세이프티카): 모두 정해진 속도 아래로. 띠의 숫자가 <b style="color:#3ddc84">+(초록)</b>면 괜찮고 <b style="color:#ff6a5f">-(빨강)</b>면 너무 빨라요(계속 빠르면 <em>+5초</em>).',
+      '<b>VSC</b>(가상 세이프티카): 모두 정해진 속도 아래로. 내 차는 제한 속도에 딱 맞춰 <b>자동 주행</b>하고, 그린이 되면 다시 직접 달려요. 띠의 숫자는 기준과의 차이로 <b style="color:#3ddc84">+(초록)</b>면 괜찮아요.',
       'VSC 중 추월했다면 <b>'+VSC_GB+'초</b> 안에 자리를 돌려줘요. 첫 번째는 경고, 다음부터 <em>+5초</em>.',
       '<b style="color:#ff6a5f">레드</b>: 경기 중단. 천천히 피트 레인으로 → 순위대로 정렬·타이어 교체·수리 → 세이프티카를 따라 그리드로 → 다시 출발.']},
   {h:'트랙 리밋',n:'트랙 리밋',v:'<svg viewBox="0 0 220 120"><rect x="0" y="0" width="220" height="120" fill="#2e5e2a"/><rect x="0" y="0" width="140" height="120" fill="#3a3d45"/><rect x="136" y="0" width="5" height="120" fill="#f2f2f2"/><g transform="translate(150 30)"><rect x="10" y="4" width="22" height="58" rx="6" fill="#d92d26"/><rect x="0" y="8" width="10" height="16" rx="3" fill="#111"/><rect x="32" y="8" width="10" height="16" rx="3" fill="#111"/><rect x="0" y="42" width="10" height="18" rx="3" fill="#111"/><rect x="32" y="42" width="10" height="18" rx="3" fill="#111"/></g><text x="70" y="66" fill="#ffb347" font-size="14" font-weight="700" text-anchor="middle">네 바퀴 모두</text><text x="70" y="84" fill="#ffb347" font-size="14" font-weight="700" text-anchor="middle">흰 선 밖 = 위반</text></svg>',
@@ -11066,7 +11086,7 @@ function flagPanel(){const rc=race.rc,p=race.player,el=$('flag');let cls='',txt=
     else if(rc.flag==='sc'){cls='sc';txt=rc.sc&&rc.sc.phase==='in'?'SC · 이번 랩 복귀':rc.sc&&rc.sc.phase==='pit'?(rc.go?'재시작! · 추월 금지':'재시작 대기 · 추월 금지'):'세이프티카 · 추월 금지';}
     else if(rc.flag==='vsc'){cls='vsc';const vd=!p.pit&&p.fin==null?p.vd:null,end=rc.vsc&&rc.vsc.ending,why='';   // 11-08: the delta number lives in the pill now (not in the pits or after the flag; sessions never get here)
       const gb=p.vgb&&Object.values(p.vgb)[0],gbs=gb?' · '+gb.code+' 반납 '+Math.max(0,Math.ceil(gb.until-race.t))+'초':'';
-      if(vd){dv=vscDf(vd.d);dc=vd.d<0?'bad':'ok';txt=end?'VSC 종료 ':'VSC ';sx=gbs+(rc.vscFast?' 과속!':'');}   // 11-13 윤택님 「vsc 팝업 크기 너무 커서 시야가 가려짐」: 'VSC +0.4' 한 줄
+      if(vd){const dd=p.vA&&vd.d>-0.02?Math.max(0,vd.d):vd.d;dv=vscDf(dd);dc=dd<0?'bad':'ok';txt=end?'VSC 종료 ':'VSC ';sx=gbs+(p.vA?gb?'':' 자동 주행':rc.vscFast?' 과속!':'');}   // 11-13 윤택님 「vsc 팝업 크기 너무 커서 시야가 가려짐」: 'VSC +0.4' 한 줄
       else txt=(end?'VSC 곧 종료':'VSC · 추월 금지')+gbs+(rc.vscFast?' 과속!':'');}
     else{const y=yellowAt(race,p.idx),ya=y||p.pit||p.fin!=null?null:yellowAhead(race,p);
       if(isTouch){const z=y?race.rc.yellows.find(q=>wrap(p.idx-q.i0)<=q.len):ya&&ya.z;if(z&&z!==flagYz)flagPulse=2.2;flagYz=z;}   // 11-11: the pill flashes once when a yellow comes up
@@ -12310,10 +12330,11 @@ function renderMirror(){
   if(!MIR||!race||!(state==='race'||state==='done'||state==='countdown'))return;const cm=camM();
   if(CINE&&CINE.ph==='pod')return;
   const need=!CAMPIT&&!CAMLOOK&&(MIR.on||((cm==='cockpit'||cm==='tcam')&&MIR.faces.length>0));if(!need){MIR.wingReady=false;return;}
-  // Reuse the small wing mirrors on shadow frames. Refresh immediately on entry.
-  const wingsOnly=splitMobilePasses()&&(!MIR.on||PERF.mirLite);
-  if(wingsOnly&&MIR.wingReady&&(SHF&1)===0)return;
-  MIR.wingReady=wingsOnly;MIR.frame++;
+  // 12-24 윤택님 「룸미러에 보이는 것들이 약간 버벅거림」: since 12-22 a phone on 'high' drew the mirrors on every other frame (30 pictures a second in a 60 fps view; the
+  // rear-view mirror too, for the rest of the race once the governor had set mirLite). Every frame again; only while the phone cannot hold ~50 fps (PERF.slow) every other one
+  const half=splitMobilePasses()&&PERF.slow;
+  if(half&&MIR.wingReady&&(SHF&1)===0)return;
+  MIR.wingReady=half;MIR.frame++;
   const pl=race.player,m=meshes[race.cars.indexOf(pl)],ca=Math.cos(pl.a),sa=Math.sin(pl.a),gy=roadY(pl.x,pl.z,pl.idx),y0=(m?m.jack||0:0)+gy;
   MIR.cam.position.set(pl.x-ca*0.35,1.3+y0,pl.z-sa*0.35);_v.set(pl.x-ca*40,0.8+y0-slopeAlong(pl.idx,pl.a)*40,pl.z-sa*40);MIR.cam.lookAt(_v);
   if(!MIR.heavy){MIR.heavy=[];scene.traverse(o=>{if(o.userData&&o.userData.heavy)MIR.heavy.push(o);});}
@@ -12350,7 +12371,7 @@ function perfReset(){
   if(MIR&&MIR.cam.far!==MIR.far0){MIR.cam.far=MIR.far0;MIR.cam.updateProjectionMatrix();}}   // 10-30: the mirror's view length comes back too (it stayed cut for good)
 function perfGovernor(dt){if(state!=='race'||autoQ==='off'||gaPrefs.eco)return;
   if(VS.hz>=120&&!PERF.lock60){VS.n++;if(dt*1000>1.45*1000/VS.hz)VS.miss++;VS.t+=dt;if(VS.t>=2){if(VS.miss>VS.n*0.12){PERF.lock60=true;if(FPSON)toast('화질 자동 조절: 60Hz 고정','#8ecae6');}VS.t=VS.n=VS.miss=0;}}
-  PERF.acc+=dt;PERF.n++;if(PERF.acc<2.5)return;const fps=PERF.n/PERF.acc;PERF.acc=0;PERF.n=0;
+  PERF.acc+=dt;PERF.n++;if(PERF.acc<2.5)return;const fps=PERF.n/PERF.acc;PERF.acc=0;PERF.n=0;PERF.slow=fps<(PERF.slow?57:50);
   // v14: a resolution cut that did not raise the frame rate is undone - the phone is held at 30 by power saving (or it is
   // not the pixels), and the picture would only get blurry for nothing. Resolution is then left alone for this race.
   if(PERF.tryFps!=null){const t=PERF.tryFps,p=PERF.tryPr;PERF.tryFps=null;if(fps<t+3){PERF.noRes=true;perfSetPR(p);return;}}
