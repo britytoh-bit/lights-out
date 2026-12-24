@@ -7329,6 +7329,13 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
     // (z-fighting) and the team colour broke through in jagged bands and triangles. The paint's copy goes; the dark one stays
     {const pa=Q.paint.attributes.position,ix=Q.paint.index;if(ix){const a=ix.array,keep=[],pnl=i=>Math.abs(pa.getX(i)-0.75)<0.004&&pa.getY(i)>0.6&&pa.getY(i)<0.66&&Math.abs(pa.getZ(i))<0.06;
      for(let i=0;i<a.length;i+=3)if(!(pnl(a[i])&&pnl(a[i+1])&&pnl(a[i+2])))keep.push(a[i],a[i+1],a[i+2]);if(keep.length<a.length){Q.paint.setIndex(keep);Q.paintCut=(a.length-keep.length)/3;}}}
+    // 12-24 윤택님 「T캠에서 핸들 쪽에 밑에 바닥이 보인다」: inside the cockpit, either side of the wheel, the footwell's floor was as light a grey as the asphalt and the walls
+    // as green as the grass. Nothing inside the car is ever in shade (the double-sided shells cast from their back faces, above), so any lit material reads as the ground there.
+    // Those inner faces (floor, walls, the 3 cm under the rim) are drawn once more over themselves, unlit and near black, on the player's car only: one small draw call, no other part touched
+    {const foot=[],dark=(g,ft)=>{const p=g.attributes.position,a=g.index.array;for(let i=0;i<a.length;i+=3){const f=[a[i],a[i+1],a[i+2]];if(f.every(q=>p.getX(q)>0.2&&p.getX(q)<1.31&&p.getY(q)>0.39&&ft(p.getY(q),Math.abs(p.getZ(q)),p.getX(q))))for(const q of f)foot.push(p.getX(q),p.getY(q),p.getZ(q));}};
+     dark(Q.carbon,(y,z)=>z<0.18&&(y<0.51||y<0.63&&z>0.09));dark(Q.black,(y,z)=>y<0.64&&z>0.12&&z<0.156);dark(Q.paint,(y,z,x)=>y<0.66&&z>0.14&&z<0.1585&&x<0.8);
+     for(const z of[-0.156,0.156])foot.push(0.2,0.59,z,0.8,0.59,z,0.8,0.628,z,0.2,0.59,z,0.8,0.628,z,0.2,0.628,z);   // a strip behind the seam of the two linings: the light bodywork showed through its hairline gaps
+     Q.foot=new THREE.BufferGeometry();Q.foot.setAttribute('position',new THREE.Float32BufferAttribute(foot,3));Q.footM=new THREE.MeshBasicMaterial({color:0x020203,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});}
     Q.latLight=mergeGeos(Q.mir.filter(Boolean).map(b=>new THREE.BoxGeometry(0.04,0.02,0.014).translate(b[0]+0.02,b[1],b[2]+Math.sign(b[2])*(b[3]+0.008))));
     // Shape the supplied shell once, before projecting decals. Use the same
     // continuous displacement for both detail levels and adjoining materials.
@@ -7437,7 +7444,7 @@ function buildCarKit(){
     // v12h (2026 cars): red LED strips on the rear-wing endplates (they flash with the rear light) and amber lateral lights on the mirror tips
     epLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.012,0.2,0.024).translate(-2.572,0.88,s*0.475))),latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:new THREE.CylinderGeometry(0.2,0.2,0.1,18).rotateX(Math.PI/2),cover:new THREE.CircleGeometry(0.24,40),
     helmet:(()=>{const g=new THREE.SphereGeometry(0.135,24,16);g.scale(1.12,1,0.95);return g;})(),
-    visor:(()=>{const g=new THREE.SphereGeometry(0.137,24,8,-0.9,1.8,1.2,0.42);g.scale(1.12,1,0.95);g.rotateY(Math.PI/2);return g;})(),
+    visor:(()=>{const g=new THREE.SphereGeometry(0.137,24,8,-0.9,1.8,1.2,0.42);g.scale(1.12,1,0.95);g.rotateY(Math.PI);return g;})(),   // 12-24: it faced the right-hand side (a quarter turn short) - from the T-cam a dark flap beside the helmet
     slotFlap:bentFoil(.17,.018,.932,0,.012,0,0,.042,.52,0).translate(.085,0,0),
     drs:bentFoil(0.24,0.02,0.91,0,0.014,0,0,0.05,0.5,0).translate(0.12,0,0),flapDecal:(()=>{const out=[];
       for(const top of[true,false]){const g=new THREE.PlaneGeometry(0.8,0.2,10,8),p=new THREE.Vector3(0,0,1),q=new THREE.Vector3(top?1:-1,0,0),n=new THREE.Vector3(0,top?1:-1,0);
@@ -7757,7 +7764,7 @@ function buildCar(kit,scene,c){
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
   if(Q){Q.dbl(M.paint);const P=glbMats(kit,c.team,M),nb=(g,m,cast)=>{const me=add(g,m,body,cast);bodyN.push(me);return me;};   // v15: the 3D model's body
     const blk=c.isP?null:Q.blackA===undefined?(Q.blackA=joinGeos(Q.halo?[Q.black,Q.strut,Q.halo]:[Q.black,Q.strut],['position','normal'])):Q.blackA;   // 12-24: an AI car's black parts are one mesh (only the player's halo and pillar are drawn soft, on their own; a plain material: no uv)
-    nb(Q.paint,M.paint,true);nb(blk||Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);
+    nb(Q.paint,M.paint,true);nb(blk||Q.black,P.gBlack,true);nb(Q.carbon,Q.carbonM,true);nb(Q.generic,Q.genericM,true);nb(Q.chrome,Q.chromeM);nb(Q.mirror,kit.mirrorM);if(c.isP)nb(Q.foot,Q.footM);
     tcPod=nb(Q.tcam,M.tcam);add(Q.pylon,CB,body,true);
     const sn=blk?null:nb(Q.strut,P.gBlack,true),hn=Q.halo&&!blk?nb(Q.halo,P.gBlack,true):null;   // 10-29: the halo hoop is its own part (blurred in the cockpit view, like the pillar)
     if(c.isP){if(!kit.ghostM)ghostMat(kit);strut={n:sn,g:add(Q.strut,kit.ghostS,body)};strut.g.visible=false;strut.g.renderOrder=3;if(hn){halo={n:hn,g:add(Q.halo,kit.ghostM,body)};halo.g.visible=false;halo.g.renderOrder=3;}}
