@@ -8440,8 +8440,18 @@ function tvVirt(){if(WORLD.tvV)return WORLD.tvV;const V=[],oc=WORLD.occ,tn=WORLD
   for(let i=0,k=0;i<N;i+=TV_VS,k++)for(const sd of[1,-1]){if(zoneR(i)>=0||tn&&inRange(i,wrap(tn.i0-10),wrap(tn.i1+10)))continue;const o=sd*((sd>0?TR.LP[i]:TR.LN[i])+2.4),p=P[i],t=T[i],x=p[0]-t[1]*o,z=p[1]+t[0]*o;
     let ok=!(WORLD.inWater&&WORLD.inWater(x,z));for(let a=0;ok&&a<6.28;a+=0.785)if(oc&&oc(x+3*Math.cos(a),z+3*Math.sin(a)))ok=false;if(ok)V.push({i,x,z,v:1});}
   return WORLD.tvV=V;}
-function tvSees(q,pl){const ex=q.x,ez=q.z,ey=hXZ(ex,ez)+TVH,x=pl.x,z=pl.z,y=roadY(x,z,pl.idx)+0.8,dx=x-ex,dz=z-ez,n=Math.ceil(Math.hypot(dx,dz)/2),oc=WORLD.occ;
+function tvSees(q,pl){const ex=q.x,ez=q.z,ey=hXZ(ex,ez)+(q.h||TVH),x=pl.x,z=pl.z,y=roadY(x,z,pl.idx)+0.8,dx=x-ex,dz=z-ez,n=Math.ceil(Math.hypot(dx,dz)/2),oc=WORLD.occ;
   for(let k=2;k<n-1;k++){const u=k/n,px=ex+dx*u,pz=ez+dz*u;if(oc&&oc(px,pz)||hXZ(px,pz)>ey+(y-ey)*u-0.3)return false;}return true;}
+// 12-24 replay: the helicopter. It flies over the centre line behind the car (over the road there is no building), HELI_H m up; the first of the three
+// distances that sees the car is used. null: a tunnel, a deck of the track's own crossing overhead, a building in the way.
+const HELI_H=19,HELI_B=[26,18,11];
+function trkAt(s,lat){const i=Math.floor(s),f=s-i,a=wrap(i),b=wrap(i+1),tx=T[a][0]+(T[b][0]-T[a][0])*f,tz=T[a][1]+(T[b][1]-T[a][1])*f;
+  return {x:P[a][0]+(P[b][0]-P[a][0])*f-tz*lat,z:P[a][1]+(P[b][1]-P[a][1])*f+tx*lat};}
+function trkPos(x,z,i){for(let k=0;k<2;k++)i+=Math.round(((x-P[wrap(i)][0])*T[wrap(i)][0]+(z-P[wrap(i)][1])*T[wrap(i)][1])/STEP);const p=P[wrap(i)],t=T[wrap(i)];return i+((x-p[0])*t[0]+(z-p[1])*t[1])/STEP;}
+function underDeck(i){let o=WORLD.deckO;if(!o){o=WORLD.deckO=new Uint8Array(N);if(HD.on)for(let a=0;a<N;a+=2)for(let b=0;b<N;b+=3){const g=wrap(a-b);
+    if(TR.H[b]-TR.H[a]>4&&g>30&&g<N-30&&(P[a][0]-P[b][0])**2+(P[a][1]-P[b][1])**2<64)for(let k=-8;k<=20;k++)o[wrap(a+k)]=1;}}return !!o[wrap(i)];}
+function heliPick(pl,s){const tn=WORLD.tunnel;if(tn&&inRange(pl.idx,wrap(tn.i0-4),wrap(tn.i1+14))||underDeck(pl.idx))return 0;
+  for(const b of HELI_B){const q=trkAt(s-b/STEP,0);q.h=HELI_H;if(tvSees(q,pl))return b;}return 0;}
 function tvPick(pl){const Ls=WORLD&&WORLD.tv,tn=WORLD&&WORLD.tunnel;if(!Ls||!Ls.length||pitTunSect(pl)||tn&&inRange(pl.idx,tn.i0,tn.i1))return null;   // in a tunnel: the chase view (the tunnel light and exposure go by the camera, for the whole screen)
  const sd=q=>{const d=wrap(q.i-pl.idx);return d>N/2?d-N:d;},now=performance.now()/1000;
   const c=TVS.s,dc=c?sd(c):-1e9;
@@ -8678,8 +8688,8 @@ function carVoices(cars,pl,tvL,inCar,t,dt){
   // v12i: a voice stays with its car while that car is still among the nearest five (each voice went to whichever car was the n-th
   // nearest this frame, so in a pack - cars a metre apart swapping places - the voices hopped between cars: the engines warbled, the
   // pitch and the side jumped). A voice that changes car fades out, takes the new car's pitch, and fades back in.
-  const ca=Math.cos(pl.a),sa=Math.sin(pl.a),pvx=tvL?0:ca*pl.spd,pvz=tvL?0:sa*pl.spd,lx=tvL?tvL.cx:pl.x,lz=tvL?tvL.cz:pl.z,rx=tvL?tvL.rx:-sa,rz=tvL?tvL.rz:ca,kA=tvL?1/tvL.A:1,NV=SND.vox.length,pool=SND.pool||(SND.pool=[]),near=SND.nearL||(SND.nearL=[]);near.length=0;
-  for(const c of cars){if(c===pl||c.gone||c.inGarage||(c.pit&&c.pit.state==='stop'))continue;const dx=c.x-lx,dz=c.z-lz,d=Math.hypot(dx,dz);if(d>=260)continue;
+  const ca=Math.cos(pl.a),sa=Math.sin(pl.a),pvx=tvL?tvL.vx||0:ca*pl.spd,pvz=tvL?tvL.vz||0:sa*pl.spd,lx=tvL?tvL.cx:pl.x,lz=tvL?tvL.cz:pl.z,rx=tvL?tvL.rx:-sa,rz=tvL?tvL.rz:ca,kA=tvL?1/tvL.A:1,NV=SND.vox.length,pool=SND.pool||(SND.pool=[]),near=SND.nearL||(SND.nearL=[]);near.length=0;
+  for(const c of cars){if(c===pl||c.gone||c.inGarage||(c.pit&&c.pit.state==='stop'))continue;const dx=c.x-lx,dz=c.z-lz,d=Math.hypot(dx,dz,tvL&&tvL.h||0);if(d>=260)continue;
     const o=pool[near.length]||(pool[near.length]={});o.c=c;o.dx=dx;o.dz=dz;o.d=d;near.push(o);}
   near.sort((a,b)=>a.d-b.d);
   const rankOf=c=>{for(let k=0;k<near.length;k++)if(near[k].c===c)return k;return 1e9;};
@@ -9027,15 +9037,15 @@ function stopFilmSound(){
   if(filmSound&&AC&&SND.eM)for(const g of [SND.eM,SND.master])g.gain.setTargetAtTime(0,AC.currentTime,.018);
   filmSound=false;
 }
-// 12-24 윤택님 「중계 시점으로 바꾸면 외부 차 소리로」: ear = the trackside camera the picture is from ({x,z,rx,rz}), null when it rides behind the car.
+// 12-24 윤택님 「중계 시점으로 바꾸면 외부 차 소리로」: ear = the trackside camera the picture is from ({x,z,rx,rz}, h m above the car), null when it rides behind the car.
 // There the level, the pitch as it passes, the side, the echo and the cars around are the race's own TV view (tvHear, tvEcho, carVoices).
 function playFilmSound(read,dt,ear,cars,me){
   if(!AC||!SND.eng||muted||document.hidden||AC.state!=='running'){stopFilmSound();return}
   dt=Math.max(.001,Math.min(.08,dt));
   const t=AC.currentTime,v=Math.abs(read(1))/3.6,[gear,rpm]=gearRpm(v*3.6);
   let L=null;
-  if(ear){const dx=me.x-ear.x,dz=me.z-ear.z,d=Math.max(2,Math.hypot(dx,dz)),out=(Math.cos(me.a)*dx+Math.sin(me.a)*dz)/d,H=tvHear(d,out*v,.5+.5*out);
-    L={cx:ear.x,cz:ear.z,rx:ear.rx,rz:ear.rz,pan:Math.max(-.8,Math.min(.8,(ear.rx*dx+ear.rz*dz)/d)),...H,A:Math.pow(H.A,.5)};}   // (A: a broadcast mix - the far end of the shot has to be heard on a phone: 0.09 -> 0.3)
+  if(ear){const dx=me.x-ear.x,dz=me.z-ear.z,d=Math.max(2,Math.hypot(dx,dz,ear.h||0)),out=(Math.cos(me.a)*dx+Math.sin(me.a)*dz)/d,H=tvHear(d,ear.fly?0:out*v,.5+.5*out);   // (fly: a camera that travels with the car - no pitch drop)
+    L={cx:ear.x,cz:ear.z,h:ear.h||0,vx:ear.fly?Math.cos(me.a)*v:0,vz:ear.fly?Math.sin(me.a)*v:0,rx:ear.rx,rz:ear.rz,pan:Math.max(-.8,Math.min(.8,(ear.rx*dx+ear.rz*dz)/d)),...H,A:Math.pow(H.A,.5)};}   // (A: a broadcast mix - the far end of the shot has to be heard on a phone: 0.09 -> 0.3)
   if(!filmSound)for(const k of ['rdG','wG','sqG','kbG','kbNG','kbAM','kbSG','grG','rnG','hsG'])SND[k].gain.setTargetAtTime(0,t,.01);   // (what the race left on under the silent mix)
   SND.eM.gain.setTargetAtTime(L?.95*L.A:.78,t,.035);SND.master.gain.setTargetAtTime(L?1.8*L.A:0,t,.035);filmSound=true;
   for(const f of [SND.air,SND.eAir])f.frequency.setTargetAtTime(L?L.cut:20000,t,.1);
@@ -9076,17 +9086,32 @@ function filmRig(){
     return {m,k,pose:{},v:{},level:-1}
   });
   const sh=renderer.shadowMap,was=sh.enabled,dirty=sh.needsUpdate;
-  const fake={dmg:null,id:0,pit:null};
+  const fake={dmg:null,id:0,pit:null};let hB=0,hOff=0,hLast=-99;   // the helicopter: distance behind the car, not before (ms), last frame
   filmRestore=()=>{for(const fn of restore)fn();meshes.forEach((m,k)=>{m.dmgKey='';if(race.cars[k])dmgVis(m,race.cars[k]);const F=m.fx;if(F)fxShow(m,F.d,F.f,F.w,F.h,F.p);});sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};   // (and the cars as they really are now)
   sh.enabled=false;
-  return (ctx,read,base,angle,pl,mode,fi)=>{
+  return (ctx,read,base,angle,pl,mode,fi,shot)=>{   // mode: 0 behind the car, 1 TV, 2 helicopter, 4 the crash camera (shot: ds m along the track, side of the car)
     const px=read(5+pl*6),pz=read(6+pl*6),a=angle(7+pl*6),idx=base(8+pl*6);
     const cs=Math.cos(a),sn=Math.sin(a);
     if(!Number.isFinite(px+pz+a))return;
     const pit=!!(base(9+pl*6)&2);
     const floor=roadSurfY(px,pz,idx)+(pit?pitDepXZ(px,pz,idx):0);
-    const tv=mode===1&&!pit?tvPick({x:px,z:pz,idx,pit:null}):null;   // 12-24: the race's own TV cameras (it cut every 64 m, under a second at speed); none sees the car: from behind it
-    if(tv){
+    let fly=null;
+    if(mode>=2){
+      const s=trkPos(px,pz,idx);
+      if(mode===4){   // 7 m to the road side of the car, inside the barriers: also when it is far out on the gravel
+        const c=trkAt(s,0),t=T[wrap(Math.floor(s))],q=wrap(Math.floor(s+shot.ds/STEP)),lat=(pz-c.z)*t[0]-(px-c.x)*t[1]+7*shot.side;
+        fly=trkAt(s+shot.ds/STEP,Math.max(1-TR.LN[q],Math.min(TR.LP[q]-1,lat)));fly.y=roadSurfY(fly.x,fly.z,q)+2.7;fly.look=.5;fly.fov=32;
+      }
+      else{
+        const now=performance.now(),cut=Math.abs(fi-hLast)>3,want=pit&&PIT.tun||now<hOff&&!cut?0:heliPick({x:px,z:pz,idx},s);hLast=fi;
+        if(want){hB=cut||!hB?want:hB+(want-hB)*.06;fly=trkAt(s-hB/STEP,0);fly.y=hXZ(fly.x,fly.z)+HELI_H;fly.look=3;fly.fov=44}
+        else if(hB||cut){hB=0;hOff=now+1200}   // hidden: the TV camera or the view from behind, for a moment at least (no cutting to and fro)
+      }
+    }
+    const tv=!fly&&(mode===1||mode===2)&&!pit?tvPick({x:px,z:pz,idx,pit:null}):null;   // 12-24: the race's own TV cameras (it cut every 64 m, under a second at speed); none sees the car: from behind it
+    if(fly){
+      rig.position.set(fly.x,fly.y,fly.z);rig.lookAt(px+cs*fly.look,floor+.6,pz+sn*fly.look);rig.near=.5;rig.fov=fly.fov;
+    }else if(tv){
       rig.position.set(tv.x,hXZ(tv.x,tv.z)+TVH,tv.z);rig.lookAt(px,floor+.5,pz);rig.near=2;
     }else{
       rig.near=.12;
@@ -9131,34 +9156,58 @@ function filmRig(){
     if(b){b.count=cars.length;b.instanceMatrix.needsUpdate=true}
     if(WORLD.waveClock)WORLD.waveClock.value=read(0);
     renderer.render(scene,rig);ctx.drawImage(screen,0,0,canvas.width,canvas.height);
-    const e=rig.matrixWorld.elements,l=Math.hypot(e[0],e[2])||1;return tv?{x:tv.x,z:tv.z,rx:e[0]/l,rz:e[2]/l}:null;
+    const e=rig.matrixWorld.elements,l=Math.hypot(e[0],e[2])||1;const q=fly||tv;return q?{x:q.x,z:q.z,rx:e[0]/l,rz:e[2]/l,h:fly?fly.y-floor:0,fly:!!fly}:null;
   };
 }
 function gaReplay(mark){
   const m=race.logbook,el=$('gaPage');el.style.height='100%';
   if(!m||m.count<2){el.textContent='재생할 주행 기록이 없어요.';return}
   const n=race.cars.length,stride=5+n*6,pl=race.cars.indexOf(race.player);
-  el.innerHTML='<canvas width="1300" height="340" id="gaFilm"></canvas><div class="gaRow">'+gaBtn('gaPlay','멈춤')+gaBtn('gaView','추적')+gaBtn('gaRate','1×')+'<input id="gaSeek" type="range" aria-label="재생 위치" min="0" max="'+(m.count-1)+'" value="0">'+gaBtn('gaPrev','이전 장면')+gaBtn('gaNext','다음 장면')+'</div><small id="gaLabel"></small>';
+  el.innerHTML='<canvas width="1300" height="340" id="gaFilm"></canvas><div class="gaRow">'+gaBtn('gaPlay','멈춤')+gaBtn('gaView','추적')+gaBtn('gaRate','1×')+'<input id="gaSeek" type="range" aria-label="재생 위치" min="0" max="'+(m.count-1)+'" value="0">'+gaBtn('gaPrev','이전','aria-label="이전 장면"')+gaBtn('gaNext','다음','aria-label="다음 장면"')+gaBtn('gaBest','하이라이트','aria-pressed="false"')+'</div><small id="gaLabel"></small>';
   const ctx=$('gaFilm').getContext('2d'),seek=$('gaSeek'),marks=[[0,'출발'],...m.marks.sort((a,b)=>a[0]-b[0]),[m.count-1,'마지막 기록']];
   let t=0,run=true,last=performance.now(),cursor=0,preview=false,mode=0,drawn=-1,speed=1,ear=null;
   const heard=race.cars.map(c=>({team:c.team,x:0,z:0,a:0,spd:0,gone:false,pit:null,braking:false}));
   initAudio();if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();
-  const renderFilm=filmRig(),views=['추적','중계','지도'];
-  $('gaView').onclick=()=>{mode=(mode+1)%3;drawn=-1;$('gaView').textContent=views[mode]};
-  $('gaRate').onclick=()=>{speed=speed===1?.5:speed===.5?2:1;$('gaRate').textContent=speed+'×'};
+  const renderFilm=filmRig(),views=['추적','중계','하늘','지도','사고'];
   const val=(i,k)=>m.blocks[i>>8][(i%256)*stride+k];
-  $('gaPlay').onclick=()=>{if(t>=m.count-1){t=0;preview=false}run=!run;if(!run)stopFilmSound();else if(AC&&AC.state==='suspended')AC.resume()};
-  seek.oninput=()=>{stopFilmSound();t=+seek.value;run=false;preview=false};
-  function jump(d){cursor=Math.max(0,Math.min(marks.length-1,cursor+d));t=Math.max(0,marks[cursor][0]-20);preview=true;run=true}
-  if(mark){const ix=marks.indexOf(mark);if(ix>0){jump(ix);mode=1;$('gaView').textContent=views[mode]}}
+  // 12-24: overtakes and hits are directed when jumped to - a camera that suits them and a short slow motion - until a view or speed button is pressed.
+  // The log is about the player: every hit in it is the player's own; an overtake counts when a car was really passed on the track (not one in the pits or out)
+  const passed=i=>{for(let h=0;h<n;h++){const k=10+h*6,me=10+pl*6;if(h===pl||i<1||(val(i,k-1)|val(i,me-1)|val(i-1,k-1))&2)continue;
+    if(val(i-1,k)>val(i-1,me)&&val(i,k)<=val(i,me)&&val(i,me)-val(i,k)<25)return true}return false};
+  const worth=marks.map(([i,s])=>{const p=/^P(\d+)/.exec(s);if(p)return passed(i)?(+p[1]===1?5:p[1]<=3?4:p[1]<=10?2:1):0;return {'날개 파손':5,'벽 충돌':4,'차량 손상':3,'차량 접촉':1.5}[s]||0});
+  const best=[];   // the highlights: the eight best scenes, no two within 3.4 s, in the order they happened
+  for(const c of marks.map((_,c)=>c).filter(c=>worth[c]).sort((a,b)=>worth[b]-worth[a]||b-a))if(best.length<8&&best.every(b=>Math.abs(marks[b][0]-marks[c][0])>28))best.push(c);
+  best.sort((a,b)=>a-b);
+  let shot=null,hl=-1,autoView=true,autoRate=true;
+  function direct(c){
+    if(!worth[c])return null;const i=marks[c][0];if(/^P/.test(marks[c][1]))return {i,end:i+14,view:2};
+    // a hit: from the other side of the road, ahead of the car (a wall, or a car behind it) or behind it (a car ahead), so both are in the picture
+    const x=val(i,5+pl*6),z=val(i,6+pl*6),q=wrap(val(i,8+pl*6)),t=T[q];let d=8,on=0;
+    for(let h=0;h<n;h++){const u=val(i,5+h*6)-x,w=val(i,6+h*6)-z,r=Math.hypot(u,w);if(h!==pl&&r<d){d=r;on=u*t[0]+w*t[1]}}
+    return {i,end:i+22,view:4,ds:on>0?-8:9,side:(z-P[q][1])*t[0]-(x-P[q][0])*t[1]>0?-1:1};
+  }
+  const seen=()=>shot&&autoView?shot.view:mode,rate=()=>shot&&autoRate&&Math.abs(t-shot.i)<4?.35:speed;
+  $('gaView').onclick=()=>{mode=(seen()+1)%4;autoView=false;drawn=-1};
+  $('gaRate').onclick=()=>{autoRate=false;speed=speed===1?.5:speed===.5?2:1};
+  $('gaBest').disabled=!best.length;
+  $('gaBest').onclick=()=>{if(hl>=0){hl=-1;shot=null;return}autoView=autoRate=true;speed=1;hl=0;jump(0)};
+  $('gaPlay').onclick=()=>{if(t>=m.count-1){t=0;preview=false;shot=null}run=!run;if(!run)stopFilmSound();else if(AC&&AC.state==='suspended')AC.resume()};
+  seek.oninput=()=>{stopFilmSound();t=+seek.value;run=false;preview=false;shot=null;hl=-1};
+  function jump(d){
+    if(hl>=0){hl=Math.max(0,hl+d);if(hl>=best.length){hl=-1;shot=null;run=false;return}cursor=best[hl]}
+    else cursor=Math.max(0,Math.min(marks.length-1,cursor+d));
+    t=Math.max(0,marks[cursor][0]-20);preview=true;run=true;shot=direct(cursor);drawn=-1;
+  }
+  if(mark){const ix=marks.indexOf(mark);if(ix>0){jump(ix);mode=1}}
   $('gaPrev').onclick=()=>jump(-1);$('gaNext').onclick=()=>jump(1);
   function paint(now){
     if(!filmRestore)return;
     try{drawFrame(now)}catch(err){endFilm();errNote(err);gaOpen('analysis')}
   }
   function drawFrame(now){
-    const i=Math.floor(t),j=Math.min(m.count-1,i+1),f=t-i;
-    if(!preview||i>=marks[cursor][0]){
+    if(shot&&t>shot.end){if(hl>=0)jump(1);else{shot=null;drawn=-1}}
+    const view=seen(),i=Math.floor(t),j=Math.min(m.count-1,i+1),f=t-i;
+    if(hl<0&&(!preview||i>=marks[cursor][0])){
       preview=false;
       while(cursor>0&&marks[cursor][0]>i)cursor--;
       while(cursor+1<marks.length&&marks[cursor+1][0]<=i)cursor++;
@@ -9168,7 +9217,7 @@ function gaReplay(mark){
     if(drawn!==t){
     drawn=t;
     ear=null;
-    if(mode!==2)ear=renderFilm(ctx,read,k=>val(i,k),angle,pl,mode,i)||null;
+    if(view!==3)ear=renderFilm(ctx,read,k=>val(i,k),angle,pl,view,i,shot)||null;
     else{
     ctx.fillStyle='#102229';ctx.fillRect(0,0,1300,340);
     const x=read(5+pl*6),z=read(6+pl*6),idx=val(i,2),yaw=angle(7+pl*6);
@@ -9193,17 +9242,18 @@ function gaReplay(mark){
           c.braking=!!(b&1);c.pit=b&2?{state:v<1?'stop':'in'}:null;});}
       playFilmSound(read,(now-last)/1000,ear,heard,heard[pl]);
     }else stopFilmSound();
-    seek.value=i;$('gaLabel').textContent=views[mode]+' · 가속 / 브레이크　　'+marks[cursor][1]+'　'+(cursor+1)+' / '+marks.length;
+    seek.value=i;$('gaLabel').textContent=views[view]+' · 가속 / 브레이크　　'+marks[cursor][1]+'　'+(hl<0?(cursor+1)+' / '+marks.length:(hl+1)+' / '+best.length);
+    $('gaView').textContent=views[view];$('gaRate').textContent=rate()+'×';$('gaBest').setAttribute('aria-pressed',hl>=0);
     $('gaPlay').textContent=run?'멈춤':'재생';
     if(run){
-      let elapsed=speed*Math.max(0,Math.min(.25,(now-last)/1000));
+      let elapsed=rate()*Math.max(0,Math.min(.25,(now-last)/1000));
       while(t<m.count-1&&elapsed>0){
         const ix=Math.floor(t),step=Math.max(.05,val(ix+1,0)-val(ix,0)),remaining=(ix+1-t)*step;
         if(remaining>elapsed){t+=elapsed/step;break}
         t=ix+1;elapsed-=remaining;
       }
     }
-    if(t>=m.count-1){run=false;stopFilmSound();$('gaPlay').textContent='재생'}last=now;gaFrame=requestAnimationFrame(paint)
+    if(t>=m.count-1){run=false;shot=null;hl=-1;stopFilmSound();$('gaPlay').textContent='재생'}last=now;gaFrame=requestAnimationFrame(paint)
   }
   gaFrame=requestAnimationFrame(paint)
 }
