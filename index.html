@@ -4262,7 +4262,8 @@ function fitText(g,t,x,y,maxW){const w=g.measureText(t).width;g.save();g.transla
 // Every material starts with its procedural texture; the file version replaces it when (and only if) it loads.
 const TEXDIR='tex-',TL=new THREE.TextureLoader(),TEXC={};let MAXANISO=8;
 function getTex(name){if(!TEXC[name])TEXC[name]=new Promise((res,rej)=>TL.load(TEXDIR+name,res,undefined,rej));return TEXC[name];}
-const TEXQ=[];function texReady(fn){if(typeof state!=='undefined'&&(state==='race'||state==='countdown'))TEXQ.push(fn);else fn();}   // (v12h: not during the start lights either: a new texture can mean new shaders)
+const TEXQ=[];function texReady(fn){if(typeof state!=='undefined'&&(state==='race'||state==='countdown'))TEXQ.push(fn);else{fn();if(typeof state!=='undefined')mDraw=Math.max(mDraw,20);}}   // (12-24: the still menu draws again: it had stopped before a late picture came)
+   // (v12h: not during the start lights either: a new texture can mean new shaders)
 function useTex(mat,slot,name,o){o=o||{};getTex(name).then(t0=>texReady(()=>{const t=t0.clone();t.needsUpdate=true;t.encoding=o.srgb?THREE.sRGBEncoding:THREE.LinearEncoding;
   t.wrapS=t.wrapT=o.clamp?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=MAXANISO;if(o.rep)t.repeat.set(o.rep[0],o.rep[1]);
   const had=!!mat[slot];mat[slot]=t;if(o.after)o.after(t);if(!had)mat.needsUpdate=true;})).catch(()=>{});}
@@ -7408,14 +7409,15 @@ function buildCarKit(){
         for(let i=0;i<pa.count;i++){const x=pa.getX(i),t=Math.min(1,Math.max(0,(0.24-x)/0.24)),cb=-0.014*4*t*(1-t),y=(top?cb+0.02*1.1*Math.sqrt(t)*(1-t)+0.0015:cb-0.02*0.35*Math.sqrt(t)*(1-t)-0.0015)+0.05*smooth((Math.abs(pa.getZ(i))/0.455-0.5)/0.5);pa.setY(i,y);
           uv.setXY(i,uv.getX(i)*0.625,0.5+uv.getY(i)*0.5);}
         g.computeVertexNormals();out.push(g);}return mergeGeos(out);})(),fflapP:bentFoil(0.14,0.013,0.58,0,0.009,1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflapN:bentFoil(0.14,0.013,0.58,0,0.009,-1,0.03,0.03,0.5,0.05).translate(0.07,0,0),fflap2P:bentFoil(0.12,0.011,0.56,0,0.008,1,0.04,0.035,0.5,0.06).translate(0.06,0,0),fflap2N:bentFoil(0.12,0.011,0.56,0,0.008,-1,0.04,0.035,0.5,0.06).translate(0.06,0,0),gurP:bentFoil(0.012,0.026,0.56,0,0,1,0.04,0.035,0.5,0.06).translate(0.006,0,0),gurN:bentFoil(0.012,0.026,0.56,0,0,-1,0.04,0.035,0.5,0.06).translate(0.006,0,0),light:mergeGeos(Array.from({length:5},(_,i)=>new THREE.BoxGeometry(.025,.078,.024).translate(0,0,(i-2)*.027))),
-    carbonM:new Phys({color:new THREE.Color(1.5,1.6,1.75),roughness:.42,metalness:.1,clearcoat:.8,clearcoatRoughness:.14,envMapIntensity:.6}),   // 12-24: lacquered carbon: it catches the sky (it was the same dead black as the tyres)
+    carbonM:new Phys({color:0x101218,roughness:.42,metalness:.1,clearcoat:.8,clearcoatRoughness:.14,envMapIntensity:.6}),   // 12-24: lacquered carbon: it catches the sky (it was the same dead black as the tyres). Dark until the weave is here (carbLit): the weave's own tint is over 1, white without it
     darkM:new THREE.MeshStandardMaterial({color:0x070708,roughness:0.9}),
     mirrorM:new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.03,metalness:1}),
     tyreM:new THREE.MeshStandardMaterial({color:0x070707,roughness:0.82,envMapIntensity:0.5}),
     visorM:new THREE.MeshStandardMaterial({color:0x0c1016,roughness:0.04,metalness:0.95}),
     teams:TEAMS.map(()=>null),decal:{}};
   kit.ring2=hw=>{const k=hw===WHL.hwf?'ring2F':'ring2R';return kit[k]||(kit[k]=mergeGeos([new THREE.RingGeometry(0.245,0.345,64).translate(0,0,hw+0.003),new THREE.RingGeometry(0.245,0.345,64).rotateY(Math.PI).translate(0,0,-(hw+0.003))]));};   // 11-07 윤택님: the compound colour on the inner sidewall as well (seen from the T-cam), same draw call and material
-  if(typeof useTex==='function'){useTex(kit.carbonM,'map','carbon_c.jpg',{srgb:true,rep:[14,14]});useTex(kit.carbonM,'normalMap','carbon_n.jpg',{rep:[14,14],after:()=>kit.carbonM.normalScale.set(0.35,0.35)});}
+  if(typeof useTex==='function'){const carbLit=()=>{const a=kit.carbonM;if(a.map)a.color.setRGB(1.5,1.6,1.75);for(const k in kit.cache){const b=kit.cache[k].carb;b.map=a.map;b.normalMap=a.normalMap;b.normalScale.copy(a.normalScale);b.color.copy(a.color);b.needsUpdate=true;}};   // the cars built before it came have their own copy
+    useTex(kit.carbonM,'map','carbon_c.jpg',{srgb:true,rep:[14,14],after:carbLit});useTex(kit.carbonM,'normalMap','carbon_n.jpg',{rep:[14,14],after:()=>{kit.carbonM.normalScale.set(0.35,0.35);carbLit();}});}
   kit.decalBlur={};
   for(const [k,c,l] of[['S','#e10600','SOFT'],['M','#f5c518','MEDIUM'],['H','#f2f2f2','HARD'],['I','#3ddc84','INTERMEDIATE'],['W','#3b82f6','WET']]){const tx=decalTex(c,l);kit.decal[k]=new THREE.MeshStandardMaterial({map:tx,emissiveMap:tx,emissive:0xffffff,emissiveIntensity:0.15,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2});
     // 11-08: spinning - the band as wide as the still one and the blurred lettering in the band's colour (it was a pale grey ring on every compound, so the
@@ -7544,7 +7546,7 @@ function tearGeo(k,A,v){const s=k?1:-1;let sd=(Math.abs(Math.round(A.x*97))+(A.d
 function tearSet(kit,m,k,A,v){tearMats(kit);const t=(m.tear||(m.tear=[null,null])),q=t[k]||(t[k]={h:new THREE.Mesh(new THREE.BufferGeometry(),kit.tearH),r:new THREE.Mesh(new THREE.BufferGeometry(),kit.tearM),b:-1});
   if(!t[k].on){t[k].on=true;m.body.add(q.h);m.body.add(q.r);}q.h.visible=q.r.visible=true;const b=Math.floor(v*8);if(b===q.b)return;q.b=b;q.h.geometry.dispose();q.r.geometry.dispose();const [H,G]=tearGeo(k,A||{x:0.05,dir:-1},Math.min(1,0.14+b/8));q.h.geometry=H;q.r.geometry=G;}
 // precompiled with the race's other shaders, so the first tear does not stutter
-function tearPre(kit){tearMats(kit);const g=new THREE.Group(),[H,G]=tearGeo(0,{x:0,dir:1},0.2);g.add(new THREE.Mesh(H,kit.tearH),new THREE.Mesh(G,kit.tearM));if(kit.tread)for(const pair of new Set(Object.values(kit.tread)))g.add(new THREE.Mesh(H,pair.s),new THREE.Mesh(H,pair.b));g.scale.setScalar(0.001);g.position.y=-50;return g;}
+function tearPre(kit){tearMats(kit);const g=new THREE.Group(),[H,G]=tearGeo(0,{x:0,dir:1},0.2);g.add(new THREE.Mesh(H,kit.tearH),new THREE.Mesh(G,kit.tearM));if(kit.tread)for(const pair of new Set(Object.values(kit.tread)))g.add(new THREE.Mesh(H,pair.s),new THREE.Mesh(H,pair.b));if(kit.decalBlur)for(const k in kit.decalBlur)g.add(new THREE.Mesh(H,kit.decalBlur[k]));g.scale.setScalar(0.001);g.position.y=-50;return g;}
 // Rear transaxle and diffuser, shared by the grid. Nothing connects to the
 // detachable wing: the impact structure stays in place during pit repairs.
 // Inner wheel face, local +Z toward the gearbox. A shallow brake drum
@@ -7712,7 +7714,7 @@ function teamShape(kit,ti){
   return cache[ti]=shape;
 }
 function buildCar(kit,scene,c){
-  const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);for(const k of['map','normalMap'])if(M.carb[k]!==kit.carbonM[k]){M.carb[k]=kit.carbonM[k];M.carb.normalScale.copy(kit.carbonM.normalScale);M.carb.needsUpdate=true;}   // (the weave loads after the first cars are built)
+  const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);
   const CB=c.isP?M.carb:kit.carbonM,RF=c.isP?M.rflap:M.rflapT;   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
   const hub=rearHub(kit),tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
@@ -9101,7 +9103,7 @@ function filmRig(){
       for(const o of m.fronts)o.rotation.y=steer;
       for(const o of m.uprights)o.rotation.y=steer;
       const fb=race.logbook.fxb[fi>>8],fz=((fi&255)*cars.length+k)*5,ds=fb[fz+4]>153?2:fb[fz+4]>51?1:0;   // 12-24: the dirt, the water and the brakes as they were at this frame
-      fxShow(m,fb[fz]/255,fb[fz+1]/255,fb[fz+2]/255,fb[fz+3]/190,read(j+5)*.006%1);if(m.hot&&lv>0)m.hot.visible=false;
+      fxShow(m,fb[fz]/255,fb[fz+1]/255,fb[fz+2]/255,fb[fz+3]/190,read(j+5)*.006%1,lv);
       if(flags!==e.flags||ds!==e.ds){e.ds=ds;
         const compound=filmComp[(flags>>11)&7],fast=!!(flags&4);
         for(const o of m.rings)o.material=(fast?KIT.decalBlur:KIT.decal)[compound];
@@ -11391,10 +11393,10 @@ function carFx(){
       F.w+=(wT-F.w)*(1-Math.exp(-(wT>F.w?.5:.05+.15*k)*dt));F.p=(F.p+(.02+.35*k)*dt)%1;}
     if(F.ty!==c.ty){F.ty=c.ty;F.t=0;}   // new tyres
     F.ts=F.t>.6?2:F.t>.2?1:0;fxShow(m,F.d,F.f,F.w,F.h,F.p);}}
-function fxShow(m,d,f,w,h,p){m.M.gu.value.set(d,f,w,p);
+function fxShow(m,d,f,w,h,p,lv=m.lodLv){m.M.gu.value.set(d,f,w,p);
   const g=Math.round(smooth((h-0.2)/0.6)*32)/32;   // a 200 -> 120 km/h stop: about half; a lift-and-tap: nothing
   if(g!==m.fxg){m.fxg=g;m.M.cover.emissive.setRGB(1.95*g,0.35*g*g,0.055*g*g*g);m.M.up.emissive.setRGB(0.85*g,0.11*g*g,0.02*g*g*g);if(m.hot)m.hot.material.color.setRGB(1.1*g,.34*g*g,.07*g*g*g);}   // 11-15 윤택님 「빨갛게해야하지않나?」: red-hot, dull dark red as it cools
-  if(m.hot){const on=g>.05&&m.lodLv<1;if(m.hot.visible!==on)m.hot.visible=on;}}
+  if(m.hot){const on=g>.05&&lv<1;if(m.hot.visible!==on)m.hot.visible=on;}}
 // for the replay: the five values of every car at each of its frames (a byte each)
 function fxLog(m,i,n){const q=i&255;if(!q)(m.fxb||(m.fxb=[])).push(new Uint8Array(1280*n));const b=m.fxb[i>>8];for(let j=0;j<n;j++){const F=meshes[j]&&meshes[j].fx,z=(q*n+j)*5;if(F){b[z]=F.d*255;b[z+1]=F.f*255;b[z+2]=F.w*255;b[z+3]=F.h*190;b[z+4]=F.t*255;}}}
 // v11g Monaco tunnel: with the camera inside, the ambient light and the sky reflections fade (the ceiling's shadow already
