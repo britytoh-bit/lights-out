@@ -3625,7 +3625,7 @@ function vscAuto(race,c){const sl=c.va-c.a,on=race.rc.flag==='vsc'&&c.fin==null&
     c.vA=true;c.lane=c.laneT=c.lat;c.rlw=0;c.passT=0;c.softP=null;c.stEnd=true;c.assT=0;c.handT=0;c.jamT=0;c.unjam=false;c.creepT=0;c.ofs=null;c.vAr=c.r=0;}
   else if(!on&&c.vA)vscHand(race,c);
   return on;}
-function vscHand(race,c){c.vA=false;c.lane=c.laneT=c.lat;c.rlw=0;c.r=(c.r||0)+(c.vAr||0);c.avoid=false;c.sP=c.sN=c.w2P=c.w2N=null;
+function vscHand(race,c){c.vA=false;c.lane=c.laneT=c.lat;c.rlw=0;c.r=(c.r||0)+(c.vAr||0);c.avoid=false;c.passO=null;c.sP=c.sN=c.w2P=c.w2N=null;
   c.assB=bendAt(c);c.asL=c.assT=race.t+PIT_ASSIST;c.asM=race.t+6;}
 const bendAt=c=>{for(let j=0,n=Math.max(15,Math.round(c.spd*1.5/STEP));j<=n;j+=3)if(TR.K[wrap(c.idx+j)]>0.006)return true;return false;};
 function vscDrive(race,c,dt){const a0=c.a,l0=c.lat;stepAI(race,c,dt);c.vAr=Math.atan2(Math.sin(c.a-a0),Math.cos(c.a-a0))/dt;
@@ -12381,7 +12381,7 @@ function renderMirror(){
   const need=!CAMPIT&&!CAMLOOK&&(MIR.on||((cm==='cockpit'||cm==='tcam')&&MIR.faces.length>0));if(!need){MIR.wingReady=false;return;}
   // 12-24 윤택님 「룸미러에 보이는 것들이 약간 버벅거림」: since 12-22 a phone on 'high' drew the mirrors on every other frame (30 pictures a second in a 60 fps view; the
   // rear-view mirror too, for the rest of the race once the governor had set mirLite). Every frame again; only while the phone cannot hold ~50 fps (PERF.slow) every other one
-  const half=splitMobilePasses()&&PERF.slow;
+  const half=splitMobilePasses()&&PERF.slow&&autoQ!=='off';
   if(half&&MIR.wingReady&&(SHF&1)===0)return;
   MIR.wingReady=half;MIR.frame++;
   const pl=race.player,m=meshes[race.cars.indexOf(pl)],ca=Math.cos(pl.a),sa=Math.sin(pl.a),gy=roadY(pl.x,pl.z,pl.idx),y0=(m?m.jack||0:0)+gy;
