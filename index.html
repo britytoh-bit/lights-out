@@ -3492,16 +3492,17 @@ function stepRace(race,dt,inp){
      if(sa!==sb&&c.prog>before&&c.fin==null&&!race.form){const S=c.sec||(c.sec={cur:[null,null,null],best:[null,null,null],lap:[null,null,null],done:null});
        if(c.secT0!=null&&sa===(sb+1)%3){const st=race.t-c.secT0,ok=!c.pit&&!c.lapInv&&!c.ex,B=race.secBest||(race.secBest=[1e9,1e9,1e9]);
          let cls='sl';if(ok&&(S.best[sb]==null||st<S.best[sb])){S.best[sb]=st;cls='pb';}if(ok&&st<B[sb]){B[sb]=st;cls='ob';}S.cur[sb]={t:st,cls};S.lap[sb]=st;if(c.isP)race.EV.push({type:'sec',k:sb,t:st,cls,ok});}
-       if(sa===0){S.done=S.lap;S.lap=[null,null,null];S.cur=[null,null,null];}c.secT0=race.t;}}   // done: the three sectors of the lap just finished (for the lap event below)
-    const lb=Math.floor(before/N),la=Math.floor(c.prog/N);
+       if(sa===0){S.done=S.lap;S.lap=[null,null,null];S.cur=[null,null,null];}c.secT0=race.t;}   // done: the three sectors of the lap just finished (for the lap event below)
+     else if(sa!==sb&&c.prog<before)c.secT0=null;}   // back over a sector line in reverse: the next crossing times nothing
+    let lb=Math.floor(before/N);const la=Math.floor(c.prog/N);
     if(la>lb&&c.fin==null){
-      const inv=!!c.lapInv;
+      const inv=!!c.lapInv;if(!inv&&c.prog-c.lap0<N/2)lb=-1;   // 12-25: over the line, back over it in reverse and forward again is not a lap (it was saved as a 1.8 s best lap): like a first crossing, the clock starts here
       if(lb>=0){const lt=race.t-c.lapStart;c.lastLap=lt;if(!inv&&(c.best==null||lt<c.best)){c.best=lt;if(c.dTr)c.bTr=c.dTr.slice();}if(c.dTr)c.dTr.fill(-1);if(!inv&&(c.bestEver==null||lt<c.bestEver))c.bestEver=lt;if(c.isP)race.EV.push({type:'lap',lt,inv,s:c.sec&&c.sec.done?c.sec.done.slice():null});}
       // 11-06 윤택님: the race's fastest lap - not the opening lap, not a lap with a pit stop in it, not a deleted lap (track limits); no point for it (dropped in 2025, POINTS)
       if(lb>=1&&!race.sess&&!race.form&&!inv&&!c.lapPit&&(!race.fl||c.lastLap<race.fl.t)){race.fl={id:c.id,t:c.lastLap,lap:lb+1,name:c.name,code:c.code};race.EV.push({type:'fl',me:!!c.isP,name:c.name,t:c.lastLap});}
       c.lapPit=!!c.pit;
       c.lapInv=!!c.ex||(!!race.sess&&!!c.pit);   // 11-15: practice / qualifying - a lap begun in the pit lane is an out-lap, not a timed lap (where the garages are before the line the car crossed it in the lane and its out-lap counted, the clock seeming to run from the pit exit)
-      c.lapStart=race.t;
+      c.lapStart=race.t;c.lap0=c.prog;
       // 2026 Overtake Mode: within 1.0 s of the car ahead at the line -> +0.5 MJ and full deployment to 337 km/h for the next lap
       c.ovt=false;if(c.ovtE){c.ovtE=0;c.ers=Math.min(c.ers,ERS_MAX);}
       if(lb>=0&&race.rc.flag==='green'&&!race.rc.noPass&&!race.sess&&WET<=0.45){/* (off in low grip, B7.2.3d) */let a=null,bd=1e9;for(const o of race.cars){if(o===c||o.gone||o.dnf)continue;const d=o.prog-c.prog;if(d>0&&d<bd){bd=d;a=o;}}
@@ -6861,7 +6862,8 @@ function batchWorld(scene){scene.updateMatrixWorld(true);const by=new Map();let 
     scene.add(mm);nIn+=list.length;nOut++;}
   return {nIn,nOut};}
 function mergeGeos(list){
-  const parts=list.map(g=>{const ng=g.index?g.toNonIndexed():g;if(!ng.attributes.normal)ng.computeVertexNormals();return ng;});
+  const plain=g=>{if(!Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute))return g;const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k].clone());return q.setIndex(g.index);};   // 12-25: the car model's own parts are interleaved (toNonIndexed read them as if they were not: an AI car's shadow had a 1 m ball of normals in it)
+  const parts=list.map(g=>{g=plain(g);const ng=g.index?g.toNonIndexed():g;if(!ng.attributes.normal)ng.computeVertexNormals();return ng;});
   let n=0;parts.forEach(g=>n+=g.attributes.position.count);
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
   parts.forEach(g=>{const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array.subarray(0,c*2),o*2);o+=c;});
