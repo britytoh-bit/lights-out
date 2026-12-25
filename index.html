@@ -6952,9 +6952,9 @@ function waveFoil(f,z0,z1,N,n){const pos=[],uv=[],ix=[],W=2*n+1,st=[],put=(a,z)=
 // a thin curved panel: P(u,v) its middle face, th its thickness across z; both faces smooth, the rim closed
 function skinPanel(P,NU,NV,th){const pos=[],uv=[],ix=[],W=NU+1,H=NV+1,at=(u,v,s)=>{const a=P(u,v);pos.push(a[0],a[1],a[2]+s*th/2);uv.push(a[0],a[1]);};
   for(const s of[1,-1])for(let j=0;j<H;j++)for(let i=0;i<W;i++)at(i/NU,j/NV,s);
-  for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1,o=W*H;ix.push(a,b,c,b,d,c,o+a,o+c,o+b,o+b,o+c,o+d);}
+  for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1,o=W*H;ix.push(a,c,b,b,c,d,o+a,o+b,o+c,o+b,o+d,o+c);}   // (u runs back, v up: this way round the faces look outwards)
   const rim=[];for(let i=0;i<NU;i++)rim.push([i/NU,0]);for(let j=0;j<NV;j++)rim.push([1,j/NV]);for(let i=NU;i>0;i--)rim.push([i/NU,1]);for(let j=NV;j>0;j--)rim.push([0,j/NV]);
-  const o=pos.length/3,n=rim.length;for(const [u,v] of rim){at(u,v,1);at(u,v,-1);}for(let i=0;i<n;i++){const a=o+2*i,b=o+2*((i+1)%n);ix.push(a,a+1,b,b,a+1,b+1);}
+  const o=pos.length/3,n=rim.length;for(const [u,v] of rim){at(u,v,1);at(u,v,-1);}for(let i=0;i<n;i++){const a=o+2*i,b=o+2*((i+1)%n);ix.push(a,b,a+1,b,b+1,a+1);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;}
 // The front wing across the half span (z 0..0.835): low under the nose, up over a hump at mid-span, down again before the endplate (its main plane kicks up at the very tip).
 // Three stacked elements: the dark main plane (0) and two broad flaps in the team's colour (1, 2), each starting just over the trailing edge of the one ahead.
@@ -7462,8 +7462,9 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
     // 12-26: the model's own tail end (behind x -1.96, between the tyres' inner arms) goes: the casing, the tailpipe and the light's housing are ours (rearAssembly, tailFloor)
     // The winglets on the airbox go too, and the T-shaped camera over it becomes the flat bar on a stalk
     Q.tcam=mergeGeos([new THREE.CylinderGeometry(.0215,.0215,.21,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,0),new THREE.CylinderGeometry(.026,.026,.022,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,.106),new THREE.CylinderGeometry(.026,.026,.022,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,-.106),wingRod([-.1,.97,0],[-.09,1.1,0],.032,.014)]);
-    for(const key of['carbon','generic','black','far_dark']){const g=Q[key],p=g.attributes.position,a=g.index.array,keep=[],out=i=>{const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));return x<-1.96&&z<.3&&y<.7||x<-.19&&x>-.43&&y>.88&&z>.05||key==='far_dark'&&x<.02&&y>.975||z<.006&&x>1.6&&x<1.9&&y>.5;};   // (the last: a tall black blade standing on the nose)
-      for(let i=0;i<a.length;i+=3)if(!(out(a[i])&&out(a[i+1])&&out(a[i+2])))keep.push(a[i],a[i+1],a[i+2]);if(keep.length<a.length)g.setIndex(keep);}
+    for(const key of['carbon','generic','black','far_dark']){const g=Q[key],p=g.attributes.position,a=g.index.array,keep=[],mid=(i,f)=>(f(a[i])+f(a[i+1])+f(a[i+2]))/3,out=i=>{const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));return x<-1.96&&z<.3&&y<.7||x<-.19&&x>-.43&&y>.88&&z>.05||key==='far_dark'&&x<.02&&y>.975||z<.006&&x>1.6&&x<1.9&&y>.5;};   // (the last: a tall black blade standing on the nose)
+      for(let i=0;i<a.length;i+=3){const x=mid(i,v=>p.getX(v)),y=mid(i,v=>p.getY(v)),z=mid(i,v=>Math.abs(p.getZ(v)));if(!(out(a[i])&&out(a[i+1])&&out(a[i+2])||x<-1.7&&z<.2&&y>.3&&y<.66))keep.push(a[i],a[i+1],a[i+2]);}   // (and its gearbox's shell: jagged ends of it stood out of our casing)
+      if(keep.length<a.length)g.setIndex(keep);}
     // Shape the supplied shell once, before projecting decals. Use the same
     // continuous displacement for both detail levels and adjoining materials.
     const sculpt=geo=>{
@@ -7588,7 +7589,7 @@ function buildCarKit(){
     visorM:new THREE.MeshStandardMaterial({color:0x0c1016,roughness:0.04,metalness:0.95}),
     teams:TEAMS.map(()=>null),decal:{}};
   kit.ring2=hw=>{const k=hw===WHL.hwf?'ring2F':'ring2R';return kit[k]||(kit[k]=mergeGeos([new THREE.RingGeometry(0.245,0.345,64).translate(0,0,hw+0.003),new THREE.RingGeometry(0.245,0.345,64).rotateY(Math.PI).translate(0,0,-(hw+0.003))]));};   // 11-07 윤택님: the compound colour on the inner sidewall as well (seen from the T-cam), same draw call and material
-  if(typeof useTex==='function'){const carbLit=()=>{const a=kit.carbonM;if(a.map)a.color.setRGB(1.5,1.6,1.75);for(const k in kit.cache){const b=kit.cache[k].carb;b.map=a.map;b.normalMap=a.normalMap;b.normalScale.copy(a.normalScale);b.color.copy(a.color);b.needsUpdate=true;}};   // the cars built before it came have their own copy
+  if(typeof useTex==='function'){const carbLit=()=>{const a=kit.carbonM;if(a.map)a.color.setRGB(1.5,1.6,1.75);for(const k in kit.cache)for(const b of[kit.cache[k].carb,kit.cache[k].carbG]){if(!b)continue;b.map=a.map;b.normalMap=a.normalMap;b.normalScale.copy(a.normalScale);b.color.copy(a.color);b.needsUpdate=true;}};   // the cars built before it came have their own copy
     useTex(kit.carbonM,'map','carbon_c.jpg',{srgb:true,rep:[14,14],after:carbLit});useTex(kit.carbonM,'normalMap','carbon_n.jpg',{rep:[14,14],after:()=>{kit.carbonM.normalScale.set(0.35,0.35);carbLit();}});}
   kit.decalBlur={};
   for(const [k,c,l] of[['S','#e10600','SOFT'],['M','#f5c518','MEDIUM'],['H','#f2f2f2','HARD'],['I','#3ddc84','INTERMEDIATE'],['W','#3b82f6','WET']]){const tx=decalTex(c,l);kit.decal[k]=new THREE.MeshStandardMaterial({map:tx,emissiveMap:tx,emissive:0xffffff,emissiveIntensity:0.15,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2});
@@ -7667,8 +7668,8 @@ function teamMats(kit,ti,num,code,g26){
     flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(rearFinish(L))},fp)),
     decal:new THREE.MeshStandardMaterial({map:at,emissiveMap:at,emissive:0x707070,transparent:true,depthWrite:false,/* 12-26: blended, not cut out - from the chase camera the name is a dozen pixels tall and the cut-off ate it */roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
   const second=num===ti*2+3;   // the team's second driver runs the fluorescent T-cam
-  const gu={value:new THREE.Vector4()};
-  const m={gu,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflapT:tc.rflap,rflap:grimeMat(new Phys(Object.assign({color:lin(rearFinish(L))},fp)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
+  const gu={value:new THREE.Vector4()},gw={value:new THREE.Vector4()};   // gw: the front wing's own (the pits fit a clean one: carFx)
+  const m={gu,gw,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflapT:tc.rflap,rflap:grimeMat(new Phys(Object.assign({color:lin(rearFinish(L))},fp)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
     tcam:new THREE.MeshStandardMaterial({color:second?0xd6ff00:0x111214,roughness:0.45,emissive:second?0x2a3300:0x000000}),
     second:new Phys({color:lin(tm.s),roughness:0.45,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.15,envMapIntensity:0.7}),
     helmet:new Phys({map:helmetTex(tm,num,ti),roughness:0.25,metalness:0.1,clearcoat:1}),
@@ -7891,14 +7892,12 @@ function teamShape(kit,ti){
     G.fw['a'+k].translate(-shape.f1[0],-shape.f1[1],0);G.fw['b'+k].translate(-shape.f2[0],-shape.f2[1],0);
     const ep=(u,v)=>{const x=EPX[1]+(EPX[0]-EPX[1])*u,y=.03+(epTop(x,vane)-.03)*v;return [x,y,side*epZ(x,y)];};
     G.fw['s'+k]=form(skinPanel(ep,16,7,.014),front);
-    // the accent line: along the top flap's trailing edge and the endplate's rear half
-    const N=12,ln=[],q=[],lt=[];const add=(a,b)=>{ln.push(...a,...b);};
-    for(let i=0;i<=N;i++){const z=.09+(FWZ-.095)*i/N,a=foilPt(fwFoil(2,z),1,true);add([a[0]-.001,a[1]-.002,side*z],[a[0]-.007,a[1]+.017,side*z]);}
-    for(let i=0;i<=N;i++){const a=ep(.42+.58*i/N,1);add([a[0],a[1]+.003,a[2]-side*.009],[a[0],a[1]+.003,a[2]+side*.009]);}
-    for(let i=0;i<=5;i++){const a=ep(1,1-.62*i/5);add([a[0]-.003,a[1],a[2]-side*.009],[a[0]-.003,a[1],a[2]+side*.009]);}
-    for(let i=0;i<ln.length/6-1;i++)if(i!==N&&i!==2*N+1){const a=2*i;lt.push(a,a+1,a+2,a+1,a+3,a+2,a,a+2,a+1,a+1,a+2,a+3);}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ln,3));g.setIndex(lt);G.fw['g'+k]=form(g,front);
-    {const nn=G.fw['g'+k].attributes.normal;for(let i=0;i<nn.count;i++)i<2*(N+1)?nn.setXYZ(i,.5,.8,0):nn.setXYZ(i,-.3,.8,side*.5);}
+    // the accent line: along the moving flap's trailing edge (h); along the fixed flap's and over the endplate's top and rear edge, one strip on the panel's own corners (e: these leave together); g: both, what an unbroken wing draws
+    const line=(P,nx,ny,nz)=>{const ln=[],lt=[];for(const [a,b] of P)ln.push(...a,...b);for(let a=0;a<2*P.length-2;a+=2)lt.push(a,a+1,a+2,a+1,a+3,a+2,a,a+2,a+1,a+1,a+2,a+3);
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ln,3));g.setIndex(lt);const f=form(g,front),q=f.attributes.normal;for(let i=0;i<q.count;i++)q.setXYZ(i,nx,ny,nz);return f;};
+    const E=[],tip=(z0,z1,n)=>line(Array.from({length:n+1},(_,i)=>{const z=z0+(z1-z0)*i/n,a=foilPt(fwFoil(2,z),1,true);return [[a[0]-.001,a[1]-.002,side*z],[a[0]-.007,a[1]+.017,side*z]];}),.5,.8,0);
+    for(let i=0;i<=15;i++){const a=i<11?ep((6+i)/16,1):ep(1,(17-i)/7),u=i<10?1:i===10?.7:0,r=1-u;E.push([-1,1].map(d=>[a[0]-.0018*(r>0?r+.3*(r<1):0),a[1]+.0018*u,a[2]+d*side*.0092]));}
+    G.fw['h'+k]=tip(.09,FWS,9);G.fw['e'+k]=joinGeos([tip(FWS,FWZ-.005,4),line(E,-.3,.8,side*.5)]);G.fw['g'+k]=joinGeos([G.fw['h'+k],G.fw['e'+k]]);
   }
   // Keep the movable flaps, their decals and the endplate light on the
   // same wing carrier. The dish is deepest at the centre of the plane.
@@ -7915,7 +7914,7 @@ function carEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.car||null);}
 function paintEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.road||null);}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);
-  const CB=c.isP?M.carb:kit.carbonM,RF=c.isP?M.rflap:M.rflapT,own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat(M[k].clone(),M.gu)):M[k],FM=own('flap'),EM=own('endp');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
+  const CB=c.isP?M.carb:kit.carbonM,RF=c.isP?M.rflap:M.rflapT,own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat((k==='carb'?kit.carbonM:M[k]).clone(),M.gw)):k==='carb'?kit.carbonM:M[k],FM=own('flap'),EM=own('endp'),CW=own('carb');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
   const hub=rearHub(kit),tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
@@ -7953,10 +7952,11 @@ function buildCar(kit,scene,c){
   // where it meets the nose; the rear wing (mainplane, endplates, DRS flap) at the top of the pylon
   const fw=[],ffp=[];
   for(const s of[1,-1]){const k=s>0?'P':'N',g=new THREE.Group();g.position.set(FW_X,0.1,s*0.07);body.add(g);const o=g.position.clone().negate();
-    add(G.fw['c'+k],CB,g,true).position.copy(o);
+    add(G.fw['c'+k],CW,g,true).position.copy(o);
     const ep=new THREE.Group();ep.position.copy(o);g.add(ep);add(G.fw['s'+k],EM,ep,true);add(G.fw['d'+k],M.decal,ep);add(G.fw['o'+k],FM,ep,true);
     for(const [geo,h,oA] of[[G.fw['a'+k],style.f1,.13],[G.fw['b'+k],style.f2,.17]]){const pv=flap(g,geo,FM,h[0]-FW_X,h[1]-0.1,0,oA);pv.position.z=-s*0.07;ffp.push(pv);}   // (built in the corner setting: 0)
-    add(G.fw['g'+k],M.gur,ep);
+    // the accent line hangs on the wing; when the endplate alone snaps off (dmgVis) it is the flap's part only, and the endplate's part (el, never drawn on the car) goes with the plate
+    g.gl=add(G.fw['g'+k],M.gur,g);g.gl.position.copy(o);g.gG=[G.fw['g'+k],G.fw['h'+k]];g.el=add(G.fw['e'+k],M.gur,ep);g.el.visible=false;g.el.userData.spare=true;
     g.sd=s;g.ep=ep;fw.push(g);}
   const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);rw.scale.set(style.chord,style.height,style.span);body.add(rw);const ro=rw.position.clone().negate();
   // 12-24: the rear wing's main plane and endplates as one mesh; a car further off has its main plane in the carbon stand-in (px.pc) and shows the endplates alone (rwE)
@@ -7979,7 +7979,7 @@ function buildCar(kit,scene,c){
   const L1=new Set([M.cover,M.helmet,kit.visorM,M.decal,M.tcam,kit.mirrorM,kit.darkM,M.up,kit.spM]),L2=new Set([M.flap,M.gur,RF,M.fin,M.second,M.endp]),lod1=[],lod2=[],lod3=[],casters=[];
   const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS,G.rwJ,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
   const L1G=new Set([hub.geometry,tail.geo,G.fw.aP,G.fw.aN,G.fw.bP,G.fw.bN,G.fw.oP,G.fw.oN,G.fw.gP,G.fw.gN,style.drs]);   // v12c: the thin flaps go with the small details (>30 m)
-  root.traverse(o=>{if(!o.isMesh)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===kit.epLight||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
+  root.traverse(o=>{if(!o.isMesh||o.userData.spare)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===kit.epLight||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
   // v12c: beyond 30 m the four carbon parts and the four tyres are drawn as two shared stand-in meshes (8 draw calls -> 2)
   let px=null,pxHide=null;if(!c.isP){if(!kit.pxC){kit.pxC=mergeGeos([G.carbon,G.fw.xP,G.fw.xN,G.fw.rx]);const tg=[];for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const g=(front?kit.tyreFlo:kit.tyreRlo).clone();g.translate(x,0.36,s*(front?WHL.zf:WHL.zr));tg.push(g);}kit.pxT=mergeGeos(tg);}
     const pc=new THREE.Mesh(Q?kit.pxCg:kit.pxC,kit.carbonM),pt=new THREE.Mesh(kit.pxT,kit.tyreM);pc.visible=pt.visible=false;pc.receiveShadow=pt.receiveShadow=true;body.add(pc);root.add(pt);px={pc,pt,bf:Q?bodyF:null,re:rwE};
@@ -8579,7 +8579,7 @@ function helmetTex(tm,num,ti){const c=mkCanvas(256,128),g=c.getContext('2d'),lum
   const t=texFrom(c);t.anisotropy=4;t.wrapS=THREE.RepeatWrapping;return t;}
 // forget one team's cached car materials (and free their textures) so the next build uses the new paint
 function dropTeamMats(ti){if(!KIT)return;const kill=m=>{if(!m)return;if(m.map)m.map.dispose();if(m.roughnessMap)m.roughnessMap.dispose();m.dispose();};
-  for(const k of Object.keys(KIT.cache||{}))if(+k.split('_')[0]===ti){const m=KIT.cache[k];for(const n of['paint','fin','tcam','second','helmet','rflap','gBlack','flapG','endpG'])kill(m[n]);m.up.dispose();m.carb.dispose();if(m.cover){if(m.covT)m.covT[0].dispose();m.cover.dispose();}delete KIT.cache[k];}
+  for(const k of Object.keys(KIT.cache||{}))if(+k.split('_')[0]===ti){const m=KIT.cache[k];for(const n of['paint','fin','tcam','second','helmet','rflap','gBlack','flapG','endpG'])kill(m[n]);m.up.dispose();m.carb.dispose();if(m.carbG)m.carbG.dispose();if(m.cover){if(m.covT)m.covT[0].dispose();m.cover.dispose();}delete KIT.cache[k];}
   const tc=KIT.teamCache&&KIT.teamCache[ti];if(tc){for(const n of['podR','flap','gur','endp','rflap','decal'])kill(tc[n]);for(const n of['spA','spB','spH'])if(tc[n])tc[n].dispose();if(tc.cb)tc.cb.dispose();delete KIT.teamCache[ti];}}
 // 10-29 (phone at 52 fps): the ground (180k triangles, 8 km across) and the road surface (100k) were single meshes, so every
 // pass - the view, and again the mirror looking back - drew all of them. Cut into square tiles they are frustum-culled like
@@ -9289,7 +9289,7 @@ function filmRig(){
   });
   const sh=renderer.shadowMap,was=sh.enabled,dirty=sh.needsUpdate;
   const fake={dmg:null,id:0,pit:null};let hB=0,hOff=0,hLast=-99;   // the helicopter: distance behind the car, not before (ms), last frame
-  filmRestore=()=>{for(const fn of restore)fn();meshes.forEach((m,k)=>{m.dmgKey='';if(race.cars[k])dmgVis(m,race.cars[k]);const F=m.fx;if(F)fxShow(m,F.d,F.f,F.w,F.h,F.p);});sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};   // (and the cars as they really are now)
+  filmRestore=()=>{for(const fn of restore)fn();meshes.forEach((m,k)=>{m.dmgKey='';if(race.cars[k])dmgVis(m,race.cars[k]);const F=m.fx;if(F)fxShow(m,F.d,F.f,F.w,F.h,F.p,m.lodLv,F.d-F.nd,F.f-F.nf);});sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};   // (and the cars as they really are now)
   sh.enabled=false;
   return (ctx,read,base,angle,pl,mode,fi,shot)=>{   // mode: 0 behind the car, 1 TV, 2 helicopter, 4 the crash camera (shot: ds m along the track, side of the car)
     const px=read(5+pl*6),pz=read(6+pl*6),a=angle(7+pl*6),idx=base(8+pl*6);
@@ -11657,19 +11657,20 @@ function carFx(){
   const dt=Math.max(0,race.t-CFXT),wx=race.wx.rain;CFXT=race.t;GRC.value.set(.40-.22*WET,.31-.18*WET,.20-.125*WET);   // wet gravel sticks as dark mud
   if(Math.abs(WET-CFXW)>.01&&KIT.treads){CFXW=WET;for(const [m,r,e] of KIT.treads){m.roughness=r*(1-.55*WET);m.envMapIntensity=e*(1+WET);}}   // wet rubber shines
   for(let i=0;i<meshes.length;i++){const c=race.cars[i],m=meshes[i],v=Math.abs(c.spd),k=Math.min(1.4,v/60),wT=Math.min(1,Math.max(wx*1.2,WET*Math.min(1,v/40)));
-    let F=m.fx;if(!F)F=m.fx={h:0,v,d:0,f:0,w:wx>.05?wT:0,t:0,p:0,ts:0,ty:c.ty,g:-1};
+    let F=m.fx;if(!F)F=m.fx={h:0,v,nd:0,nf:0,d:0,f:0,w:wx>.05?wT:0,t:0,p:0,ts:0,ty:c.ty,g:-1};
     if(c.gone||c.inGarage){F.h=F.t=0;F.v=v;continue;}
     if(dt>0){
       const dv=F.v*F.v-v*v;F.v=v;   // the kinetic energy (per kg) the brakes took out since the last frame - a 300 -> 100 km/h stop puts in ~1.6, a lift-and-tap little
       const q=(state==='race'||state==='done')&&c.braking&&!c.pit&&dv>0&&dt<.3?Math.min(dv,300)*2.7e-4:0;   // (capped: a crash is not the brakes)
       F.h=Math.max(0,Math.min(1.3,(F.h+q)*Math.exp(-(0.23+0.0024*v+0.18*WET)*dt)));   // cools with a 2.8 s time constant: from a big stop the glow is gone in ~5 s
-      if(c.off&&v>4){const j=Math.min(1,v/25)*dt;F.d+=(1-F.d)*(1-Math.exp(-.35*j));F.t+=(1-F.t)*(1-Math.exp(-3*j));}
-      else{F.d*=Math.exp(-(.007*k+wx*(.02+.05*k))*dt);F.t*=Math.exp(-v*dt/260);}   // blown off slowly, washed off by rain; the tread cleans itself in a few hundred metres
-      F.f+=((WET>.1?.55:.42)-F.f)*(1-Math.exp(-(WET>.1?.012:.004)*k*dt));   // rubber and road film: over a race, quicker in the spray
+      if(c.off&&v>4){const j=Math.min(1,v/25)*dt;F.d+=(1-F.d)*(1-Math.exp(-.35*j));F.nd*=Math.exp(-.35*j);F.t+=(1-F.t)*(1-Math.exp(-3*j));}
+      else{const q=Math.exp(-(.007*k+wx*(.02+.05*k))*dt);F.d*=q;F.nd*=q;F.t*=Math.exp(-v*dt/260);}   // blown off slowly, washed off by rain; the tread cleans itself in a few hundred metres
+      const qf=Math.exp(-(WET>.1?.012:.004)*k*dt);F.f+=((WET>.1?.55:.42)-F.f)*(1-qf);F.nf*=qf;
+      if(m.noseAnim&&(m.noseAnim.ph==='on'||m.noseAnim.ph==='new')){F.nd=F.d;F.nf=F.f;}   // a fresh front wing goes on clean: nd, nf - what is left of the dirt the car had then, which that wing never got   // rubber and road film: over a race, quicker in the spray
       F.w+=(wT-F.w)*(1-Math.exp(-(wT>F.w?.5:.05+.15*k)*dt));F.p=(F.p+(.02+.35*k)*dt)%1;}
     if(F.ty!==c.ty){F.ty=c.ty;F.t=0;}   // new tyres
-    F.ts=F.t>.6?2:F.t>.2?1:0;fxShow(m,F.d,F.f,F.w,F.h,F.p);}}
-function fxShow(m,d,f,w,h,p,lv=m.lodLv){m.M.gu.value.set(d,f,w,p);
+    F.ts=F.t>.6?2:F.t>.2?1:0;fxShow(m,F.d,F.f,F.w,F.h,F.p,m.lodLv,F.d-F.nd,F.f-F.nf);}}
+function fxShow(m,d,f,w,h,p,lv=m.lodLv,wd=d,wf=f){m.M.gu.value.set(d,f,w,p);m.M.gw.value.set(.75*wd*(.25+.75*wd),.6*wf,w,p);   // (the front wing is nearly black: a light film of dust already turned all of it brown)
   const g=Math.round(smooth((h-0.2)/0.6)*32)/32;   // a 200 -> 120 km/h stop: about half; a lift-and-tap: nothing
   if(g!==m.fxg){m.fxg=g;m.M.cover.emissive.setRGB(1.95*g,0.35*g*g,0.055*g*g*g);m.M.up.emissive.setRGB(0.85*g,0.11*g*g,0.02*g*g*g);if(m.hot)m.hot.material.color.setRGB(1.1*g,.34*g*g,.07*g*g*g);}   // 11-15 윤택님 「빨갛게해야하지않나?」: red-hot, dull dark red as it cools
   if(m.hot){const on=g>.05&&lv<1;if(m.hot.visible!==on)m.hot.visible=on;}}
@@ -11707,7 +11708,7 @@ function mkNightEnv(renderer,k){k=k==null?1:k;try{const pm=new THREE.PMREMGenera
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(100,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{k:{value:k}},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform float k;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.0?mix(vec3(0.05,0.06,0.10),vec3(0.008,0.01,0.025),pow(h,0.5))+vec3(0.12,0.08,0.05)*exp(-h*10.0):vec3(0.035,0.035,0.04)*(1.0+h*0.5);float row=exp(-abs(h-0.065)*32.0);c+=row*mix(vec3(0.045,0.11,0.21),vec3(0.32,0.145,0.045),smoothstep(-0.5,0.6,d.x*d.z*2.0));gl_FragColor=vec4(c*k,1.0);\n#include <encodings_fragment>\n}'})));   // (the PMREM target is RGBE-encoded: the shader must encode its output)
   // 12-26: long, thin and bright - two rows of lamps, as along a floodlit straight: they draw long streaks on the bodywork (short fat panels read as blotches); one dim wide bank overhead shapes the dark parts
-  const lm=new THREE.MeshBasicMaterial({color:new THREE.Color(11*k,11.3*k,12*k),side:THREE.DoubleSide}),top=new THREE.MeshBasicMaterial({color:new THREE.Color(.5*k,.54*k,.66*k),side:THREE.DoubleSide});
+  const lm=new THREE.MeshBasicMaterial({color:new THREE.Color(7.6*k,7.8*k,8.3*k),side:THREE.DoubleSide}),top=new THREE.MeshBasicMaterial({color:new THREE.Color(.5*k,.54*k,.66*k),side:THREE.DoubleSide});
   for(let a=0;a<16;a++){const ang=a/16*Math.PI*2+.1,el=a%2?.42:.2,p=new THREE.Mesh(new THREE.PlaneGeometry(a%2?25:16,1.25),lm);p.position.setFromSphericalCoords(80,Math.PI/2-el,ang);p.lookAt(0,0,0);sc.add(p);}
   {const p=new THREE.Mesh(new THREE.PlaneGeometry(26,110),top);p.position.y=70;p.lookAt(0,0,0);sc.add(p);}
   const t=pm.fromScene(sc,0.03).texture;pm.dispose();return t;}catch(e){return null;}}
@@ -12071,7 +12072,7 @@ function dmgVis(m,c){const d=c.dmg;if(!d||!m.fw)return;if(!c.pit){m.noseAnim=nul
     // 12-23: slightly bent (the outer end a little low and back) -> from 0.35 it hangs: the end rests on the road (0.14 rad put it ~8 cm under the tarmac),
     // folded back and twisted, and it trembles with the speed (dmgLive adds that every frame from the base kept in fwB - this function only runs when the state changes)
     const hv=smooth((h-0.35)/0.65),th=h<0.05?0:0.012+0.03*smooth(h/0.35)+0.06*hv,B=m.fwB[sd>0?0:1];B[0]=sd*th;B[1]=-sd*(0.1*h+0.16*hv);B[2]=-(0.05*h+0.12*hv);B[3]=g.visible?hv:0;B[4]=g.visible&&h>=0.05?1:0;g.rotation.set(B[0],B[1],B[2]);
-    g.ep.visible=h<0.55;g.position.set(FW_X,0.1,sd*0.07);
+    g.ep.visible=h<0.55;g.gl.geometry=g.gG[g.ep.visible?0:1];g.position.set(FW_X,0.1,sd*0.07);
     {const j=sd>0?0:1;if(h>=0.08&&h<0.55&&!far)epScuffSet(KIT,m,j,g,h);else if(m.fwS[j])m.fwS[j].visible=false;}   // the endplate's outer face scuffed (it goes with the endplate when that snaps off)
     if(B[4]&&!na)fwGround(m,g);
     if(na&&na.ph==='off'){g.position.x+=0.9*na.u;g.position.y+=0.3*na.u;}}
@@ -12215,7 +12216,7 @@ function spareRW(m){if(m.rwSpare)return m.rwSpare;const g=new THREE.Group(),cl=m
 function fixViewAt(tl,wt){const f={fw:!!(tl.nose&&wt>=tl.nose.n0),rw:!!(tl.rwj&&wt>=tl.rwj.n0),sus:[0,1,2,3].map(w=>tl.fixS[w]!=null&&wt>=tl.fixS[w]),pk:[0,1,2,3].map(w=>wt>=tl.W[w].o1)};
   f.key=(f.fw?'1':'0')+(f.rw?'1':'0')+f.sus.map(b=>b?1:0).join('')+f.pk.map(b=>b?1:0).join('');return f;}
 function spareNose(m){if(m.nose)return m.nose;const g=new THREE.Group();
-  for(const h of m.fw){const cl=h.clone(true);dfxStrip0(cl);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=true;});g.add(cl);}
+  for(const h of m.fw){const cl=h.clone(true);dfxStrip0(cl);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=!o.userData.spare;if(o.geometry===h.gG[1])o.geometry=h.gG[0];});g.add(cl);}
   g.visible=false;m.body.add(g);return m.nose=g;}
 function noseAnimAt(N,wt){if(wt<N.o0)return null;if(wt<N.o1)return {ph:'off',u:smooth((wt-N.o0)/(N.o1-N.o0))};if(wt<N.n0)return {ph:'gone',u:0};
   if(wt<N.n1)return {ph:'on',u:smooth((wt-N.n0)/(N.n1-N.n0))};return {ph:'new',u:0};}
@@ -12269,7 +12270,7 @@ function debrisFor(c,m,e,far){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.
   const to=k=>{const D=race.deb||[];for(let j=D.length-1;j>=0;j--)if(D[j].id===c.id&&D[j].k===k)return D[j];};
   const lv=m.lod1?m.lodLv:0;if(lv)lodSet(m,0);   // (a car further off shows stand-ins: the parts come off the full model)
   if(e.lost[0])spawnPart(m.fw[0],c,vx,vz,to(0));if(e.lost[1])spawnPart(m.fw[1],c,vx,vz,to(1));if(e.lost[2])spawnPart(m.rw,c,vx,vz,to(2));if(lv)lodSet(m,lv);if(far)return;
-  m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible)spawnPart(g.ep,c,vx,vz);});   // endplate snapped off
+  m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible){g.el.visible=true;spawnPart(g.ep,c,vx,vz);g.el.visible=false;}});   // endplate snapped off
   if(src.length){const p=src[0][0];burst(p[0],p[2],c.spd,va);}}
 function stepDebris(dt){const D=DEB;if(!D||!race)return;let upd=false;const cp=camera.position;
   for(let i=0;i<D.n;i++){if(D.S[i]<=0)continue;const j=i*3;D.age[i]+=dt;let moved=false;
