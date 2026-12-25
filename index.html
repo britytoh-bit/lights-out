@@ -1048,7 +1048,7 @@ body.sm-tilt #pause [data-row="ped"]{display:none}   /* 기울이기면 페달 �
 #pause .pLast{padding-top:6px; border-top:1px solid rgba(255,255,255,.07)}
 #pause #pGuide{justify-self:start}
 /* 「내 랩」 탭: 게임의 .laps 표 그대로, 옛 #pLaps 여백만 없앰 */
-#pause #pLaps{margin:0} #pause #pLaps details{margin:0} #pause #pLaps summary{padding:2px 0 6px; font-size:var(--fs-13)} #pause #pLaps table{margin:0; font-size:var(--fs-13)} #pause #pLaps td,#pause #pLaps th{padding:3px 6px}
+#pause #pLaps{margin:0} #pause #pLaps details{margin:0} #pause #pLaps summary{padding:2px 0 6px; font-size:var(--fs-13)} #pause #pLaps table{margin:0; font-size:var(--fs-13)} #pause #pLaps td,#pause #pLaps th{padding:3px 6px} @container (max-height:340px){ #pause #pLaps td,#pause #pLaps th{padding:1px 6px} }
 @container (max-width:700px){
   #pause .card{grid-template-columns:minmax(0,1fr) 184px; gap:8px 12px}
   #pause #resumeBtn{padding:0 34px 0 24px; font-size:var(--fs-17); letter-spacing:var(--ls-text)} #pause #resumeBtn small{display:none}
@@ -2095,7 +2095,7 @@ const escAt=(e,u,v)=>[e.ox+e.ux*u+e.nx*v,e.oz+e.uz*u+e.nz*v];   // the point u a
 function escBarrier(race,c,ti,out){
   for(const e of ESC){if(wrap(ti.i-e.i0)>e.n)continue;
     const [u,v]=escUV(e,c.x,c.z),R=1.1,wr=escWR(e,u)-R,wl=e.wl-R;
-    if(u>-4&&u<e.len-R&&v<wr&&(v>-wl||e.open&&ti.off*e.sd>0)){if(out){c.escE=e;if(c.ex)c.ex.esc=1;}return out;}
+    if(u>-4&&u<e.len-R&&v<wr&&(v>-wl||e.open&&ti.off*e.sd>0)){c.escE=out?e:null;if(out&&c.ex)c.ex.esc=1;return out;}   // 12-25: back on the track it is not on it any more (it stayed marked, and Mexico's wall on the other side let the car through, then put it back 31-35 m at once)
     if(c.escE===e&&out){   // it was on the escape road and has run into one of its walls (or its end): back inside it
       const pr=v-wr,pe=u-(e.len-R),pl=e.open?-1e9:-wl-v;let nx,nz,p;
       if(pe>=pr&&pe>=pl){nx=e.ux;nz=e.uz;p=pe;}else if(pr>=pl){nx=e.nx;nz=e.nz;p=pr;}else{nx=-e.nx;nz=-e.nz;p=pl;}
@@ -3497,15 +3497,15 @@ function stepRace(race,dt,inp){
          let cls='sl';if(ok&&(S.best[sb]==null||st<S.best[sb])){S.best[sb]=st;cls='pb';}if(ok&&st<B[sb]){B[sb]=st;cls='ob';}S.cur[sb]={t:st,cls};S.lap[sb]=st;if(c.isP)race.EV.push({type:'sec',k:sb,t:st,cls,ok});}
        if(sa===0){S.done=S.lap;S.lap=[null,null,null];S.cur=[null,null,null];}c.secT0=race.t;}   // done: the three sectors of the lap just finished (for the lap event below)
      else if(sa!==sb&&c.prog<before)c.secT0=null;}   // back over a sector line in reverse: the next crossing times nothing
-    let lb=Math.floor(before/N);const la=Math.floor(c.prog/N);
+    let lb=Math.floor(before/N);const la=Math.floor(c.prog/N);if(la<lb)c.lapRev=true;
     if(la>lb&&c.fin==null){
-      const inv=!!c.lapInv;if(!inv&&c.prog-c.lap0<N/2)lb=-1;   // 12-25: over the line, back over it in reverse and forward again is not a lap (it was saved as a 1.8 s best lap): like a first crossing, the clock starts here
+      const inv=!!c.lapInv;if(c.lapRev)lb=-1;c.lapRev=false;   // 12-25: over the line, back over it in reverse and forward again is not a lap (it was saved as a 1.8 s best lap): like a first crossing, the clock starts here
       if(lb>=0){const lt=race.t-c.lapStart;c.lastLap=lt;if(!inv&&(c.best==null||lt<c.best)){c.best=lt;if(c.dTr)c.bTr=c.dTr.slice();}if(c.dTr)c.dTr.fill(-1);if(!inv&&(c.bestEver==null||lt<c.bestEver))c.bestEver=lt;if(c.isP)race.EV.push({type:'lap',lt,inv,s:c.sec&&c.sec.done?c.sec.done.slice():null});}
       // 11-06 윤택님: the race's fastest lap - not the opening lap, not a lap with a pit stop in it, not a deleted lap (track limits); no point for it (dropped in 2025, POINTS)
       if(lb>=1&&!race.sess&&!race.form&&!inv&&!c.lapPit&&(!race.fl||c.lastLap<race.fl.t)){race.fl={id:c.id,t:c.lastLap,lap:lb+1,name:c.name,code:c.code};race.EV.push({type:'fl',me:!!c.isP,name:c.name,t:c.lastLap});}
       c.lapPit=!!c.pit;
       c.lapInv=!!c.ex||(!!race.sess&&!!c.pit);   // 11-15: practice / qualifying - a lap begun in the pit lane is an out-lap, not a timed lap (where the garages are before the line the car crossed it in the lane and its out-lap counted, the clock seeming to run from the pit exit)
-      c.lapStart=race.t;c.lap0=c.prog;
+      c.lapStart=race.t;
       // 2026 Overtake Mode: within 1.0 s of the car ahead at the line -> +0.5 MJ and full deployment to 337 km/h for the next lap
       c.ovt=false;if(c.ovtE){c.ovtE=0;c.ers=Math.min(c.ers,ERS_MAX);}
       if(lb>=0&&race.rc.flag==='green'&&!race.rc.noPass&&!race.sess&&WET<=0.45){/* (off in low grip, B7.2.3d) */let a=null,bd=1e9;for(const o of race.cars){if(o===c||o.gone||o.dnf)continue;const d=o.prog-c.prog;if(d>0&&d<bd){bd=d;a=o;}}
@@ -3980,6 +3980,7 @@ function sessLap(race,c,lb,inv){const S=race.sess,was=!!c.lapFlying;c.lapFlying=
   if(R.ph==='out'||R.ph==='cool'){R.ph='push';R.sk=c.skill*(1+0.007*(c.rnd()+c.rnd()+c.rnd()-1.5));c.runF=1;}
   else if(R.ph==='push'){R.pushes--;if(R.pushes>0){R.ph='cool';c.runF=0.78;}else{R.ph='in';c.runF=0.8;c.pitReq=true;}}}
 function sessionControl(race,dt){const S=race.sess,p=race.player;if(S.over)return;S.t+=dt;
+  if(race.rc.yellows.length)race.rc.yellows=race.rc.yellows.filter(z=>race.t<z.until);   // 12-25: a yellow ends when its time is up, as in a race (raceControl) - in practice and qualifying it stayed to the end, one more for every knock
   if(S.kind!=='quali')return;
   if(!S.chq&&S.t>=S.len){S.chq=true;S.flagT=race.t;race.EV.push({type:'chq'});
     for(const c of race.cars){if(c.gone||!c.run)continue;if(c.run.ph==='out'||c.run.ph==='cool'){c.run.ph='in';c.runF=0.8;c.pitReq=true;}}}
@@ -11204,7 +11205,7 @@ function handleEvents(){
   for(const e of race.EV){
     if(e.type==='dmg'){onDamage(e);continue;}
     if(e.type==='pdnf'){const p=race.player,S=race.sess;
-      if(S&&S.kind==='practice'){p.wreck=p.dnf=false;sessToGarage(race,p,3);sessCut();toast('크래시 · 수리한 뒤 다시\u00a0출발','#ff8a8a',2,1000);continue;}   // 12-25: practice and the tutorial go on from the garage with a repaired car - they ended on the screen of a qualifying part (「Q1 결과 · Q2 진출」)
+      if(S&&S.kind==='practice'){p.wreck=p.dnf=false;if(TUT&&TUT.i<TUT.steps.length-1){TUT.wait=true;tutShow();}sessToGarage(race,p,3);sessCut();toast('크래시 · 수리한 뒤 다시\u00a0출발','#ff8a8a',2,1000);continue;}   // 12-25: practice and the tutorial go on from the garage with a repaired car - they ended on the screen of a qualifying part (「Q1 결과 · Q2 진출」)
       if(S){toast('크래시 · 세션 종료','#ff3b30',2,1000);sessSimFinish(race);showSess();continue;}state='done';doneT=0;continue;}
     if(e.type==='sec'){secPop(e);if(e.k===0&&!race.sess&&!race.stNote&&Math.floor(race.player.prog/N)===0){race.stNote=1;startNote();}continue;}
     if(e.type==='lap'){const L=lapLog[lapLog.length-1],d=[];if(!e.inv){if(L)d.push('지난 '+sgn(e.lt-L.t));if(bestLap!=null)d.push('내 기록 '+sgn(e.lt-bestLap));}e.dtx=d.length?' · '+d[d.length-1]:'';lapLog.push({n:lapLog.length+1,t:e.lt,s:e.s,inv:!!e.inv});}   // 10-31: diffs to my last lap and my best here
