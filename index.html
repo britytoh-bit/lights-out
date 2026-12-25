@@ -4183,8 +4183,8 @@ function lakeOf(){const L=LAKE[TRK.id];if(!L)return null;if(LAKEC&&LAKEC.P===P)r
       if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)q=!q;}
     return Math.min(60,Math.sqrt(b))*(q?-1:1);};};
   const RG=L[0][0].length?L:[L],D=RG.map(shore),near=D.length<2?D[0]:(x,z)=>{let b=60;for(const d of D)b=Math.min(b,d(x,z));return b;};   // (Montreal: several waters)
-  // Montreal's walls stand up to 32 m from the middle of the road: the ground inside them, and one step of the ground mesh beyond, keeps its height
-  const keep=TRK.id==='montreal'?(x,z)=>{let b=1e18,j=0;for(let i=0;i<N;i+=3){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<b){b=d;j=i;}}return Math.sqrt(b)<(-T[j][1]*(x-P[j][0])+T[j][0]*(z-P[j][1])>0?TR.LP[j]:TR.LN[j])+17;}:()=>false;
+  // Montreal's walls stand up to 32 m from the middle of the road: the ground inside them, and one step of the ground mesh beyond, keeps its height (12-26: also round Melbourne's lake)
+  const KM={montreal:17}[TRK.id],keep=KM?(x,z)=>{let b=1e18,j=0;for(let i=0;i<N;i+=3){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<b){b=d;j=i;}}return Math.sqrt(b)<(-T[j][1]*(x-P[j][0])+T[j][0]*(z-P[j][1])>0?TR.LP[j]:TR.LN[j])+KM;}:()=>false;
   return LAKEC={P,RG,near,keep,WL:0};}
 const SURVEY=SITE_SURVEY[TRK.id]||[];
 const VENUE={
@@ -5051,7 +5051,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
         stand(i,standSide,w/parts-3.5,tiers,venueColor,Math.max(6,lat-lim-tiers*.75));
       }
       W.standWay=id;
-    }else{stand(wrap(-75),standSide,120,10,'#1f55c8');stand(wrap(35),standSide,80,9,'#b3121f');}
+    }else if(TRK.id!=='shanghai'){stand(wrap(-75),standSide,120,10,'#1f55c8');stand(wrap(35),standSide,80,9,'#b3121f');}   // (12-26: Shanghai's, 390 m long under its roof, is built with the wings: LM1)
   }
   // other stands at a couple of slow corners
   if(!TRK.gs&&!SURVEY.some(a=>a[6]===1)){const nMax=TRK.real&&TH!=='city'?5:2,cols=['#6c757d','#f5c518','#1f55c8','#b3121f','#2f8f4e'];let placed=0;for(let i=100;i<N-200&&placed<nMax;i+=7){if(TR.K[i]>0.03){const side=TR.KS[i]>0?-1:1,f=frameAt(i,side*(40));if(clearance(f.x,f.z)>35&&!inTun(i)){stand(i,side,70,8,cols[placed%5]);placed++;i+=nMax>2?170:250;}}}}   // v11g: five on the real circuits
@@ -5413,6 +5413,23 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   const occPoly=(pts,m)=>{let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;for(const [x,z] of pts){a0=Math.min(a0,x);b0=Math.min(b0,z);a1=Math.max(a1,x);b1=Math.max(b1,z);}
     for(let z=b0;z<=b1;z+=1.5)for(let x=a0;x<=a1;x+=1.5){let q=false;for(let k=0,j=pts.length-1;k<pts.length;j=k++){const [xi,zi]=pts[k],[xj,zj]=pts[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)q=!q;}if(q)occMark(x,z,0,m||1,m||1);}};
   const lmMesh=(k,G,mat,cast)=>{const m=mesh(G,mat,cast);if(m){(W.lmk=W.lmk||{})[k]=G.i.length/3;m.userData.lmk=k;}return m;};
+  // is the point inside the barriers of any part of the lap (m metres beyond them)? (inCorr looks only two cells of 12 m round the point: too near for run-offs of 30 m)
+  const inWall=(x,z,m)=>{for(let j=0;j<N;j+=2){const t=T[j],dx=x-P[j][0],dz=z-P[j][1];if(Math.abs(t[0]*dx+t[1]*dz)>STEP*1.6)continue;const lat=-t[1]*dx+t[0]*dz;if(lat>=0?lat<TR.LP[j]+m:-lat<TR.LN[j]+m)return true;}return false;};
+  // a grandstand's front line from its plan, moved back to the circuit's barrier where that stands further out
+  const frontLine=(a,b,out)=>{let k=0;while(k<40&&[0,.2,.4,.6,.8,1].some(t=>inWall(a[0]+(b[0]-a[0])*t+out[0]*k,a[1]+(b[1]-a[1])*t+out[1]*k,1.6)))k+=.5;return [[a[0]+out[0]*k,a[1]+out[1]*k],[b[0]+out[0]*k,b[1]+out[1]*k]];};
+  // a straight raked stand in a frame of its own: P(v,u,y) -> world, v along it, u away from the road. n blocks from v0 to v1, rows of dr x dy, the first at u0, height y0.
+  // S: the body (its texture: seats in the lower 3/4 of the tile, plain above), C: the people (rows of crowdM[0]). o.skip(v,u): leave that block out
+  const rake=(S,C,P,v0,v1,n,u0,rows,dr,y0,dy,o)=>{const st=(v1-v0)/n,PL=[0,.9,.1,.9,.1,.97,0,.97],A=P(0,0,0),dirOf=(v,u,y)=>{const q=P(v,u,y);return [q[0]-A[0],q[1]-A[1],q[2]-A[2]];},F=dirOf(0,-1,0),B=dirOf(0,1,0),U=[0,1,0],CC=o.col||lin('#b9bbb8'),b0=o.base===undefined?-2:o.base,ub=u0+rows*dr,yt=y0+(rows-1)*dy,ts=o.tile||16;
+    const end=(v,s)=>{for(let r=0;r<rows;r++){const u=u0+r*dr,y=y0+r*dy;face(S,[P(v,u,b0),P(v,u+dr,b0),P(v,u+dr,y),P(v,u,y)],PL,CC,dirOf(s,0,0));}};let on=false;
+    for(let k=0;k<n;k++){const a=v0+st*k,b=a+st,ok=!(o.skip&&(o.skip(a+.5,u0)||o.skip(b-.5,u0)||o.skip((a+b)/2,ub)));
+      if(ok!==on)end(a,ok?-1:1);on=ok;if(!ok)continue;
+      for(let r=0;r<rows;r++){const u=u0+r*dr,y=y0+r*dy,s0=((r%8)*3)/32+.004,s1=s0+.086;
+        if(r)face(S,[P(a,u,y-dy),P(b,u,y-dy),P(b,u,y),P(a,u,y)],[a/ts,s0,b/ts,s0,b/ts,s1,a/ts,s1],WHT2,F);else face(S,[P(a,u,b0),P(b,u,b0),P(b,u,y),P(a,u,y)],PL,CC,F);face(S,[P(a,u,y),P(b,u,y),P(b,u+dr,y),P(a,u+dr,y)],[a/ts,s0,b/ts,s0,b/ts,s1,a/ts,s1],WHT2,U);
+        const e=Math.min(.8,st*.05),h=((k*7+r*3)%11)/11,w=(b-a-2*e)/18;if(!o.empty||(k*5+r*3)%o.empty)face(C,[P(a+e,u+dr*.3,y+.02),P(b-e,u+dr*.3,y+.02),P(b-e,u+dr*.3,y+1.17),P(a+e,u+dr*.3,y+1.17)],[h,0,h+w,0,h+w,1,h,1],WHT2,F);}
+      face(S,[P(a,ub,b0),P(b,ub,b0),P(b,ub,yt+1),P(a,ub,yt+1)],PL,CC,B);face(S,[P(a,ub,yt),P(b,ub,yt),P(b,ub,yt+1),P(a,ub,yt+1)],PL,CC,F);}
+    if(on)end(v1,1);},WHT2=lin('#ffffff');
+  // the seats' texture for it: 8 rows of 32 seats in the given colours, and plain concrete above them
+  const seatTile=cols=>{const c=mkCanvas(256,128),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,128);for(let r=0;r<8;r++)for(let k=0;k<32;k++){const y=128-(r+1)*12;g.fillStyle='#8d8f8e';g.fillRect(k*8,y,8,12);g.fillStyle=cols[Math.floor(hash2(k>>1,r,57)*cols.length)];g.fillRect(k*8+.8,y+1,6.4,9);}return texFrom(c,true);};
   const ring=(cx,cz,r,n,a0)=>{const o=[];for(let k=0;k<n;k++){const a=(a0||0)+k/n*Math.PI*2;o.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r]);}return o;};
   // ===== v12d: the Yas Marina pit exit tunnel - an open trench down from the pit lane, the covered tunnel under turn 1, the trench up
   // on the far side. Concrete retaining walls with a parapet and sponsor boards in the trenches, a lit tunnel, a PIT EXIT portal. The
@@ -5845,6 +5862,32 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // the ground's colour where there are lawns and gardens rather than paving
   const lawn=(inside,k)=>{const g=W.ground&&W.ground.geometry;if(!g)return;const pa=g.attributes.position,cl=g.attributes.color;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);if(inside(x,z))cl.setXYZ(i,cl.getX(i)*k[0],cl.getY(i)*k[1],cl.getZ(i)*k[2]);}cl.needsUpdate=true;};
   const LM1={
+  shanghai(){
+    // the grandstand under the great roof, as long as the real one: two decks with a glazed gallery between them (the frame of the wings: u + = the pit side, v along the lap)
+    const S=GB(),C=GB(),L=GB(),K=GB(),E=[-0.2269,-0.9739],D=[-0.9739,0.2269],gy=Math.max(hXZ(15,-8),hXZ(-336,74)),CC=lin('#aeb2b3'),GS=lin('#4d666c'),P=(v,u,y)=>[15.2-u*E[0]+v*D[0],gy+y,-8.2-u*E[1]+v*D[1]],rot=Math.atan2(-D[1],D[0]);
+    rake(S,C,P,-14,374,13,39,9,1.22,2.4,.62,{col:CC});rake(S,C,P,13,346,11,51.8,8,1.2,12.2,.95,{col:CC,base:9.6});
+    const bx=(v,u,w,h,d,y,c)=>{const p=P(v,u,0);box(K,p[0],gy+y,p[2],rot,w,h,d,c,[1,1]);};
+    bx(180,51.6,388,2.9,2.2,7.3,GS);bx(180,51,389,.5,3.6,10.1,WHT2);bx(180,51,389,.35,3.4,7,WHT2);
+    // the raking concrete frames behind
+    for(let k=0;k<=13;k++){const v=13+k*333/13;bar(K,P(v,69,-1),P(v,61.4,18.4),.55,CC);bar(K,P(v,61.6,-1),P(v,61.6,12),.45,CC);}
+    for(let v=-10;v<372;v+=8)for(const u of[53.5,58,63]){const p=P(v,u,0);occMark(p[0],p[2],0,9,8);}   // (from the 12th metre behind the barrier: the TV cameras there look out over the lower rows)
+    // the two stands under rows of lotus leaves: thirteen shallow white funnels each, every other one higher, a mast through the back of each and stays to its rim
+    const LW=lin('#f3f3ee'),LU=lin('#d9dbd3'),RB=lin('#b8bdb9');
+    const lotus=(m0,dv,off,skipN)=>{   // m0: the first mast, dv: from mast to mast, off: from the mast to the middle of its leaf (towards the road)
+      const l=Math.hypot(...dv),d=[dv[0]/l,dv[1]/l],w=Math.hypot(...off),n=[-off[0]/w,-off[1]/w],y0=hXZ(m0[0]+dv[0]*6,m0[1]+dv[1]*6),Q=(v,u,y)=>[m0[0]+d[0]*v+n[0]*u,y0+y,m0[1]+d[1]*v+n[1]*u],
+        shut=(v,u)=>{const p=Q(v,u,0);return inWall(p[0],p[2],1.2)||occAt(p[0],p[2])===1;};
+      let u0=-w-9;while(u0<2&&[.25,.5,.75].some(t=>shut(t*12*l,u0)))u0+=.5;
+      const rows=Math.max(9,Math.min(13,Math.round((6-u0)/1.35)));rake(S,C,Q,-15,12*l+15,14,u0,rows,1.35,2.2,.8,{col:CC,skip:shut,empty:4});
+      for(let k=0;k<13;k++){const hi=skipN(k)?4.5:0,v=k*l,R=16.6,f=(r,a)=>{const s=1-r;return Q(v+Math.cos(a)*(R*r+1.1*s),-w*r+Math.sin(a)*(R*r+1.1*s),13.6+hi+5.6*Math.pow(r,.75));};
+        surf(L,20,3,(u,t)=>f(t,u*6.2832),(u,t)=>[u*20,t*.98],LW,1);
+        const c=Q(v,0,0);block(K,ring(c[0],c[2],.95,8),y0-1,y0+14+hi,CC,1,1);bar(K,[c[0],y0+13,c[2]],[c[0],y0+24+hi,c[2]],.36,LW);bar(K,[c[0],y0+24+hi,c[2]],[c[0],y0+29+hi,c[2]],.14,LW);
+        for(const a of[-.9,-2.24,.8,2.34]){const e=f(.97,a);bar(K,[c[0],y0+24+hi,c[2]],e,.05,RB);}}
+      for(let v=-14;v<12*l+15;v+=7)for(let u=u0+1;u<u0+rows*1.35+2;u+=5){const p=Q(v,u,0);if(!inWall(p[0],p[2],.5))occMark(p[0],p[2],0,7,6);}
+      (W.lm=W.lm||[]).push(['lotus',...[6*l].flatMap(v=>{const p=Q(v,-w,0);return [p[0],p[2]];}),y0+16]);};
+    lotus([390.4,-65.8],[13.28,20.08],[-9,4.1],k=>k%2);lotus([270.8,18.8],[14.12,19.44],[4.8,-5.2],k=>k%2);
+    const lc=mkCanvas(32,64),lg=lc.getContext('2d');lg.fillStyle='#fff';lg.fillRect(0,0,32,64);lg.fillStyle='#d3d6d2';lg.fillRect(0,0,1,64);lg.fillStyle='#a4aaa8';lg.fillRect(0,0,32,2);
+    lmMesh('stand',S,std({map:seatTile(['#c8372a','#d9562c','#e39a2f','#e8c23a','#efe7cf','#efe7cf']),vertexColors:true,roughness:.85,side:THREE.FrontSide}));lmMesh('people',C,crowdM[0],false);lmMesh('frame',K,std({vertexColors:true,roughness:.8,side:THREE.FrontSide}));
+    lmMesh('leaves',L,std({map:texFrom(lc,true),vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:NT?0xfff0d0:0xf2f4ff,emissiveIntensity:NT?.14:SS?.1:.2}));},
   yas(){
     // The hotel over the circuit: two long oval blocks at right angles, one on land, one in the marina, a bridge between them over the road, and over
     // everything a net of steel and pivoting glass diamonds that leaves the roofs open. At night the net is lit and its colours travel along it.
@@ -9611,7 +9654,7 @@ function filmRig(){
     return {m,k,pose:{},v:{},level:-1}
   });
   const sh=renderer.shadowMap,was=sh.enabled,dirty=sh.needsUpdate;
-  const fake={dmg:null,id:0,pit:null};let hB=0,hOff=0,hLast=-99;   // the helicopter: distance behind the car, not before (ms), last frame
+  const fake={dmg:null,id:0,pit:null};let hB=0,hOff=0,hLast=-99,tLast=-99;   // the helicopter: distance behind the car, not before (ms), last frame
   filmRestore=()=>{for(const fn of restore)fn();meshes.forEach((m,k)=>{m.dmgKey='';if(race.cars[k])dmgVis(m,race.cars[k]);const F=m.fx;if(F)fxShow(m,F.d,F.f,F.w,F.h,F.p);});sh.enabled=was;sh.needsUpdate=dirty;pDraw=2};   // (and the cars as they really are now)
   sh.enabled=false;
   return (ctx,read,base,angle,pl,mode,fi,shot)=>{   // mode: 0 behind the car, 1 TV, 2 helicopter, 4 the crash camera (shot: ds m along the track, side of the car)
@@ -9633,6 +9676,7 @@ function filmRig(){
         else{if(hB||cut){hB=0;hOff=now+1200}if(!sees)hOff=Math.max(hOff,now+600)}   // hidden: the view from behind, for a moment at least and until the car has been in sight for 0.6 s (no cutting to and fro)
       }
     }
+    if(mode===1&&TRK.id==='shanghai'){if(TVS.s&&Math.abs(fi-tLast)>3&&!tvSees(TVS.s,{x:px,z:pz,idx}))TVS.s=null;tLast=fi;}   // 12-26: after a jump of the seek bar a blocked camera is not held for its 0.15 s (paused, no further frame is drawn: a glass tower stayed in the way)
     const tv=mode===1&&!pit?tvPick({x:px,z:pz,idx,pit:null}):null;   // 12-24: the race's own TV cameras (it cut every 64 m, under a second at speed); none sees the car: from behind it
     if(fly){
       rig.position.set(fly.x,fly.y,fly.z);rig.lookAt(px+cs*fly.look,floor+.6,pz+sn*fly.look);rig.near=.5;rig.fov=fly.fov;
