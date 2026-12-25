@@ -6052,7 +6052,40 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     for(const x of[40,86,170,216])win(x,13,2,5.4);arch(128,24,0,7);band(0,256,8.5,6);for(const x of[64,128,192])arch(x,40,9.5,20);for(const x of[24,232])win(x,12,11,16);band(0,256,22,5);for(const h of[23.5,28])for(const x of[24,64,107,149,192,232])win(x,13,h,h+3);band(0,256,33,5);arch(64,32,34,42);arch(192,32,34,42);arch(128,44,34,46);for(const x of[24,232])win(x,11,36,40);band(0,256,48,7);
     {const Yb=Y;const S2=37/52,Yo=h=>Yb(h/S2);const A2=(x,w,h0,h1)=>arch(x,w,h0/S2,h1/S2),W2=(x,w,h0,h1)=>win(x,w,h0/S2,h1/S2);A2(320,52,0,8);band(256,128,10/S2,5);for(const h of[12,16.4,20.8,25.2,29.6])for(const x of[290,350])W2(x,20,h,h+2.9);band(256,128,34.5/S2,8);}
     const gt=texFrom(gc);lmMesh('stone',B,std({map:gt,vertexColors:true,roughness:0.9,side:THREE.FrontSide,emissiveMap:gt,emissive:0xffc27a,emissiveIntensity:NT?0.42:SS?0.12:0}));
-    (W.lm=W.lm||[]).push(['flames',-2170,1390,hXZ(-2170,1390)+80],['gov',50,-165,25]);}
+    (W.lm=W.lm||[]).push(['flames',-2170,1390,hXZ(-2170,1390)+80],['gov',50,-165,25]);},
+  vegas(){
+    // -- the half-size iron tower: four curved lattice legs with arches between them, two decks, one shaft from the second deck to the top (165 m) --
+    const T=GB(),G=GB(),WC=lin('#ffffff'),IR=lin(NT?'#c79a5e':'#8b7a66'),RL=lin(NT?'#e8c27c':'#a8947a'),H=165,tx=-887.5,tz=-398,ty=hXZ(tx,tz)-0.5,r2=Math.SQRT1_2;
+    const wAt=y=>{const K=[[0,31],[14,25.6],[28.8,20.6],[43,14.6],[57.8,9.6],[75,6.5],[100,4.4],[138,2.4],[158,1.2],[H,0.3]];for(let k=1;k<K.length;k++)if(y<=K[k][0]){const t=(y-K[k-1][0])/(K[k][0]-K[k-1][0]);return K[k-1][1]+(K[k][1]-K[k-1][1])*t;}return 0.3;},
+      lw=y=>Math.min(wAt(y),y<28.8?12.6-3.2*y/28.8:9.4-1.6*(y-28.8)/29);
+    const at=(a,b,y)=>[tx+(a-b)*r2,ty+y,tz+(a+b)*r2],nn=(a,b)=>[(a-b)*r2,0,(a+b)*r2];   // (its corners point along the street and across it, as on the map)
+    const Y1=[0,7,14,21,28.8,36,43,50,57.8],Y2=[57.8,66,75,87,100,112,125,138,148,158];
+    for(const sa of[1,-1])for(const sb of[1,-1])for(let k=0;k+1<Y1.length;k++){const p=Y1[k],q=Y1[k+1],o0=wAt(p),o1=wAt(q),i0=o0-lw(p),i1=o1-lw(q),f=(a0,b0,a1,b1,a2,b2,a3,b3,n)=>face(T,[at(sa*a0,sb*b0,p),at(sa*a1,sb*b1,p),at(sa*a2,sb*b2,q),at(sa*a3,sb*b3,q)],[0,0,1,0,1,1,0,1],WC,nn(sa*n[0],sb*n[1]));
+      f(o0,i0,o0,o0,o1,o1,o1,i1,[1,0]);f(i0,o0,o0,o0,o1,o1,i1,o1,[0,1]);f(i0,i0,i0,o0,i1,o1,i1,i1,[-1,0]);f(i0,i0,o0,i0,o1,i1,i1,i1,[0,-1]);}
+    for(let k=0;k+1<Y2.length;k++){const p=Y2[k],q=Y2[k+1],a=wAt(p),b=wAt(q);for(const [x,z] of[[1,0],[0,1],[-1,0],[0,-1]])face(T,[at(x*a-z*a,z*a+x*a,p),at(x*a+z*a,z*a-x*a,p),at(x*b+z*b,z*b-x*b,q),at(x*b-z*b,z*b+x*b,q)],[0,0,1,0,1,1,0,1],WC,nn(x,z));}
+    const slab=(w,y,h,c)=>block(G,[[w,w],[-w,w],[-w,-w],[w,-w]].map(([a,b])=>{const p=at(a,b,0);return [p[0],p[2]];}),ty+y,ty+y+h,c,1,1,G,c);
+    slab(22.4,27.6,2.6,IR);slab(23.4,30.2,0.7,RL);slab(18.5,30.9,3.2,lin(NT?'#6b4d2c':'#5d5a55'));slab(10.6,56.6,2.2,IR);slab(11.6,58.8,0.6,RL);slab(8,59.4,3,lin(NT?'#6b4d2c':'#5d5a55'));slab(3.4,137,1.4,IR);slab(3.9,138.4,3.4,RL);slab(2.2,141.8,2.6,IR);
+    for(const [x,z] of[[1,0],[0,1],[-1,0],[0,-1]])for(let k=0;k<14;k++){const c=u=>{const q=u*Math.PI,y=5+20.5*Math.sin(q),s=-Math.cos(q)*(wAt(5)-lw(5)+1.2);return [s,y,wAt(y)-0.4];},a=c(k/14),b=c((k+1)/14),P2=(p,d)=>at(x*p[2]-z*p[0],z*p[2]+x*p[0],p[1]+d);
+      face(G,[P2(a,0),P2(b,0),P2(b,1.7),P2(a,1.7)],[0,0,1,0,1,1,0,1],RL,nn(x,z));face(G,[P2(a,0),P2(b,0),P2(b,1.7),P2(a,1.7)],[0,0,1,0,1,1,0,1],IR,nn(-x,-z));}
+    for(const [a,b] of[[1,1],[-1,1],[1,-1],[-1,-1]]){const p=at(a*24.8,b*24.8,0);box(G,p[0],ty-1,p[2],Math.PI/4,14.5,3.4,14.5,lin('#b9ad98'),[1,1]);}
+    bar(G,at(0,0,H-8),at(0,0,H+6),0.35,RL);occMark(tx,tz,Math.PI/4,64,64);
+    const tc=mkCanvas(128,128),tg=tc.getContext('2d'),strut=(x0,y0,x1,y1,w)=>{tg.strokeStyle=NT?'#f0bf72':'#8f7d68';tg.lineWidth=w;tg.beginPath();tg.moveTo(x0,y0);tg.lineTo(x1,y1);tg.stroke();};
+    for(const x of[5,123])strut(x,0,x,128,16);strut(64,0,64,128,7);for(const y of[2,66,126])strut(0,y,128,y,9);for(const y of[0,64]){strut(0,y,64,y+64,8);strut(64,y,0,y+64,8);strut(64,y,128,y+64,8);strut(128,y,64,y+64,8);}
+    const tt=texFrom(tc,true);lmMesh('tower',T,std({map:tt,alphaTest:0.35,vertexColors:true,roughness:0.6,metalness:0.3,emissiveMap:tt,emissive:0xffc070,emissiveIntensity:NT?0.8:SS?0.3:0}));
+    // -- the big observation wheel behind the street: 158 m across, one round rim, 28 round cabins on its outside, two pairs of splayed legs; its axle points at the Strip --
+    const C=GB(),wx=-527,wz=-963,wy=hXZ(wx,wz),hub=wy+89,R=75,MT=lin('#e9ecee'),TU=lin('#f4f5f6'),GL=lin('#cfe0ea'),on=(a,r,dx)=>[wx+(dx||0),hub+Math.sin(a)*r,wz+Math.cos(a)*r];
+    surf(C,72,6,(u,v)=>{const a=u*Math.PI*2,b=v*Math.PI*2;return on(a,R+Math.cos(b)*1.5,Math.sin(b)*1.5);},null,TU,-1);
+    for(let k=0;k<28;k++){const a=(k+0.5)/28*Math.PI*2,p=on(a,R+5.6);surf(C,10,6,(u,v)=>{const t=u*Math.PI*2,b=(v-0.5)*Math.PI*0.999,r=Math.cos(b)*3.5;return [p[0]+Math.cos(t)*r*1.12,p[1]+Math.sin(b)*3.5,p[2]+Math.sin(t)*r];},null,(u,v)=>v>0.3&&v<0.75?GL:MT,-1);
+      for(const s of[1,-1]){bar(G,on(a+s*0.05,R-1),on(a+s*0.9,2.6,s*6),0.13,MT);}}
+    surf(G,16,1,(u,v)=>{const a=u*Math.PI*2;return [wx+(v-0.5)*21,hub+Math.sin(a)*3.4,wz+Math.cos(a)*3.4];},null,MT,-1);
+    for(const s of[1,-1]){for(const q of[1,-1])bar(G,[wx+s*24,wy-2,wz+q*43],[wx+s*8.5,hub,wz+q*1.6],1.7,MT);bar(G,[wx+s*24,wy+22,wz-32],[wx+s*24,wy+22,wz+32],0.6,MT);}
+    box(G,wx,wy,wz,0,44,8,112,lin('#8d9299'),[1,1]);for(const z of[-50,0,50])box(G,wx,wy+8,wz+z*0.9,0,30,3,14,lin('#5b636c'),[1,1]);occMark(wx,wz,0,54,120);
+    {const y=hXZ(-1263,-470)+118;prism(G,ring(-1263,-470,7,10),y,y+9,lin('#e8d3a4'),MT);prism(G,ring(-1263,-470,8.5,10),y+9,y+10.5,lin('#d9bd84'),lin('#d9bd84'));prism(G,ring(-1263,-470,5,10),y+10.5,y+19,lin('#f0dcae'),MT);prism(G,ring(-1263,-470,2,8),y+19,y+27,lin('#d9bd84'),MT);}   // the lantern on the roof of the lake hotel
+    // at night the rim and the cabins glow and change colour slowly
+    const wm=NT?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):std({vertexColors:true,roughness:0.3,metalness:0.3,side:THREE.FrontSide});lmMesh('wheel',C,wm,false);
+    if(NT){let t=0;(W.anim=W.anim||[]).push(dt=>{t+=dt;wm.color.setHSL((0.86+t*0.012)%1,0.85,0.6);});wm.color.setHSL(0.86,0.85,0.6);}
+    lmMesh('steel',G,std({vertexColors:true,roughness:0.5,metalness:0.3,emissive:0xffffff,emissiveIntensity:0}));
+    (W.lm=W.lm||[]).push(['tower',tx,tz,90],['wheel',wx,wz,89]);}
   };
   if(LM1[RID]&&!ML)try{LM1[RID]();}catch(e){console.error('landmarks 1',e);}
   W.siteWays=[];W.mappedStands=[];
@@ -6088,13 +6121,16 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     for(const tri of THREE.ShapeUtils.triangulateShape(points,[])){
       face(surface,tri.map(i=>{const [x,z]=bank[i];return [x,hXZ(x,z)+.19,z];}),[0,0,1,0,0,1],WHT,[0,1,0]);
     }
-    mesh(surface,new THREE.MeshStandardMaterial({color:0x267781,roughness:.24,metalness:.2}),false);
-    for(let i=-21;i<=21;i++){
-      const u=i/21,z=-430+u*102,x=-1045+27*u*u;
-      const y=hXZ(x,z),height=3+9*Math.pow(Math.cos(u*6),4);
-      box(jets,x,y,z,0,.55,height,.53,WHT);
-    }
-    mesh(jets,new THREE.MeshBasicMaterial({color:0xbcefff,transparent:true,opacity:.68,depthWrite:false}),false);
+    mesh(surface,new THREE.MeshStandardMaterial({color:lin(NT?'#0b2a36':'#2a6470'),roughness:.24,metalness:.2}),false);
+    // 12-26: the dancing fountains: a long curved row, a second row behind it and two rings, each a tapering spout that rises and falls with the wave running along it
+    {const spout=(x,z,h,w,ph)=>{const y=hXZ(x,z)+.2,o=jets.u.length;for(const [a,b] of[[1,0],[0,1]])face(jets,[[x-a*w,y,z-b*w],[x+a*w,y,z+b*w],[x+a*w*1.9,y+h,z+b*w*1.9],[x-a*w*1.9,y+h,z-b*w*1.9]],[0,0,1,0,1,1,0,1],new THREE.Color(h/50,ph,0));};
+     for(let i=-30;i<=30;i++){const u=i/30;spout(-1040+26*u*u,-430+u*108,i%5?17:42,i%5?.75:1.3,(u+1)*.5);}
+     for(let i=-14;i<=14;i++){const u=i/14;spout(-1064+20*u*u,-430+u*74,13,.7,(1-u)*.5);}
+     for(const c of[-1,1])for(let k=0;k<12;k++){const a=k/12*6.283;spout(-1082+Math.cos(a)*13,-430+c*46+Math.sin(a)*13,10,.6,k/12);}
+     const cv=mkCanvas(32,128),g=cv.getContext('2d'),im=g.createImageData(32,128);for(let y=0;y<128;y++)for(let x=0;x<32;x++){const v=1-y/128,e=Math.max(0,1-Math.abs(x-15.5)/(5+11*v)),k=(y*32+x)*4;im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=255*Math.min(1,e*1.6)*(1-.75*v*v)*(.72+.28*hash2(x,y>>1,31));}g.putImageData(im,0,0);
+     const uT={value:0},jm=new THREE.MeshBasicMaterial({map:texFrom(cv),color:NT?0xffe6bd:0xf2fbff,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.85});
+     jm.onBeforeCompile=sh=>{sh.uniforms.uT=uT;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 color;uniform float uT;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fk=0.22+0.78*pow(abs(sin(uT*0.55-color.g*4.7)),1.4);transformed.y-=uv.y*color.r*50.0*(1.0-fk);');};jm.customProgramCacheKey=()=>'spout';
+     (W.anim=W.anim||[]).push(dt=>{uT.value+=dt;});mesh(jets,jm,false);}
     W.siteWays.push(22971030);
   }
   if(RID==='interlagos'){
@@ -6177,7 +6213,7 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
   }
   mesh(audience,crowdM[0],false);
   // Tapered observation and timing towers. Keep all panels in the opaque batch.
-  for(const [id,H,R] of [[27831699,165,24],[-4720927490,74,4],[469636517,23,1.6]]){
+  for(const [id,H,R] of [[-4720927490,74,4],[469636517,23,1.6]]){
     if(!marks[id])continue;
     const [x,z]=marks[id],y=hXZ(x,z);
     if(inCorr(x,z,R+1)||W.nearPit(x,z))continue;
@@ -6191,11 +6227,6 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
         face(MB.flat,[pt(a,0),pt(b,0),pt(b,0).map((v,l)=>l===2?v+k*d:v),pt(a,0).map((v,l)=>l===2?v+k*d:v)],[0,0,1,0,1,1,0,1],iron,[i,0,0]);
       }
       if([3,6,13,15].includes(j))box(MB.flat,x,y+a*H,z,0,3*r(a)+2,1.4,3*r(a)+2,silver);
-      if(id===27831699)for(const k of [-1,1]){
-        const u=k*r(a),v=k*r(b);
-        face(MB.flat,[[u,y+a*H,u],[u+1,y+a*H,u],[-v+1,y+b*H,v],[-v,y+b*H,v]].map(([i,h,l])=>[x+i,h,z+l]),[0,0,1,0,1,1,0,1],iron,[0,0,k]);
-        face(MB.flat,[[u,y+a*H,u],[u,y+a*H,u+1],[v,y+b*H,-v+1],[v,y+b*H,-v]].map(([i,h,l])=>[x+i,h,z+l]),[0,0,1,0,1,1,0,1],iron,[k,0,0]);
-      }
     }
     W.siteWays.push(id);
   }
@@ -6310,13 +6341,6 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
         W.palmSpots.push([u,v,11+2*Math.cos(j)]);
         const base=hXZ(u,v);
         for(let k=0;k<6;k++)light(u,base+1.4+k*.86,v,0,.46,.21,.46,'#ffcc77');
-      }
-    }
-    if(NT){
-      const [tx,tz]=marks[27831699];
-      for(const i of [-1,1])for(const k of [-1,1])for(let j=0;j<56;j++){
-        const t=j/56,w=24*(.05+.95*(1-t)**3);
-        light(tx+i*w,hXZ(tx,tz)+165*t,tz+k*w,0,.76,1.4,.76,'#ffd080');
       }
     }
     mesh(neon,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),false);
@@ -6653,7 +6677,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
   // round it on tarmac laid for the race. Size from the published figures, place from its coordinates (projected into the circuit's frame:
   // ~110 m from the nearest point of the lap). What it shows is this game's own picture - the five start lights coming on one by one and
   // going out - not the venue's shows, name or logo.
-  const SPH=RID==='vegas'&&TRK.sphere?TRK.sphere:null;
+  const SPH=RID==='vegas'&&TRK.sphere?{...TRK.sphere,x:22,z:-1373}:null;   // (12-26: the middle of its plan on the map; it stood 17 m off)
   const ledSphere=C=>{const R=C.w/2,yc=C.h-R,thMax=Math.acos(-(yc+1.5)/R),x=C.x,z=C.z;   // the sphere is cut by the ground: its centre stands yc above it
     let y0=hXZ(x,z);for(let a=0;a<16;a++){const q=a/16*Math.PI*2;y0=Math.min(y0,hXZ(x+Math.cos(q)*R*0.9,z+Math.sin(q)*R*0.9));}
     const cv=mkCanvas(1024,512),g=cv.getContext('2d'),tex=texFrom(cv,true);tex.anisotropy=4;
