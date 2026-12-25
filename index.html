@@ -6461,12 +6461,73 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
         mesh(G,std({map:texFrom(tl,true),vertexColors:true,roughness:0.95}));mesh(Gw,std({vertexColors:true,roughness:0.95}));
         for(let s=0;s<=120;s++)for(let rr=Rb-3;rr<=Rb+17;rr+=1.5){const th=a0+span*s/120,x=cx+Math.cos(th)*rr,z=cz+Math.sin(th)*rr,c2=Math.floor((x-ox0)/OC),r2=Math.floor((z-oz0)/OC);if(c2>=0&&r2>=0&&c2<onx&&r2<onz)OCC[r2*onx+c2]=1;}   // no trees on it
         (W.lm=W.lm||[]).push(['banking',cx+Math.cos(a0+span/2)*(Rb+6),cz+Math.sin(a0+span/2)*(Rb+6),4]);}}
-    else if(RID==='shanghai'){   // two great wing-shaped roofs over the main grandstand
-      scene.children.filter(o=>o.userData.stand&&o.userData.stand.len>=100).slice(0,1).forEach(o=>{const s=o.userData.stand,wm=new THREE.MeshStandardMaterial({color:0xf3f5f7,roughness:0.35,metalness:0.4,side:THREE.DoubleSide});
-        for(const sx of[-1,1]){const g=new THREE.Mesh(new THREE.SphereGeometry(1,28,10,0,Math.PI,0,Math.PI/2),wm);g.scale.set(s.len*0.34,11,26);g.rotation.set(0,sx>0?0:Math.PI,0);
-          const f=frameAt(wrap(s.i+sx*Math.round(s.len*0.22/STEP)),s.side*((s.side>0?TR.LP[s.i]:TR.LN[s.i])+6+s.depth*0.55)),y0=hXZ(f.x,f.z)+22;
-          g.position.set(f.x,y0,f.z);g.rotation.y=f.rot+(sx>0?0:Math.PI);g.rotation.z=sx*0.18;g.userData.noBake=true;g.castShadow=true;scene.add(g);}
-        (W.lm=W.lm||[]).push(['wings',o.position.x,o.position.z,24]);});}
+    else if(RID==='shanghai'){   // the two wing-shaped buildings across the pit straight on their round glass towers, and the grandstand roof between them
+      // Plan (places, 139 x 31 m, 15.5 m tower) from OpenStreetMap, moved into the circuit's frame; heights and the shape of the side worked out from photographs (about 10 %):
+      // seen along the track a lens, 13.5 m deep in the middle and a knife edge at each end. Frame: u along the wing (+ = the pit side), v along the lap, y above the ground.
+      const G=GB(),GT=GB(),GF=GB(),LH=69.5,VH=15.45,YT=39.5,YB=26,YE=33,bulge=u=>1-Math.pow(Math.min(1,Math.abs(u)/LH),2.2),top=u=>YE+(YT-YE)*bulge(u),bot=u=>YE-(YE-YB)*bulge(u);
+      const WC=lin('#eef0f1'),RC=lin('#e4e7e9'),TC=lin('#f4f6f8'),SC2=lin('#7d7588'),DK=lin('#6d757c'),RED=lin('#b23a26'),GW=lin('#ffffff'),GL=lin('#ccd1d9'),E=[-0.2269,-0.9739],D=[-0.9739,0.2269];
+      // a quad with its own normals (curved skins); turned over when it winds against them
+      const sq=(g,vs,ns,uv,col)=>{_a.set(vs[1][0]-vs[0][0],vs[1][1]-vs[0][1],vs[1][2]-vs[0][2]);_b.set(vs[2][0]-vs[0][0],vs[2][1]-vs[0][1],vs[2][2]-vs[0][2]);_c.crossVectors(_a,_b);const n=ns[0],m=ns[2],fl=_c.x*(n[0]+m[0])+_c.y*(n[1]+m[1])+_c.z*(n[2]+m[2])<0,o=g.p.length/3;
+        vs.forEach((v,k)=>{g.p.push(v[0],v[1],v[2]);g.n.push(ns[k][0],ns[k][1],ns[k][2]);g.u.push(uv[k*2],uv[k*2+1]);g.c.push(col.r,col.g,col.b);});if(fl)g.i.push(o,o+2,o+1,o,o+3,o+2);else g.i.push(o,o+1,o+2,o,o+2,o+3);};
+      const US=[];for(let k=0;k<=22;k++)US.push(LH*Math.sin((k/11-1)*Math.PI/2*0.96)/Math.sin(Math.PI/2*0.96));   // closer together towards the ends
+      // the big window (a long rounded band) and the drop-shaped ones, as outlines [u,y] on the side
+      const BU=29,BE=24.6,BR=BU-BE,bandTop=u=>YE-0.15+3.65+1.15*(1-(u/BU)*(u/BU)),bandBot=u=>2*(YE-0.15)-bandTop(u),band=[];
+      for(let k=0;k<=8;k++){const u=-BE+k*BE/4;band.push([u,bandTop(u)]);}for(let k=1;k<12;k++){const a=Math.PI/2-k*Math.PI/12;band.push([BE+BR*Math.cos(a),YE-0.15+(bandTop(BE)-YE+0.15)*Math.sin(a)]);}
+      for(let k=0;k<=8;k++){const u=BE-k*BE/4;band.push([u,bandBot(u)]);}for(let k=1;k<12;k++){const a=-Math.PI/2-k*Math.PI/12;band.push([-BE+BR*Math.cos(a),YE-0.15+(bandTop(BE)-YE+0.15)*Math.sin(a)]);}
+      const drop=(s,g)=>{const a=[],u1=34.65,u2=43.95,r1=1.65+g,r2=0.55+g,q=Math.asin((r1-r2)/(u2-u1));for(let k=0;k<=8;k++){const t=Math.PI/2-q+k*(Math.PI+2*q)/8;a.push([s*(u1+r1*Math.cos(t)),YE+r1*Math.sin(t)]);}
+        for(let k=0;k<=5;k++){const t=-Math.PI/2+q+k*(Math.PI-2*q)/5;a.push([s*(u2+r2*Math.cos(t)),YE+r2*Math.sin(t)]);}return a;};
+      const flat=(g,out,holes,at,n,uvOf,col)=>{const V=a=>a.map(p=>new THREE.Vector2(p[0],p[1])),all=[out,...holes].flat();for(const t of THREE.ShapeUtils.triangulateShape(V(out),holes.map(V)))face(g,t.map(k=>at(all[k][0],all[k][1])),t.flatMap(k=>uvOf(all[k][0],all[k][1])),col,n);};
+      const pan=(u,y)=>[u/3.2,(y-YE)/1.32];   // the cladding tile: 2 x 2 panels of 1.6 x 0.66 m
+      const wing=(cx,cz,tu,rx,rz)=>{const y0=hXZ(cx,cz),W3=(u,v,y)=>[cx+u*E[0]+v*D[0],y0+y,cz+u*E[1]+v*D[1]],N3=(u,v,y)=>{const l=Math.hypot(u,v,y);return [(u*E[0]+v*D[0])/l,y/l,(u*E[1]+v*D[1])/l];};
+        const sl=(f,u)=>(f(Math.min(LH,u+0.5))-f(Math.max(-LH,u-0.5)))/(Math.min(LH,u+0.5)-Math.max(-LH,u-0.5));
+        for(const s of[1,-1]){const at=(u,y)=>W3(u,s*(VH-0.45),y),n=N3(0,s,0),out=[...US.map(u=>[u,top(u)-0.1]),...US.slice(1,-1).reverse().map(u=>[u,bot(u)+0.1])];
+          flat(G,out,[band,drop(1,1.3),drop(-1,1.3)],at,n,pan,WC);
+          flat(GF,band,[],at,n,(u,y)=>[0.5-s*u/(2*BU),0.25+0.74*(y-YE+0.15+4.8)/9.6],GW);
+          for(const h of[1,-1]){const o=drop(h,1.3),q=drop(h,0),L=q.length;
+            for(let k=0;k<L;k++){const j=(k+1)%L,ne=N3(h*39-(q[k][0]+q[j][0])/2,0,YE-(q[k][1]+q[j][1])/2);
+              face(G,[at(...o[k]),at(...o[j]),at(...q[j]),at(...q[k])],[.05,.1,.2,.1,.2,.2,.05,.2],RC,n);   // the plain ring round it
+              face(G,[at(...q[k]),at(...q[j]),W3(q[j][0],s*(VH-1.7),q[j][1]),W3(q[k][0],s*(VH-1.7),q[k][1])],[.05,.1,.2,.1,.2,.2,.05,.2],TC,ne);}   // its reveal, 1.4 m deep
+            flat(GF,q,[],(u,y)=>W3(u,s*(VH-1.7),y),n,(u,y)=>[(s*u+50)/100,0.01+0.21*(y-YE+1.65)/3.3],GW);}
+          // the bright tubes along the four long edges
+          for(const [f,dy] of[[top,1],[bot,-1]])for(let k=0;k+1<US.length;k++){const a=US[k],b=US[k+1],A=[[-1,-.2],[-.2,1],[1,.75],[1,-.75],[-.4,-1]].map(([p,q])=>{const l=Math.hypot(p,q);return [p/l,q/l];});
+            const P3=(u,[p,q])=>{const m=sl(f,u),l=Math.hypot(1,m);return [W3(u-m/l*q*dy*0.5*dy,s*(VH+p*0.5),f(u)+q*0.5*dy/l),N3(-m*q*dy*dy,s*p,q*dy)];};
+            for(let j=1;j<4;j++){const v=[P3(a,A[j]),P3(b,A[j]),P3(b,A[j+1]),P3(a,A[j+1])];sq(G,v.map(q=>q[0]),v.map(q=>q[1]),[.05,.1,.2,.1,.2,.2,.05,.2],j===3?DK:TC);}}}
+        for(let k=0;k+1<US.length;k++){const a=US[k],b=US[k+1];   // the roof and the underside
+          for(const [f,dy,c,p] of[[top,1,WC,1/9],[bot,-1,SC2,1/9]]){const na=N3(-sl(f,a)*dy,0,dy),nb=N3(-sl(f,b)*dy,0,dy);sq(G,[W3(a,-VH,f(a)),W3(b,-VH,f(b)),W3(b,VH,f(b)),W3(a,VH,f(a))],[na,nb,nb,na],[a*p,-VH*p,b*p,-VH*p,b*p,VH*p,a*p,VH*p],c);}}
+        // the tower: glass drum with a sun blade at every floor, a canopy ring over the ground floor, a terrace, and a narrower drum set back from the track up into the wing
+        const NS=36,R=14.3,FL=3.8,Y1=4.5,YR=Y1+5*FL,ring=(k,r,du)=>{const t=k/NS*Math.PI*2;return [tu+(du||0)+r*Math.cos(t),r*Math.sin(t)];},nr=(k,h,v)=>{const t=k/NS*Math.PI*2;return N3(h*Math.cos(t),h*Math.sin(t),v);};
+        const roofY=(u)=>bot(Math.max(-LH,Math.min(LH,u)))+0.4,[tx,,tz]=W3(tu,0,0);
+        const band2=(g,r0,ya,r1,yb,du,col,uvY,h,v)=>{for(let k=0;k<NS;k++){const a=ring(k,r0,du),b=ring(k+1,r0,du),c=ring(k+1,r1,du),d=ring(k,r1,du),Y=(y,u)=>typeof y==='function'?y(u):y,yc=Y(yb,c[0]),yd=Y(yb,d[0]);
+          sq(g,[W3(a[0],a[1],Y(ya,a[0])),W3(b[0],b[1],Y(ya,b[0])),W3(c[0],c[1],yc),W3(d[0],d[1],yd)],[nr(k,h,v),nr(k+1,h,v),nr(k+1,h,v),nr(k,h,v)],uvY?[k/NS*3,uvY(Y(ya,a[0])),(k+1)/NS*3,uvY(Y(ya,b[0])),(k+1)/NS*3,uvY(yc),k/NS*3,uvY(yd)]:[.05,.1,.2,.1,.2,.2,.05,.2],col);}};
+        const fy=y=>(y-Y1)/(4*FL);
+        band2(GT,R,-1.5,R,YR+1,0,GL,fy,1,0);band2(G,R,YR+1,R-0.3,YR+1,0,TC,null,0,1);band2(G,R-0.3,YR+1,R-0.3,YR,0,SC2,null,-1,0);band2(G,R-0.3,YR,8,YR,0,SC2,null,0,1);   // the drum, its parapet and the terrace
+        band2(GT,12.3,YR,12.3,roofY,1.85,GL,fy,1,0);
+        for(let k=1;k<=5;k++){const y=Y1+k*FL;band2(G,R,y+0.12,R+0.45,y,0,TC,null,0.35,1);band2(G,R+0.45,y,R,y-0.12,0,TC,null,0.35,-1);}
+        band2(G,R,Y1+0.3,R+1.2,Y1,0,TC,null,0.2,1);band2(G,R+1.2,Y1,R,Y1-0.25,0,SC2,null,0.2,-1);
+        occMark(tx,tz,Math.atan2(-E[1],E[0]),24,24);
+        // the red column behind the stand
+        const cu=(rx-cx)*E[0]+(rz-cz)*E[1],cv=(rx-cx)*D[0]+(rz-cz)*D[1];
+        for(let k=0;k<20;k++){const P2=j=>{const t=j/20*Math.PI*2;return [cu+5.6*Math.cos(t),cv+5.6*Math.sin(t),N3(Math.cos(t),Math.sin(t),0)];},a=P2(k),b=P2(k+1);sq(G,[W3(a[0],a[1],-1.5),W3(b[0],b[1],-1.5),W3(b[0],b[1],roofY(b[0])),W3(a[0],a[1],roofY(a[0]))],[a[2],b[2],b[2],a[2]],[.05,.1,.2,.1,.2,.2,.05,.2],RED);}
+        occMark(rx,rz,0,12,12);(W.lm=W.lm||[]).push(['wings',cx,cz,y0+YE]);return W3;};
+      const A3=wing(15.2,-8.2,39.2,25.4,52.6),B3=wing(-335.6,73.95,43,-324.6,133.6);
+      // the grandstand roof from one wing to the other: it goes on with the curve of their tops, dark underneath, on raked posts along the back
+      {const RU=[-17.5,-28,-38,-48,-56,-62,-66,-68.6],e=VH-0.2,L=k=>A3(RU[k],e,top(RU[k])-0.25),Q=k=>B3(RU[k],-e,top(RU[k])-0.25),dn=(p,h)=>[p[0],p[1]-h,p[2]],th=k=>k===RU.length-1?0.7:1.7,up=k=>{const m=(top(RU[k]+.5)-top(RU[k]-.5)),l=Math.hypot(1,m);return [-m/l*E[0],1/l,-m/l*E[1]];};
+        for(let k=0;k+1<RU.length;k++){const a=up(k),b=up(k+1),ng=v=>v.map(q=>-q);sq(G,[L(k),Q(k),Q(k+1),L(k+1)],[a,a,b,b],[0,RU[k]/9,36,RU[k]/9,36,RU[k+1]/9,0,RU[k+1]/9],WC);
+          sq(G,[dn(L(k),th(k)),dn(Q(k),th(k)),dn(Q(k+1),th(k+1)),dn(L(k+1),th(k+1))],[ng(a),ng(a),ng(b),ng(b)],[0,RU[k]/9,36,RU[k]/9,36,RU[k+1]/9,0,RU[k+1]/9],SC2);}
+        for(const [k,s] of[[0,1],[RU.length-1,-1]])face(G,[dn(L(k),th(k)),dn(Q(k),th(k)),Q(k),L(k)],[.05,.1,.2,.1,.2,.2,.05,.2],DK,[s*E[0],0,s*E[1]]);
+        const a=A3(-62,e,0),b=B3(-62,-e,0);for(let k=1;k<9;k++){const t=k/9,x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t,y=hXZ(x,z)-1;box(G,x,y,z,Math.atan2(-E[1],E[0]),1.1,top(-62)-1.5-y,0.8,TC,[90,90],false);occMark(x,z,0,2,2);}}
+      // cladding: 2 x 2 panels with thin dark joints; glass: 12 bays by four floors, each a green sill and four panes between bright rails; the band and, under it, the people behind the small windows
+      const pc=mkCanvas(128,128),pg=pc.getContext('2d');['#ffffff','#f6f7f8','#f9fafa','#fdfdfd'].forEach((c,k)=>{pg.fillStyle=c;pg.fillRect(k%2*64,(k>>1)*64,64,64);});pg.fillStyle='#8d959c';for(const q of[0,64]){pg.fillRect(q,0,2,128);pg.fillRect(0,q,128,3);}
+      const gc=mkCanvas(512,256),gg=gc.getContext('2d');for(let fl=0;fl<4;fl++)for(let c=0,q=0;c<12;c++){if(!c||rnd()<0.45)q=rnd();const x=Math.round(c*512/12),y=fl*64,bk=q<0.3?'#66868f':q<0.6?'#547480':q<0.82?'#40585f':'#5d7f88';
+        for(let r=0;r<5;r++){gg.fillStyle=r===0?(c%3?'#5aa79d':'#67b3a8'):rnd()<0.05?'#92aab0':bk;gg.fillRect(x,Math.round(y+r*12.8),43,13);}gg.fillStyle='#1d2a2f';gg.fillRect(x,y,2,64);
+        gg.fillStyle='#c6d1d3';for(let r=0;r<5;r++)gg.fillRect(x,Math.round(y+r*12.8),43,r<2?2:1);}
+      const fc=mkCanvas(1024,256),fg2=fc.getContext('2d');fg2.fillStyle='#5a3a5e';fg2.fillRect(0,0,1024,200);fg2.fillStyle='rgba(255,255,255,.10)';for(let y=10;y<196;y+=13)fg2.fillRect(0,y,1024,1);
+      fg2.fillStyle='#fff';fg2.textAlign='center';fg2.textBaseline='middle';fg2.save();fg2.translate(512,99);fg2.scale(17.66/19.7,1);fg2.font='800 114px "Saira Condensed",Arial,"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';fg2.fillText('SHANGHAI 上海',0,2,900);fg2.restore();
+      fg2.fillStyle='#2c363c';fg2.fillRect(0,200,1024,56);for(let k=0;k<520;k++){const x=rnd()*1024,h=19+rnd()*5;fg2.fillStyle=pick(CLOTH.slice(0,16));fg2.fillRect(x-1.5,250-h,4,h);fg2.fillStyle=pick(SKIN);fg2.fillRect(x-1,247-h,3,3);}
+      fg2.fillStyle='rgba(120,170,170,.45)';fg2.fillRect(0,241,1024,15);fg2.fillStyle='#b9c4c6';fg2.fillRect(0,240,1024,1);
+      const sm={vertexColors:true,side:THREE.FrontSide},shM=std({...sm,map:texFrom(pc,true),roughness:0.42,metalness:0.12}),glM=nightWin(std({...sm,map:texFrom(gc,true),roughness:0.16,metalness:0.45}),[12,4],0.26,[0.08,0.96,0.2,0.76]),fT=texFrom(fc),bdM=std({...sm,map:fT,roughness:0.85,emissiveMap:fT,emissive:0xffffff,emissiveIntensity:NT?0.55:0.12});
+      shM.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=min(1.0,vColor.g*vColor.g*2.6);');};shM.customProgramCacheKey=()=>'shwing';   // the dark underside does not mirror the grass at a flat angle
+      mesh(G,shM);mesh(GT,glM);mesh(GF,bdM,false);W.wingTri=[G.i.length/3,GT.i.length/3,GF.i.length/3];}
     else if(RID==='silverstone'){   // a long wave-shaped roof over the pit and paddock building
       const PS=PIT.side,fc=PIT.OFF+8.5,gr0=PIT.box(0)-8,gr1=PIT.box(10)+8,G=GB(),col=lin('#f4f6f8');
       for(let r=gr0;r<gr1;r++){const i=wrap(PIT.E+r),j=wrap(i+1),yv=k=>17.6+2.2*Math.sin((k-gr0)/(gr1-gr0)*Math.PI*3);
