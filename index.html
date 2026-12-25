@@ -11657,7 +11657,7 @@ function carFx(){
   const dt=Math.max(0,race.t-CFXT),wx=race.wx.rain;CFXT=race.t;GRC.value.set(.40-.22*WET,.31-.18*WET,.20-.125*WET);   // wet gravel sticks as dark mud
   if(Math.abs(WET-CFXW)>.01&&KIT.treads){CFXW=WET;for(const [m,r,e] of KIT.treads){m.roughness=r*(1-.55*WET);m.envMapIntensity=e*(1+WET);}}   // wet rubber shines
   for(let i=0;i<meshes.length;i++){const c=race.cars[i],m=meshes[i],v=Math.abs(c.spd),k=Math.min(1.4,v/60),wT=Math.min(1,Math.max(wx*1.2,WET*Math.min(1,v/40)));
-    let F=m.fx;if(!F)F=m.fx={h:0,v,nd:0,nf:0,d:0,f:0,w:wx>.05?wT:0,t:0,p:0,ts:0,ty:c.ty,g:-1};
+    let F=m.fx;if(!F)F=m.fx={h:0,v,nd:0,nf:0,wg:0,d:0,f:0,w:wx>.05?wT:0,t:0,p:0,ts:0,ty:c.ty,g:-1};
     if(c.gone||c.inGarage){F.h=F.t=0;F.v=v;continue;}
     if(dt>0){
       const dv=F.v*F.v-v*v;F.v=v;   // the kinetic energy (per kg) the brakes took out since the last frame - a 300 -> 100 km/h stop puts in ~1.6, a lift-and-tap little
@@ -11666,7 +11666,8 @@ function carFx(){
       if(c.off&&v>4){const j=Math.min(1,v/25)*dt;F.d+=(1-F.d)*(1-Math.exp(-.35*j));F.nd*=Math.exp(-.35*j);F.t+=(1-F.t)*(1-Math.exp(-3*j));}
       else{const q=Math.exp(-(.007*k+wx*(.02+.05*k))*dt);F.d*=q;F.nd*=q;F.t*=Math.exp(-v*dt/260);}   // blown off slowly, washed off by rain; the tread cleans itself in a few hundred metres
       const qf=Math.exp(-(WET>.1?.012:.004)*k*dt);F.f+=((WET>.1?.55:.42)-F.f)*(1-qf);F.nf*=qf;
-      if(m.noseAnim&&(m.noseAnim.ph==='on'||m.noseAnim.ph==='new')){F.nd=F.d;F.nf=F.f;}   // a fresh front wing goes on clean: nd, nf - what is left of the dirt the car had then, which that wing never got   // rubber and road film: over a race, quicker in the spray
+      const wg=c.dmg?Math.max(c.dmg.fp,c.dmg.fn):0,fit=wg<F.wg;F.wg=wg;   // (repaired without the crew's animation too: under a red flag)
+      if(fit||m.noseAnim&&(m.noseAnim.ph==='on'||m.noseAnim.ph==='new')){F.nd=F.d;F.nf=F.f;}   // a fresh front wing goes on clean: nd, nf - what is left of the dirt the car had then, which that wing never got   // rubber and road film: over a race, quicker in the spray
       F.w+=(wT-F.w)*(1-Math.exp(-(wT>F.w?.5:.05+.15*k)*dt));F.p=(F.p+(.02+.35*k)*dt)%1;}
     if(F.ty!==c.ty){F.ty=c.ty;F.t=0;}   // new tyres
     F.ts=F.t>.6?2:F.t>.2?1:0;fxShow(m,F.d,F.f,F.w,F.h,F.p,m.lodLv,F.d-F.nd,F.f-F.nf);}}
