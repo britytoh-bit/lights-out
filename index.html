@@ -7461,7 +7461,9 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
      Q.foot=new THREE.BufferGeometry();Q.foot.setAttribute('position',new THREE.Float32BufferAttribute(foot,3));Q.footM=new THREE.MeshBasicMaterial({color:0x020203,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});}
     Q.latLight=mergeGeos(Q.mir.filter(Boolean).map(b=>new THREE.BoxGeometry(0.04,0.02,0.014).translate(b[0]+0.02,b[1],b[2]+Math.sign(b[2])*(b[3]+0.008))));
     // 12-26: the model's own tail end (behind x -1.96, between the tyres' inner arms) goes: the casing, the tailpipe and the light's housing are ours (rearAssembly, tailFloor)
-    for(const key of['carbon','generic','black','far_dark']){const g=Q[key],p=g.attributes.position,a=g.index.array,keep=[],out=i=>p.getX(i)<-1.96&&Math.abs(p.getZ(i))<.3&&p.getY(i)<.7;
+    // The winglets on the airbox go too, and the T-shaped camera over it becomes the flat bar on a stalk
+    Q.tcam=mergeGeos([new THREE.CylinderGeometry(.0215,.0215,.21,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,0),new THREE.CylinderGeometry(.026,.026,.022,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,.106),new THREE.CylinderGeometry(.026,.026,.022,10).rotateX(Math.PI/2).scale(1.7,1,1).translate(-.09,1.1,-.106),wingRod([-.1,.97,0],[-.09,1.1,0],.032,.014)]);
+    for(const key of['carbon','generic','black','far_dark']){const g=Q[key],p=g.attributes.position,a=g.index.array,keep=[],out=i=>{const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));return x<-1.96&&z<.3&&y<.7||x<-.19&&x>-.43&&y>.88&&z>.05||key==='far_dark'&&x<.02&&y>.975;};
       for(let i=0;i<a.length;i+=3)if(!(out(a[i])&&out(a[i+1])&&out(a[i+2])))keep.push(a[i],a[i+1],a[i+2]);if(keep.length<a.length)g.setIndex(keep);}
     // Shape the supplied shell once, before projecting decals. Use the same
     // continuous displacement for both detail levels and adjoining materials.
@@ -7472,12 +7474,14 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
         const pod=ramp(az,.24,.59)*ramp(x,-1.48,-.76)*(1-ramp(x,.39,.82))*ramp(y,.082,.2)*(1-ramp(y,.53,.72));
         const under=pod*(1-ramp(y,.24,.46)),tail=pod*(1-ramp(x,-1.15,.13));
         const nose=ramp(x,1.85,2.74)*(1-ramp(az,.105,.21));
-        p.setXYZ(i,x,y-.065*tail-.029*nose,z*(1-.175*under-.094*tail-.14*nose));
+        // 12-26: the sidepod's top is a full, rounded shoulder that runs down to the back (it was a flat shelf with a trough beside the engine cover)
+        const hump=.062*Math.exp(-Math.pow((az-.475)/.115,2))*ramp(x,-1.25,-.45)*(1-ramp(x,.3,.66))*ramp(y,.43,.53)*(1-ramp(y,.62,.7));
+        p.setXYZ(i,x,y-.065*tail-.029*nose+hump,z*(1-.175*under-.094*tail-.14*nose));
       }
       geo.computeBoundingBox();geo.computeBoundingSphere();
     };
     for(const key of ['paint','carbon','black','generic','chrome','far_paint','far_dark'])sculpt(Q[key]);
-    kit.pxCg=mergeGeos([kit.geo.fw.xP,kit.geo.fw.xN,kit.geo.fw.rx,Q.pylon]);
+    kit.pxCg=mergeGeos([kit.geo.fw.xP,kit.geo.fw.xN,kit.geo.fw.rx,Q.pylon,Q.tcam,new THREE.CylinderGeometry(.086,.086,.5,10).rotateZ(Math.PI/2).translate(-2.03,.545,0),new THREE.BoxGeometry(.62,.2,.18).translate(-1.9,.33,0)]);
     kit.shapes=[];kit.glb=Q;window.__CARGLB={ok:true,t:Math.round(performance.now()),n};{const d=$('glbWarn');if(d&&(typeof state==='undefined'||state==='menu'))d.remove();}
     if(typeof state!=='undefined'&&state==='menu'&&KIT===kit)setupRace();   // the menu's cars at once; a race in progress keeps its cars
   }catch(e){console.warn('car model',e);carFail(String(e).slice(0,60),n);}},undefined,e=>carFail('load'+(e&&e.target&&e.target.status?' '+e.target.status:''),n));}
@@ -7862,6 +7866,14 @@ function teamShape(kit,ti){
 
     // Reuse the kit's carbon material so the lips follow the same visibility
     // changes as the pylon; do not create a separate draw call per inlet.
+    // 12-26: cooling slots across the sidepod's top, laid on this team's own skin
+    {const P=[],a=Q.paint.attributes.position,ix=Q.paint.index,C=[];   // C: the skin's triangles there (|z| the same on both sides)
+     for(let i=0;i<ix.count;i+=3){const q=[0,1,2].map(e=>{const v=ix.getX(i+e);return [a.getX(v),a.getY(v),a.getZ(v)];});if(q.every(v=>v[2]>.25&&v[2]<.72&&v[1]>.35)&&q.some(v=>v[0]>-.72&&v[0]<-.22))C.push(q);}
+     const top=(x,z)=>{let y=-1;for(const [A,B,D] of C){const den=(B[2]-D[2])*(A[0]-D[0])+(D[0]-B[0])*(A[2]-D[2]);if(Math.abs(den)<1e-10)continue;const u=((B[2]-D[2])*(x-D[0])+(D[0]-B[0])*(z-D[2]))/den,v=((D[2]-A[2])*(x-D[0])+(A[0]-D[0])*(z-D[2]))/den;if(u>-1e-4&&v>-1e-4&&u+v<1.0001)y=Math.max(y,u*A[1]+v*B[1]+(1-u-v)*D[1]);}return y;};
+     for(const s of[-1,1])for(let j=0;j<8;j++){const x0=-.29-.036*j,z0=.452-.011*j,L=.105-.004*j,q=[];
+       for(let i=0;i<=4;i++){const z=z0+L*i/4,xa=x0-.055*i/4,a=top(xa,z),b=top(xa-.014,z);if(!(a>0&&b>0))break;q.push([xa,a+.005,s*z],[xa-.014,b+.005,s*z]);}
+       for(let i=0;i+3<q.length;i+=2){const [a,b,c,d]=q.slice(i,i+4);P.push(...(s>0?[...a,...b,...c,...b,...d,...c]:[...a,...c,...b,...b,...c,...d]));}}
+     if(P.length)ducts.push(triangles(P));}
     Q.pylon=mergeGeos([...ducts,triangles(rim)]);
   }else for(const key of ['paint','pods','podL','podR'])G[key]=form(G[key],shell);
   const front=(p,i,x,y,z)=>{
