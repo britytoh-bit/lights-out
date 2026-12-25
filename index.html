@@ -5890,6 +5890,48 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const N2=GB(),U4=[0,0,1,0,1,1,0,1];for(const o of[1,-1]){const e=1.83*o,w=.72*o;face(N2,[L(e,-w,9.6),L(e,w,9.6),L(e,w,27.4),L(e,-w,27.4)],[1,0,0,0,0,1,1,1],WHT);const h=.78*o,v=1.7*o;face(N2,[L(-v,h,9.6),L(v,h,9.6),L(v,h,27.4),L(-v,h,27.4)],U4,WHT);}
       const nt=texFrom(cv);lmMesh('order',N2,new THREE.MeshBasicMaterial({map:nt,toneMapped:false,side:THREE.DoubleSide}),false);occMark(x,z,r,4,2);(W.lm=W.lm||[]).push(['order',x,z,y+16]);}
     lmMesh('red',G,std({vertexColors:true,roughness:.6,side:THREE.FrontSide}));},
+  sakhir(){
+    // the main grandstand (behind the start line) and the one that looks at the back straight: two decks each under a row of cream tents, one tent to a bay, drawn up at the back round an open
+    // wind tower with pointed arches; and the round tower inside the first corner, a drum of nine ringed floors with a crown of tents
+    const S=GB(),C=GB(),K=GB(),T2=GB(),CR=lin('#d9c8a4'),CD=lin('#b9a680'),GS=lin('#33444d'),TT=lin('#efe6cf'),WH=lin('#f1ead8'),RD=lin('#8f3b30');
+    const hall=(a,b,out,bays,mir)=>{   // a -> b: the front line, out: away from the road
+      const l=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/l,(b[1]-a[1])/l],gy=Math.max(...[0,.25,.5,.75,1].map(t=>hXZ(a[0]+d[0]*l*t+out[0]*8,a[1]+d[1]*l*t+out[1]*8))),P=(v,u,y)=>[a[0]+d[0]*v+out[0]*u,gy+y,a[1]+d[1]*v+out[1]*u],rot=rotY(d[0],d[1]),W=l/bays,
+        bx=(v,u,w,h,dp,y,c)=>{const p=P(v,u,0);box(K,p[0],gy+y,p[2],rot,w,h,dp,c,[1,1]);};
+      rake(S,C,P,0,l,bays*2,0,8,1.15,2.8,.55,{col:CR,base:-3});rake(S,C,P,3,l-3,bays*2,11.4,7,1.15,10.8,.72,{col:CR,base:8.2});
+      bx(l/2,11,l-1,3.1,2.4,6.9,GS);bx(l/2,10.6,l,.45,3.4,10,CR);bx(l/2,10.3,l,.4,3,6.8,CR);
+      for(const y of[4.4,8.6,12.8])bx(l/2,21.6,l,.5,4.6,y,CR);
+      for(let k=0;k<=bays*3;k++)bx(k*l/bays/3,23.4,1,13,1,-2.5,CR);
+      bx(l/2,20,l-3,12.5,.6,-2.5,CD);
+      for(let q=0;q<bays;q++){const v0=q*W,vc=v0+W/2,ut=17.2,
+          f=(s,t)=>{const m=Math.sin(s*Math.PI),u=-5.5+5*m+(29.5-5*m)*t,dv=(s-.5)*W,r=Math.hypot(dv/(W*.52),(u-ut)/19),e=Math.abs(s-.5)*2;
+            return P(v0+s*W,u,17.4+2.2*(1-t)*(1-t)*e+7.6*Math.pow(Math.max(0,1-r),1.7)-2.2*(1-e*e)*(1-t)*(1-t)-1.2*t*t);};
+        surf(T2,14,7,f,(u,t)=>[u*7,t*4],TT,1);
+        // the wind tower
+        const h0=19.5,H=33,w=2.9;for(const x of[-w,w])for(const z of[-w,w])bar(K,P(vc+x,ut+z,0),P(vc+x,ut+z,H),.42,WH);
+        for(const y of[22.4,27.4,32.6])for(const o of[-w,w]){bar(K,P(vc-w,ut+o,y),P(vc+w,ut+o,y),.3,WH);bar(K,P(vc+o,ut-w,y),P(vc+o,ut+w,y),.3,WH);}
+        for(const y of[22.4,27.4])for(const o of[-w,w])for(const s of[-1,1]){bar(K,P(vc+s*w,ut+o,y+2.6),P(vc,ut+o,y+4.9),.2,WH);bar(K,P(vc+o,ut+s*w,y+2.6),P(vc+o,ut,y+4.9),.2,WH);}
+        bar(K,P(v0+.3,-5.2,19.4),P(v0+.3,9,18.6),.28,WH);bar(K,P(v0+.3,9,2),P(v0+.3,9,18.6),.32,WH);}
+      bar(K,P(l-.3,-5.2,19.4),P(l-.3,9,18.6),.28,WH);bar(K,P(l-.3,9,2),P(l-.3,9,18.6),.32,WH);
+      for(let v=4;v<l;v+=8)for(const u of[16,20,24]){const p=P(v,u,0);occMark(p[0],p[2],0,9,8);}
+      (W0.lm=W0.lm||[]).push(['tents',...(p=>[p[0],p[2]])(P(l/2,8,0)),gy+16]);};
+    const W0=W,n1=[-.9994,-.036],n2=[-.9996,-.0288];
+    hall(...frontLine([-21.9,6.6],[-34.5,355.1],n1),n1,7);hall(...frontLine([145.8,7.5],[135.9,251.1],n2),n2,5);
+    // the tower
+    {const cx=98,cz=-196.8,y0=hXZ(cx,cz),A=(a,r,y)=>[cx+Math.cos(a)*r,y0+y,cz+Math.sin(a)*r],band=(r0,h0,r1,h1,c,n)=>surf(K,n||24,1,(u,t)=>A(u*6.2832,r0+(r1-r0)*t,h0+(h1-h0)*t),null,c,-1);
+      band(15.4,-1,15.4,4.6,GS);const RG2=lin('#8e8a80'),RL=lin('#5c5f5f');
+      for(let k=0;k<9;k++){const y=4.6+k*3.75,r=16.2+k*.24;band(15.4,y,r+1.9,y+.15,RL);band(r+1.9,y+.15,r+2.1,y+1.35,k%2?RG2:lin('#a39e92'));band(r+2.1,y+1.35,r,y+1.36,RL);band(r-.4,y+1.3,r-.4,y+3.75,GS);}
+      const T0=38.4;band(16,T0,20.6,T0+.2,RL);band(20.6,T0+.2,20.8,T0+1.4,lin('#a39e92'));band(20.8,T0+1.4,2,T0+1.5,RG2);band(12.5,T0+1.4,12.5,T0+5,GS);
+      const n=10;surf(T2,60,5,(u,t)=>{const a=u*6.2832,c=Math.pow(Math.abs(Math.cos(a*n/2)),2.2),r=19.4*(1-t)+4*t,q=Math.exp(-Math.pow((r-13.4)/3.1,2));return A(a,r+(1-t)*c*1.6,T0+4.6+5.6*q*Math.pow(c,1.6)+1.5*t-(1-t)*(1-c)*.6);},(u,t)=>[u*20,t*2],TT,-1);
+      for(let k=0;k<n;k++){const a=k/n*6.2832;bar(K,A(a,13.4,T0+1),A(a,13.4,T0+14.5),.2,WH);}
+      bar(K,A(0,0,T0),A(0,0,T0+23),.28,WH);for(const o of[1,-1]){const F=(u,y)=>[cx+u*.94,y0+y,cz+u*.34],n3=[-.34*o,0,.94*o],y=T0+16.4;face(K,[F(.3,y),F(3.6,y),F(3.6,y+6),F(.3,y+6)],[0,0,1,0,1,1,0,1],WH,n3);face(K,[F(3.6,y),F(10.5,y),F(10.5,y+6),F(3.6,y+6)],[0,0,1,0,1,1,0,1],RD,n3);
+        for(let k=0;k<5;k++)face(K,[F(3.6,y+k*1.2),F(4.9,y+k*1.2+.6),F(3.6,y+k*1.2+1.2)].map(p=>[p[0]+n3[0]*.05,p[1],p[2]+n3[2]*.05]),[0,0,1,0,0,1],WH,n3);}
+      // the two-peaked tent over its door
+      surf(T2,16,6,(u,t)=>{const x=(u-.5)*31,z=(t-.5)*13*(1-.25*Math.cos(x/31*6.28)),pk=Math.max(0,1-Math.hypot(Math.abs(x)-7.4,z*1.1)/8);return [cx-1+x*.97-z*.17,y0+4.6+5.4*Math.pow(pk,1.8)-1.3*Math.abs(t-.5)*2*(Math.abs(x)/15),cz+23.5+x*.17+z*.97];},(u,t)=>[u*6,t*3],TT,1);
+      occMark(cx,cz,0,40,40);occMark(cx,cz+23,0,30,12);(W.lm=W.lm||[]).push(['dtower',cx,cz,y0+40]);}
+    const tc=mkCanvas(64,64),tg=tc.getContext('2d');tg.fillStyle='#fff';tg.fillRect(0,0,64,64);tg.fillStyle='#d3c8ae';tg.fillRect(0,0,2,64);tg.fillRect(0,0,64,1.5);
+    lmMesh('stand',S,std({map:seatTile(['#2f63b8','#2b5aa8','#3a70c6','#2f63b8']),vertexColors:true,roughness:.85,side:THREE.FrontSide}));lmMesh('people',C,crowdM[0],false);
+    lmMesh('frame',K,std({vertexColors:true,roughness:.75,side:THREE.FrontSide}));
+    lmMesh('tents',T2,std({map:texFrom(tc,true),vertexColors:true,roughness:.7,side:THREE.DoubleSide,emissive:NT?0xffb648:0xfff1d2,emissiveIntensity:NT?.42:SS?.12:.2}));},
   melbourne(){
     // the lake the lap runs round, its three islands, the boathouses and the restaurant on its shore; beyond the park the towers of the city and of the avenue east of it,
     // each where it stands with its real height (they share the glass and stone walls of the streets of the other circuits: no draw call of their own)
@@ -6613,11 +6655,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
       const lim=sd>0?TR.LP[i]:TR.LN[i],f=frameAt(i,sd*(lim+4));if(inCorr(f.x,f.z,1.5)||occAt(f.x,f.z)||(W.inWater&&W.inWater(f.x,f.z)))continue;const y0=hXZ(f.x,f.z)-0.3,nx=-T[i][1]*sd,nz=T[i][0]*sd;
       box(G,f.x,y0,f.z,f.rot,0.55,24.3,0.55,pc,[1,1],false);box(G,f.x-nx*0.9,y0+23.2,f.z-nz*0.9,f.rot,0.25,0.25,2,pc,[1,1]);box(H2,f.x-nx*1.8,y0+22.6,f.z-nz*1.8,f.rot,3.4,1.3,0.45,hc,[1,1]);}
     mesh(G,std({vertexColors:true,metalness:0.6,roughness:0.4}),false);mesh(H2,new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xfff4d6,emissiveIntensity:SS?1.1:NT?3.4:0.18,roughness:0.4}),false);};
-  // -- a slender tower beside the paddock (Sakhir) --
-  const desertTower=(x,z)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);const sm=new THREE.MeshStandardMaterial({color:0xd9c7a3,roughness:0.7}),gm=new THREE.MeshStandardMaterial({color:0x33444f,roughness:0.08,metalness:0.7});
-    const sh=new THREE.Mesh(new THREE.CylinderGeometry(4.2,5.5,52,6),sm);sh.position.y=26;g.add(sh);const lv=new THREE.Mesh(new THREE.CylinderGeometry(9,6,7,6),gm);lv.position.y=55;g.add(lv);
-    const rf=new THREE.Mesh(new THREE.CylinderGeometry(13,9.5,1.4,6),sm);rf.position.y=59.2;g.add(rf);const sp=new THREE.Mesh(new THREE.ConeGeometry(0.6,9,6),sm);sp.position.y=64;g.add(sp);
-    const base=new THREE.Mesh(new THREE.CylinderGeometry(14,16,6,6),sm);base.position.y=3;g.add(base);g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});occMark(x,z,0,34,34);(W.lm=W.lm||[]).push(['dtower',x,z,40]);};
   // -- v13e an octagonal cast-iron market hall with a clock spire, food stalls round it (Singapore: the old market by the bay) --
   const marketHall=(x,z,R)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);
     const im=new THREE.MeshStandardMaterial({color:0xf4f1e8,roughness:0.55,metalness:0.25}),   // cast iron, painted off-white
@@ -6926,7 +6963,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     W.paddock=paddock();
     const mapped=(id,make)=>{const [x,z,w,d,r]=marks[id];make(x,z,r);W.siteWays.push(id);};
     if(RID==='suzuka')W.siteWays.push(184107083);   // (12-26: its wheel: LM1)
-    else if(RID==='sakhir'){mapped(187123438,desertTower);floods(46);}
+    else if(RID==='sakhir'){W.siteWays.push(187123438);floods(46);}   // (12-26: its tower: LM1)
     else if(RID==='yas')floods(46);
     else if(RID==='mexico')foroSol();
     else if(RID==='monza'){   // the old high-speed banking in the park: a steep concrete bowl section on piers
