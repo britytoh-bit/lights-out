@@ -5862,6 +5862,31 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // the ground's colour where there are lawns and gardens rather than paving
   const lawn=(inside,k)=>{const g=W.ground&&W.ground.geometry;if(!g)return;const pa=g.attributes.position,cl=g.attributes.color;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);if(inside(x,z))cl.setXYZ(i,cl.getX(i)*k[0],cl.getY(i)*k[1],cl.getZ(i)*k[2]);}cl.needsUpdate=true;};
   const LM1={
+  suzuka(){
+    // the big wheel of the funfair behind the main grandstand, 50 m high, its face to the straight: white rims and a web of thin spokes, red raking legs on both sides with a plain red box at the hub,
+    // 36 cabins that hang upright as it turns; and the black tower with the running order between the straight and the pit exit
+    const G=GB(),R=GB(),cx=13.1,cz=-118.4,y0=hXZ(cx,cz),D=[.613,.79],Nn=[-.79,.613],hub=25.8,RR=22.6,NC=36,RD=lin('#b91f2b'),WH=lin('#eef1f2'),DK=lin('#1d2125'),P=(d,n,y)=>[cx+D[0]*d+Nn[0]*n,y0+y,cz+D[1]*d+Nn[1]*n],rot=rotY(D[0],D[1]);
+    for(const n of[-3.1,3.1]){for(const d of[-13.5,-6,6,13.5])bar(G,P(d,n*2.1,-1.5),P(d*.1,n*.9,hub+.5),Math.abs(d)>9?.62:.42,RD);for(const [d,y] of[[9.4,8.2],[5.4,16]])bar(G,P(-d,n*(2.1-1.2*y/hub),y),P(d,n*(2.1-1.2*y/hub),y),.3,RD);
+      const p=P(0,n*1.35,0);box(G,p[0],y0+hub-3.1,p[2],rot,7.4,6.2,1.5,RD,[1,1]);const q=P(0,n*1.62,0);box(G,q[0],y0+hub-2.8,q[2],rot,6.8,.35,.1,WH,[1,1]);box(G,q[0],y0+hub+2.4,q[2],rot,6.8,.35,.1,WH,[1,1]);}
+    bar(G,P(0,-4.6,hub),P(0,4.6,hub),1.1,RD);{const p=P(0,0,0);box(G,p[0],y0-1.5,p[2],rot,34,2.7,17,lin('#a9aaa6'),[1,1]);box(G,p[0],y0+1.2,p[2],rot,14,2.2,9,lin('#d8dad8'),[1,1]);}
+    // the wheel in its own plane (x along it, y up, z the axle)
+    const c2=(a,r,z)=>[Math.cos(a)*r,Math.sin(a)*r,z],SP=lin('#dfe4e6');for(const z of[-1.7,1.7])for(let k=0;k<36;k++){const a=k/36*6.2832,b=(k+1)/36*6.2832;bar(R,c2(a,RR,z),c2(b,RR,z),.3,WH);if(k%2)bar(R,c2(a,RR*.62,z),c2(a+.3491,RR*.62,z),.07,SP);bar(R,c2(a,1.6,z*.7),c2(a+(k%2?.22:-.22),RR,z),.055,SP);}
+    for(let k=0;k<36;k++){const a=k/36*6.2832;bar(R,c2(a,RR,-1.7),c2(a,RR,1.7),.1,WH);}
+    const grp=new THREE.Group();grp.position.set(cx,y0+hub,cz);grp.rotation.y=rot;scene.add(grp);const spin=new THREE.Group();grp.add(spin);
+    const wm=std({vertexColors:true,roughness:.4,metalness:.3,side:THREE.FrontSide,emissive:NT?0x3cff9a:0xffffff,emissiveIntensity:NT?.75:.04}),rm=new THREE.Mesh(toGeo(R),wm);rm.castShadow=true;spin.add(rm);
+    // the cabins: placed round the rim in the shader (their own angle in the colour's place of uv), so they stay upright
+    const CB=GB();for(let k=0;k<NC;k++){const o=CB.p.length/3,a=k/NC;box(CB,0,-2.5,0,0,2,1.15,2.1,RD,[1,1]);box(CB,0,-1.35,0,0,1.9,.85,2,DK,[1,1],false);box(CB,0,-.5,0,0,2.05,.35,2.15,WH,[1,1]);for(let q=o;q<CB.p.length/3;q++){CB.u[q*2]=a;CB.u[q*2+1]=0;}}
+    const uA={value:0},cm=std({vertexColors:true,roughness:.5,side:THREE.FrontSide});cm.onBeforeCompile=sh=>{sh.uniforms.uA=uA;sh.vertexShader='uniform float uA;attribute vec2 cab;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ca=cab.x*6.283185+uA;transformed.xy+=vec2(cos(ca),sin(ca))*23.3;');};cm.customProgramCacheKey=()=>'cabins';
+    const cg=toGeo(CB);cg.setAttribute('cab',cg.attributes.uv);cg.boundingSphere=new THREE.Sphere(new THREE.Vector3(),28);const cb=new THREE.Mesh(cg,cm);grp.add(cb);grp.traverse(o=>{o.userData.noBake=true;});
+    (W.anim=W.anim||[]).push(dt=>{spin.rotation.z+=dt*.02;uA.value=spin.rotation.z;});occMark(cx,cz,rot,50,18);(W.lm=W.lm||[]).push(['wheel',cx,cz,y0+hub]);W.lmk=Object.assign(W.lmk||{},{wheel:(R.i.length+CB.i.length)/3});rm.userData.lmk=cb.userData.lmk='wheel';
+    // the tower: an open black lattice foot, the slab with the numbers, a wider head
+    {const i=wrap(Math.round(190/STEP)),f=frameAt(i,PIT.side*(PIT.wallIn+.62)),x=f.x,z=f.z,y=TR.H[i],r=f.rot;box(G,x,y-1,z,r,4,2.3,1.1,lin('#8f9290'),[1,1]);const c=Math.cos(r),s=Math.sin(r),L=(a,b,h)=>[x+a*c+b*s,y+h,z-a*s+b*c];   // on the pit wall (a along the road, b across)
+      for(const a of[-1.5,1.5])for(const b of[-.5,.5])bar(G,L(a,b,1),L(a,b,9.4),.16,DK);for(let k=0;k<4;k++)for(const b of[-.5,.5])bar(G,L(k%2?-1.5:1.5,b,1+k*2.1),L(k%2?1.5:-1.5,b,3.1+k*2.1),.1,DK);
+      box(G,x,y+9.2,z,r,3.6,18.6,1.5,DK,[1,1]);box(G,x,y+27.8,z,r,4.5,4.6,2.2,DK,[1,1]);box(G,x,y+32.4,z,r,3.8,.5,1.7,lin('#3a4046'),[1,1]);
+      const cv=mkCanvas(64,320),g=cv.getContext('2d');g.fillStyle='#101418';g.fillRect(0,0,64,320);g.font='700 13px "Saira Condensed",Arial,sans-serif';g.textBaseline='middle';for(let k=0;k<20;k++){g.textAlign='right';g.fillStyle='#d9dee2';g.fillText(k+1,25,9+k*15.9);g.fillStyle=k%3?'#f3c430':'#ffe27a';g.fillText(Math.floor(hash2(k,3,41)*88)+2,56,9+k*15.9);}
+      const N2=GB(),U4=[0,0,1,0,1,1,0,1];for(const o of[1,-1]){const e=1.83*o,w=.72*o;face(N2,[L(e,-w,9.6),L(e,w,9.6),L(e,w,27.4),L(e,-w,27.4)],[1,0,0,0,0,1,1,1],WHT);const h=.78*o,v=1.7*o;face(N2,[L(-v,h,9.6),L(v,h,9.6),L(v,h,27.4),L(-v,h,27.4)],U4,WHT);}
+      const nt=texFrom(cv);lmMesh('order',N2,new THREE.MeshBasicMaterial({map:nt,toneMapped:false,side:THREE.DoubleSide}),false);occMark(x,z,r,4,2);(W.lm=W.lm||[]).push(['order',x,z,y+16]);}
+    lmMesh('red',G,std({vertexColors:true,roughness:.6,side:THREE.FrontSide}));},
   shanghai(){
     // the grandstand under the great roof, as long as the real one: two decks with a glazed gallery between them (the frame of the wings: u + = the pit side, v along the lap)
     const S=GB(),C=GB(),L=GB(),K=GB(),E=[-0.2269,-0.9739],D=[-0.9739,0.2269],gy=Math.max(hXZ(15,-8),hXZ(-336,74)),CC=lin('#aeb2b3'),GS=lin('#4d666c'),P=(v,u,y)=>[15.2-u*E[0]+v*D[0],gy+y,-8.2-u*E[1]+v*D[1]],rot=Math.atan2(-D[1],D[0]);
@@ -6362,7 +6387,7 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
   }
   mesh(audience,crowdM[0],false);
   // Tapered observation and timing towers. Keep all panels in the opaque batch.
-  for(const [id,H,R] of [[-4720927490,74,4],[469636517,23,1.6]]){
+  for(const [id,H,R] of [[-4720927490,74,4]]){   // (12-26: Suzuka's: LM1)
     if(!marks[id])continue;
     const [x,z]=marks[id],y=hXZ(x,z);
     if(inCorr(x,z,R+1)||W.nearPit(x,z))continue;
@@ -6877,7 +6902,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
   if(!ML)try{
     W.paddock=paddock();
     const mapped=(id,make)=>{const [x,z,w,d,r]=marks[id];make(x,z,r);W.siteWays.push(id);};
-    if(RID==='suzuka')mapped(184107083,(x,z)=>bigWheel(x,z,26,'box'));
+    if(RID==='suzuka')W.siteWays.push(184107083);   // (12-26: its wheel: LM1)
     else if(RID==='sakhir'){mapped(187123438,desertTower);floods(46);}
     else if(RID==='yas')floods(46);
     else if(RID==='mexico')foroSol();
