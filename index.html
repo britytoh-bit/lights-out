@@ -4079,6 +4079,9 @@ function rasterPoly(poly,x0,z0,cs,nx,nz){const R=new Uint8Array(nx*nz),n=poly.le
     for(let k=0;k+1<xs.length;k+=2){const c0=Math.max(0,Math.ceil((xs[k]-x0)/cs-0.5)),c1=Math.min(nx-1,Math.floor((xs[k+1]-x0)/cs-0.5));for(let c=c0;c<=c1;c++)R[r*nx+c]=1;}}
   return R;}
 let MONL=null;
+// 12-26: the real harbour: the foot of the rock with the palace on it, the south quay, the outer breakwater and the north mole (OpenStreetMap, in the circuit's frame)
+const MON_ROCK=[[-140,352],[-60,346],[10,352],[75,349],[140,345],[215,330],[300,305],[390,290],[470,275],[520,262],[556,272],[563,340],[535,390],[515,445],[445,525],[400,508],[370,540],[305,605],[240,650],[110,642],[80,648],[45,612],[45,575],[0,562],[-60,600],[-100,570],[-145,510],[-185,470],[-190,400]],
+  MON_QUAY=[[[205,340],[205,273],[522,183],[560,275],[470,290],[300,320]],[[524,186],[500,68],[482,70],[478,35],[518,28],[530,90],[575,125],[618,118],[628,128],[850,-143],[873,-128],[648,150],[566,276],[545,276]],[[445,-211],[465,-88],[457,-88],[463,-52],[500,-60],[475,-207]]];
 function monLayout(){
   if(TRK.id!=='monaco')return null;if(MONL&&MONL.P===P)return MONL;
   const L={P},latC=mkLatC();L.latC=latC;
@@ -4099,7 +4102,8 @@ function monLayout(){
   L.quay=line(i=>TR.LN[i]+L.landW[i]);L.sinkL=line(i=>TR.LN[i]+6);
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);z0=Math.min(z0,p[1]);x1=Math.max(x1,p[0]);z1=Math.max(z1,p[1]);}
   const cs=3;x0-=800;z0-=800;x1+=800;z1+=800;const nx=Math.ceil((x1-x0)/cs),nz=Math.ceil((z1-z0)/cs);
-  const QR=rasterPoly(close(L.quay),x0,z0,cs,nx,nz),SR=rasterPoly(close(L.sinkL),x0,z0,cs,nx,nz);
+  const QR=rasterPoly(close(L.quay),x0,z0,cs,nx,nz),DR=[MON_ROCK,...MON_QUAY].map(p=>rasterPoly(p,x0,z0,cs,nx,nz)),SR=rasterPoly(close(L.sinkL),x0,z0,cs,nx,nz);
+  for(const D of DR)for(let k=0;k<D.length;k++)if(D[k])QR[k]=0;
   const at=(R,x,z)=>{const c=Math.max(0,Math.min(nx-1,Math.floor((x-x0)/cs))),r=Math.max(0,Math.min(nz-1,Math.floor((z-z0)/cs)));return R[r*nx+c]===1;};
   L.water=(x,z)=>at(QR,x,z);L.sink=(x,z)=>at(SR,x,z);
   L.deepWater=(x,z)=>at(QR,x,z)&&at(QR,x+7,z)&&at(QR,x-7,z)&&at(QR,x,z+7)&&at(QR,x,z-7);   // at least 7 m out from the quay edge
@@ -5386,6 +5390,22 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     for(let k=0;k<n;k++){const a=pts[k],b=pts[(k+1)%n];face(G,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[0,0,1,0,1,1,0,1],col,[(a[0]+b[0])/2-cx,0,(a[1]+b[1])/2-cz]);}
     if(topCol){const tri=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p[0],p[1])),[]);for(const [ia,ib,ic] of tri)face(G,[[pts[ia][0],y1,pts[ia][1]],[pts[ib][0],y1,pts[ib][1]],[pts[ic][0],y1,pts[ic][1]]],[0,0,1,0,0,1],topCol,[0,1,0]);}};
   const baseAt=(x,z,rot,w,d)=>{let lo=1e9,hi=-1e9;for(const [px,pz] of fpPts(x,z,rot,w,d,w+d)){const h=hXZ(px,pz);lo=Math.min(lo,h);hi=Math.max(hi,h);}return [lo-0.5,hi];};
+  // a curved skin: fn(u,v) -> [x,y,z], nu x nv quads with smooth normals; sg turns it inside out; uvf(u,v) -> texture place
+  const surf=(G,nu,nv,fn,uvf,col,sg)=>{const o=G.p.length/3,e=1e-3,S=sg<0?-1:1;
+    for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=i/nu,v=j/nv,p=fn(u,v),a=fn(u-e,v),b=fn(u+e,v),c=fn(u,Math.max(0,v-e)),d=fn(u,Math.min(1,v+e));_a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);_b.set(d[0]-c[0],d[1]-c[1],d[2]-c[2]);_c.crossVectors(_a,_b).normalize().multiplyScalar(S);
+      G.p.push(p[0],p[1],p[2]);G.n.push(_c.x,_c.y,_c.z);const q=uvf?uvf(u,v):[u,v],k=typeof col==='function'?col(u,v):col;G.u.push(q[0],q[1]);G.c.push(k.r,k.g,k.b);}
+    const w=nu+1;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=o+j*w+i,b=a+1,c=a+w+1,d=a+w;if(S>0)G.i.push(a,b,c,a,c,d);else G.i.push(a,c,b,a,d,c);}};
+  // a straight four-sided member from a to b, r half its width
+  const bar=(G,a,b,r,col)=>{_a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();const s=Math.abs(_a.y)>0.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),n1=new THREE.Vector3().crossVectors(_a,s).normalize(),n2=new THREE.Vector3().crossVectors(_a,n1),R=[n1,n2,n1.clone().negate(),n2.clone().negate()],h=r*Math.SQRT2;
+    for(let k=0;k<4;k++){const p=R[k],q=R[(k+1)%4],P2=(c,n)=>[c[0]+n.x*h,c[1]+n.y*h,c[2]+n.z*h];face(G,[P2(a,p),P2(b,p),P2(b,q),P2(a,q)],[0,0,0,1,1,1,1,0],col,[p.x+q.x,p.y+q.y,p.z+q.z]);}};
+  // upright walls round a plan, with a texture tile of tw x th metres; top colour -> a flat roof
+  const block=(G,pts,y0,y1,col,tw,th,GR,top)=>{const pv=pts.map(p=>new THREE.Vector2(p[0],p[1])),cw=THREE.ShapeUtils.isClockWise(pv)?-1:1;let s=0;for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-3)continue;
+      face(G,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[s/tw,0,(s+L)/tw,0,(s+L)/tw,(y1-y0)/th,s/tw,(y1-y0)/th],col,[(b[1]-a[1])*cw,0,(a[0]-b[0])*cw]);s+=L;}
+    if(top)for(const t of THREE.ShapeUtils.triangulateShape(pv,[]))face(GR||G,t.map(k=>[pts[k][0],y1,pts[k][1]]),[0,0,1,0,0,1],top,[0,1,0]);};
+  const occPoly=(pts,m)=>{let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;for(const [x,z] of pts){a0=Math.min(a0,x);b0=Math.min(b0,z);a1=Math.max(a1,x);b1=Math.max(b1,z);}
+    for(let z=b0;z<=b1;z+=1.5)for(let x=a0;x<=a1;x+=1.5){let q=false;for(let k=0,j=pts.length-1;k<pts.length;j=k++){const [xi,zi]=pts[k],[xj,zj]=pts[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)q=!q;}if(q)occMark(x,z,0,m||1,m||1);}};
+  const lmMesh=(k,G,mat,cast)=>{const m=mesh(G,mat,cast);if(m){(W.lmk=W.lmk||{})[k]=G.i.length/3;m.userData.lmk=k;}return m;};
+  const ring=(cx,cz,r,n,a0)=>{const o=[];for(let k=0;k<n;k++){const a=(a0||0)+k/n*Math.PI*2;o.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r]);}return o;};
   // ===== v12d: the Yas Marina pit exit tunnel - an open trench down from the pit lane, the covered tunnel under turn 1, the trench up
   // on the far side. Concrete retaining walls with a parapet and sponsor boards in the trenches, a lit tunnel, a PIT EXIT portal. The
   // ground is cut away over the open trenches (a mask in its shader). Built at its own heights (not draped over the ground). =====
@@ -5586,7 +5606,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       add(wall(i=>TR.LP[i]+0.3,1.2,TH-0.05,inT),wm2);add(wall(i=>-(TR.LN[i]+0.3),1.2,TH-0.05,inT),wm2);}
      // the hotel on top: segments that follow the curve, set back from the sea-side edge, reaching back over the hill
      {const ign=j=>inRange(j,wrap(T0-30),wrap(T1+30));
-      for(let i=wrap(T0+4);inRange(i,wrap(T0+4),wrap(T1-8));i=wrap(i+11)){const f=frameAt(i,20),w=11*STEP+2,d=48,base=TR.H[i]+TH+PH;
+      for(let i=wrap(T0+4+Math.round(170/STEP));inRange(i,wrap(T0+4),wrap(T1-8));i=wrap(i+11)){const f=frameAt(i,20),w=11*STEP+2,d=48,base=TR.H[i]+TH+PH;
         if(!fpPts(f.x,f.z,f.rot,w,d,4).every(([px,pz])=>{const cx=Math.floor(px/CH),cz=Math.floor(pz/CH);for(let b=cz-2;b<=cz+2;b++)for(let a=cx-2;a<=cx+2;a++){const A=chs.get(cky(a,b));if(!A)continue;for(const j of A){if(ign(j))continue;if(Math.hypot(P[j][0]-px,P[j][1]-pz)<Math.max(TR.LP[j],TR.LN[j])+4)return false;}}return true;}))continue;
         building(f.x,f.z,f.rot,w,d,base,20+((i*7)%3)*2.5,WHITE,1,false,lin('#e8e2d6'));occMark(f.x,f.z,f.rot,w,d);
         const g2=frameAt(i,28),[b0]=baseAt(g2.x,g2.z,g2.rot,w,32);if(b0<base-1)building(g2.x,g2.z,g2.rot,w,32,b0,base-b0,lin('#efe6d4'),0,false);}}   // the lower floors beside the tunnel, down to the ground on the hill side
@@ -5603,33 +5623,76 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
          g.fillStyle='#f5eddc';g.fillRect(x+42,42,44,58);g.fillStyle='#2b3238';g.fillRect(x+48,50,32,46);g.fillStyle='#e0cda5';g.beginPath();g.moveTo(x+38,44);g.lineTo(x+64,28);g.lineTo(x+90,44);g.fill();}   // upper window with a pediment
        g.fillStyle='#d9c396';g.fillRect(0,106,512,10);g.fillStyle='#cfb88b';g.fillRect(0,0,512,14);g.fillStyle='rgba(0,0,0,0.12)';g.fillRect(0,14,512,3);
        for(let x=4;x<512;x+=12){g.fillStyle='#efe3cb';g.fillRect(x,2,6,10);}return texFrom(c,true);})();
-     const facM=new THREE.MeshStandardMaterial({map:cT,vertexColors:true,roughness:0.8}),G=GB(),Gr=GB(),Gd=GB(),cream=lin('#ffffff'),slate=lin('#5d6e68'),verd=lin('#69a594'),gold=lin('#d8b25a');
-     // the casino: on the outside of the right-hander, its front towards the square, a forecourt between
-     let off=TR.LN[ci]+14,f=fr(ci,-off);for(let k=0;k<8&&!fpClear(f.x-Math.sin(f.rot)*12,f.z-Math.cos(f.rot)*12,f.rot,66,26,1);k++){off+=3;f=fr(ci,-off);}
-     const [cb0]=baseAt(f.x-Math.sin(f.rot)*12,f.z-Math.cos(f.rot)*12,f.rot,64,26),c=Math.cos(f.rot),s=Math.sin(f.rot),Q=(lx,lz)=>[f.x+lx*c+lz*s,f.z-lx*s+lz*c];   // local +z = towards the track
-     const bxL=(lx,lz,w,d,y0,h)=>{const [x,z]=Q(lx,lz);box(G,x,y0,z,f.rot,w,h,d,cream,[16,17]);};
-     bxL(0,-12,60,24,cb0,17.5+0.5);bxL(0,1.4,16,2.8,cb0,21);bxL(-26,0.6,8,8,cb0,25);bxL(26,0.6,8,8,cb0,25);
-     {const [x,z]=Q(0,-12),top=cb0+18,W2=30.3,D2=12.3,w2=26.5,d2=8.8,hh=5,cc=Math.cos(f.rot),ss=Math.sin(f.rot),V=(lx,lz,y)=>[x+lx*cc+lz*ss,y,z-lx*ss+lz*cc];   // mansard roof
-      const e=[V(-W2,-D2,top),V(W2,-D2,top),V(W2,D2,top),V(-W2,D2,top)],t2=[V(-w2,-d2,top+hh),V(w2,-d2,top+hh),V(w2,d2,top+hh),V(-w2,d2,top+hh)];
-      for(let k=0;k<4;k++)face(Gr,[e[k],e[(k+1)%4],t2[(k+1)%4],t2[k]],[0,0,1,0,1,1,0,1],slate,[0,1,0]);face(Gr,[t2[0],t2[1],t2[2],t2[3]],[0,0,1,0,1,1,0,1],slate,[0,1,0]);
-      for(let k=-5;k<=5;k++){if(!k)continue;const [dx,dz]=Q(k*4.8,-12+D2-1.2);box(Gr,dx,top+1,dz,f.rot,1.6,2.2,1.4,lin('#efe4cf'),[1,1]);}}   // dormers
-     {const [x,z]=Q(0,1.4),cc=Math.cos(f.rot),ss=Math.sin(f.rot),V=(lx,lz,y)=>[x+lx*cc+lz*ss,y,z-lx*ss+lz*cc],y=cb0+21;   // pediment over the entrance pavilion
-      face(Gr,[V(-8.2,1.45,y),V(8.2,1.45,y),V(0,1.45,y+4.2)],[0,0,1,0,0.5,1],lin('#efe3c9'),[s,0,c]);face(Gr,[V(-8.2,-1.4,y),V(8.2,-1.4,y),V(0,-1.4,y+4.2)],[0,0,1,0,0.5,1],lin('#efe3c9'),[-s,0,-c]);
-      face(Gr,[V(-8.2,-1.4,y),V(-8.2,1.45,y),V(0,1.45,y+4.2),V(0,-1.4,y+4.2)],[0,0,1,0,1,1,0,1],slate,[0,1,0]);face(Gr,[V(8.2,1.45,y),V(8.2,-1.4,y),V(0,-1.4,y+4.2),V(0,1.45,y+4.2)],[0,0,1,0,1,1,0,1],slate,[0,1,0]);}
-     mesh(G,facM);mesh(Gr,std({vertexColors:true,roughness:0.7,metalness:0.1}));
-     // tower domes, the clock and the entrance canopy
-     const cg=new THREE.Group();cg.position.set(f.x,cb0,f.z);cg.rotation.y=f.rot;scene.add(cg);
-     const domeM=new THREE.MeshStandardMaterial({color:0x6aa393,roughness:0.45,metalness:0.35}),goldM=new THREE.MeshStandardMaterial({color:0xd8b25a,roughness:0.35,metalness:0.8}),trimM=new THREE.MeshStandardMaterial({color:0xf1e6cf,roughness:0.7});
-     for(const sx of[-26,26]){const dr=new THREE.Mesh(new THREE.CylinderGeometry(3.7,3.9,2.2,8),trimM);dr.position.set(sx,26.1,0.6);cg.add(dr);
-       const dm=new THREE.Mesh(new THREE.SphereGeometry(3.9,20,10,0,Math.PI*2,0,Math.PI/2),domeM);dm.scale.y=1.35;dm.position.set(sx,27.2,0.6);cg.add(dm);
-       const ln=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.8,1.8,8),trimM);ln.position.set(sx,33.3,0.6);cg.add(ln);const ld=new THREE.Mesh(new THREE.SphereGeometry(0.85,10,6,0,Math.PI*2,0,Math.PI/2),domeM);ld.position.set(sx,34.2,0.6);cg.add(ld);
-       const sp=new THREE.Mesh(new THREE.ConeGeometry(0.12,1.8,6),goldM);sp.position.set(sx,35.8,0.6);cg.add(sp);}
-     {const ck=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,0.3,24),goldM);ck.rotation.x=Math.PI/2;ck.position.set(0,23.2,2.95);cg.add(ck);const cf=new THREE.Mesh(new THREE.CircleGeometry(1.2,24),new THREE.MeshStandardMaterial({color:0xf5f1e6,roughness:0.5}));cf.position.set(0,23.2,3.12);cg.add(cf);
-      const cn=new THREE.Mesh(new THREE.BoxGeometry(11,0.3,4.2),new THREE.MeshStandardMaterial({color:0x2a3034,roughness:0.3,metalness:0.7}));cn.position.set(0,5.4,4.6);cn.rotation.x=-0.12;cg.add(cn);
-      for(const sx of[-5,5]){const pl=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,5.4,6),cn.material);pl.position.set(sx,2.7,6.3);cg.add(pl);}}
-     noBake(cg);occMark(...Q(0,-11),f.rot,66,28);
-     // forecourt paving between the barrier and the casino
-     {const t=paveT.clone();t.needsUpdate=true;t.repeat.set(1/3,1/3);add(ribbon(i=>-(off-0.5),i=>-(TR.LN[i]+0.3),0.035,k=>inRange(k,wrap(ci-16),wrap(ci+16))),std({map:t,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-1}),true);}
+     // 12-26: the casino, the grand hotel across the square, the hotel over the tunnel, the concert hall, the harbour's quays and the rock with the palace,
+     // the cathedral and the sea museum - where they stand (plans from OpenStreetMap, moved back a few metres where the game's road needs the room), shapes from photographs
+     const G=GB(),Gr=GB(),W1=GB(),slate=lin('#5f6f6c'),cream=lin('#fff3da'),TRM=lin('#efe2c6'),OCH=lin('#7f7050'),STN=lin('#b39f7c'),IRON=lin('#22332f'),PUR=lin('#ffffff');
+     const occR=pl=>{const R=rasterPoly(pl,ox0,oz0,OC,onx,onz);for(let k=0;k<R.length;k++)if(R[k])OCC[k]=1;};
+     const rev=(g,x,y,z,pr,n,col,sq)=>{const m=pr.length-1;for(let k=0;k<m;k++){const [r0,h0]=pr[k],[r1,h1]=pr[k+1];surf(g,n,1,(u,v)=>{const a=u*Math.PI*2,r=Math.max(0.05,r0+(r1-r0)*v);return [x+Math.cos(a)*r,y+h0+(h1-h0)*v,z+Math.sin(a)*r*(sq||1)];},null,Array.isArray(col)?col[k%col.length]:col,-1);}};
+     // a plan pulled back wherever it comes nearer the middle of the road than m
+     const clearPlan=(pl,m)=>{const o=[];pl.forEach((a,k)=>{const b=pl[(k+1)%pl.length],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/12));for(let j=0;j<n;j++){let x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;for(let it=0;it<4;it++){let bd=1e9,p=null;for(const q of P){const d=Math.hypot(x-q[0],z-q[1]);if(d<bd){bd=d;p=q;}}if(bd>=m)break;const f=m/Math.max(0.1,bd);x=p[0]+(x-p[0])*f;z=p[1]+(z-p[1])*f;}o.push([x,z]);}});return o;};
+     const inset=(pl,d)=>{const cw=THREE.ShapeUtils.isClockWise(pl.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1,n=pl.length;return pl.map((p,k)=>{const a=pl[(k+n-1)%n],b=pl[(k+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [p[0]-dz/l*cw*d,p[1]+dx/l*cw*d];});};
+     const loft=(g,p0,y0,p1,y1,col)=>{const cw=THREE.ShapeUtils.isClockWise(p0.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1;for(let k=0;k<p0.length;k++){const j=(k+1)%p0.length,a=p0[k],b=p0[j],c=p1[j],d=p1[k];face(g,[[a[0],y0,a[1]],[b[0],y0,b[1]],[c[0],y1,c[1]],[d[0],y1,d[1]]],[0,0,1,0,1,1,0,1],col,[(b[1]-a[1])*cw,0.3,(a[0]-b[0])*cw]);}};
+     const GN=['#34491f','#2b3f1a','#3f5427'].map(lin),nz=(a,b,s)=>hash2(Math.round(a*7),Math.round(b*7),s);
+     const tree=(x,z,r,y)=>{const c=GN[Math.floor(nz(x,z,13)*3)%3];surf(Gr,7,3,(u,v)=>{const a=u*Math.PI*2,q=Math.cos(v*Math.PI/2*0.97);return [x+Math.cos(a)*r*q,y-r*0.3+r*1.35*Math.sin(v*Math.PI/2),z+Math.sin(a)*r*q];},null,c,-1);};
+     // ---- the casino: its entrance front with the two squat domed turrets and the clock towards the square, the opera behind it with its great roof
+     // and two tall belfries on the sea side, the long wing of the gaming rooms along the gardens ----
+     {const E=[0.598,-0.801],Nq=[-0.801,-0.598],O=[553,-432],rot=Math.atan2(0.801,0.598),yb=hXZ(546,-437)-0.2,V=(p,q,y)=>[O[0]+E[0]*p+Nq[0]*q,yb+y,O[1]+E[1]*p+Nq[1]*q];   // p along the front, q out of it towards the square
+      const bx=(g,p,q,w,d,y0,h,col,uv)=>{const v=V(p,q,0);box(g,v[0],yb+y0,v[2],rot,w,h,d,col,uv||[1,1]);},fac=(p,q,w,d,h)=>bx(G,p,q,w,d,-20,20+h,cream,[16,h/(Math.round((20+h)/h)||1)]);
+      const wall=(p,q,w,d,h)=>{const v=V(p,q,0);bx(Gr,p,q,w-0.3,d-0.3,-20,20,STN);box(G,v[0],yb,v[2],rot,w,h,d,cream,[16,h],false);bx(Gr,p,q,w+1.2,d+1.2,h,0.9,TRM);};
+      wall(0,-9,46,18,15);bx(Gr,0,-9.5,44,15.5,15.9,3.4,lin('#8a9270'));for(let k=-4;k<=4;k++)if(Math.abs(k)>2)bx(Gr,k*4.9,-1.4,2,1.6,15.9,3,TRM);
+      wall(0,-0.6,22,4.8,16.6);
+      for(const s of[-1,1]){const c=V(s*8.6,-0.6,0);bx(G,s*8.6,-0.6,6.4,6.4,17.5,4.6,cream,[8,9]);bx(Gr,s*8.6,-0.6,7.2,7.2,22.1,0.7,TRM);rev(Gr,c[0],yb+22.8,c[2],[[3.5,0],[3.6,0.7],[3.3,2.6],[2.3,4.4],[1,5.4],[0.75,6.4],[0.9,6.8],[0.2,8.6],[0,12]],10,[OCH,OCH,lin('#6f6246')]);}
+      bx(Gr,0,0.8,8,1.8,17.5,3.4,TRM);bx(Gr,0,0.9,4.6,1.6,20.9,1.6,TRM);{const n=[Nq[0],0,Nq[1]];for(const [r,q,c] of[[1.9,1.85,lin('#5b8f86')],[1.5,1.9,lin('#f4f1e6')]])for(let k=0;k<14;k++){const a=k/14*6.2832,b=(k+1)/14*6.2832;face(Gr,[V(0,q,19.3),V(Math.cos(a)*r,q,19.3+Math.sin(a)*r),V(Math.cos(b)*r,q,19.3+Math.sin(b)*r)],[0,0,1,0,0,1],c,n);}}
+      bx(Gr,0,4.6,23,5.6,5.6,0.4,IRON);bx(Gr,0,7.5,23,0.4,5.1,1.2,lin('#6d6a45'));for(const p of[-10.5,-3.5,3.5,10.5])bx(Gr,p,6.8,0.3,0.3,0,5.6,IRON);
+      wall(0,-37,46,37,17);surf(Gr,20,6,(u,v)=>{const a=u*Math.PI*2,k=Math.cos(v*Math.PI/2*0.86),e=t=>Math.sign(t)*Math.pow(Math.abs(t),0.75);return V(e(Math.cos(a))*18*k,-36+e(Math.sin(a))*14*k,17.9+10*Math.sin(v*Math.PI/2));},null,(u,v)=>v>0.8?lin('#7e8b7e'):slate,1);
+      {const c=V(0,-36,0);rev(Gr,c[0],yb+27.4,c[2],[[4,0],[4,1.2],[2.6,1.6],[2.6,4],[3,4.3],[1.4,6],[0.3,7.5],[0,10]],10,[slate,lin('#7e9a86')]);}
+      for(const s of[-1,1]){const c=V(s*17.5,-52,0);bx(G,s*17.5,-52,7.4,7.4,17.9,9,cream,[8,9]);bx(Gr,s*17.5,-52,8.4,8.4,26.9,0.8,TRM);rev(Gr,c[0],yb+27.7,c[2],[[3.6,0],[3.6,1],[2.3,1.3],[2.3,6],[3.2,6.3],[3.2,7],[2.2,9],[1.1,10.4],[1.2,13],[0.5,14],[0,18]],8,[TRM,OCH,lin('#5a5048'),TRM,OCH,OCH,OCH,TRM,OCH,OCH]);}
+      wall(76,-23,104,36,12.5);surf(Gr,16,6,(u,v)=>V(30+u*92,-23+13*Math.cos(v*Math.PI),13.4+5.5*Math.sin(v*Math.PI)),null,(u,v)=>Math.floor(u*16.01)%4===0?lin('#8f9b92'):slate,1);
+      {const c=V(72,-16,0);rev(Gr,c[0],yb+13.4,c[2],[[9,0],[9,2.4],[7.6,5.6],[4.4,8],[2,8.8],[2,11],[0,14]],14,[TRM,slate,slate,slate,TRM,OCH]);}wall(122,-23,13,40,15.5);
+      // terraced gardens under the wing, down towards the hairpin
+      for(const [p,q,w,d,h] of[[88,-47,86,13,-5],[96,-58,66,12,-11],[134,-26,12,46,-6]]){bx(Gr,p,q,w,d,-26,26+h,lin('#8f8470'));bx(Gr,p,q,w-1,d-1,h,0.3,GN[2]);for(let k=0;k<w*d/150;k++){const v=V(p+(nz(k,p,3)-0.5)*(w-5),q+(nz(k,q,5)-0.5)*(d-5),0);tree(v[0],v[2],3+nz(k,7,9)*2,yb+h+1);}}
+      occR([V(-24,9,0),V(130,2,0),V(130,-45,0),V(26,-57,0),V(-24,-57,0)].map(v=>[v[0],v[2]]));occR([V(48,-40,0),V(142,-2,0),V(142,-52,0),V(130,-66,0),V(62,-66,0)].map(v=>[v[0],v[2]]));CLR.push([523,-462,30],[505,-478,18],[545,-470,20],[585,-520,24]);   // the square in front stays open
+      {const x=531,z=-472,y=hXZ(x,z);prism(Gr,ring(x,z,11,20),y-3,y+0.5,TRM,GN[2]);prism(Gr,ring(x,z,4.5,16),y,y+1.1,TRM,lin('#3f7d8c'));for(let k=0;k<9;k++)tree(x+Math.cos(k*0.7)*9.4,z+Math.sin(k*0.7)*9.4,1.5+k%3*0.3,y+0.6);}
+      (W.lm=W.lm||[]).push(['casino',O[0],O[1],yb+15]);
+      add(ribbon(i=>TR.LP[i]+0.6,i=>TR.LP[i]+26,0.03,k=>inRange(k,wrap(ci-30),wrap(ci+12))),(()=>{const t=paveT.clone();t.needsUpdate=true;t.repeat.set(1/3,1/3);return std({map:t,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-1});})(),true);}
+     // ---- the grand hotel: a round corner with a domed roof looking down the hill, eight storeys under a mansard ----
+     {const pl=clearPlan([[414,-390],[457,-448],[468,-451],[488,-437],[504,-423],[515,-408],[510,-390],[519,-379],[520,-368],[514,-356],[504,-350],[493,-350],[484,-355],[474,-342]],13.6),y=Math.min(...pl.map(p=>hXZ(p[0],p[1])))-1,t=Math.max(...pl.map(p=>hXZ(p[0],p[1])));
+      block(BG.gf[1],pl,y,t+4.6,lin('#f7ecd8'),7,t+4.6-y);block(BG.up[1],pl,t+4.6,t+27,lin('#fbf0dc'),7,6.4);block(BG.flat,inset(pl,-0.9),t+11,t+11.7,TRM,1,1,BG.flat,TRM);block(BG.flat,inset(pl,-1.1),t+26.6,t+27.8,TRM,1,1,BG.flat,TRM);
+      const p2=inset(pl,0.8),p3=inset(pl,4.6);loft(BG.flat,p2,t+27.8,p3,t+33,slate);for(const q of THREE.ShapeUtils.triangulateShape(p3.map(p=>new THREE.Vector2(...p)),[]))face(BG.flat,q.map(k=>[p3[k][0],t+33,p3[k][1]]),[0,0,1,0,0,1],lin('#a7a59c'),[0,1,0]);
+      let x=0,z=0;for(const q of[[519,-379],[504,-350],[484,-355]]){x+=q[0]/3;z+=q[1]/3;}x-=6;z-=5;rev(Gr,x,t+27.6,z,[[13,0],[13,3],[11.4,7],[7,10],[2.6,11.4],[2.6,14],[0,18]],16,[TRM,slate,slate,slate,TRM,OCH]);occR(inset(pl,-3));}
+     // ---- the hotel over the tunnel: a long low white building of folded fronts, a dark balcony on every floor, pool and gardens on the roof; and the many-sided concert hall below it ----
+     {const top=[[664,-514],[672,-526],[684,-525],[695,-524],[709,-543],[715,-540],[712,-511],[746,-512],[754,-503],[736,-481],[744,-463],[721,-435],[728,-416],[696,-371],[662,-375],[650,-374],[637,-402],[648,-416],[657,-438],[665,-457],[653,-481],[659,-505]],land=[[664,-514],[684,-525],[709,-543],[716,-540],[711,-498],[702,-459],[687,-422],[667,-388],[650,-374],[637,-402],[657,-438],[653,-481]],sea=[[742,-514],[754,-503],[736,-481],[744,-463],[723,-437],[728,-448],[734,-480]];
+      const y0=TR.H[L.t0]+L.TH+L.PH-0.1,y1=y0+21;block(W1,land,2,y0,PUR,8,3.5);block(W1,sea,L.WL-1,y0,PUR,8,3.5);block(W1,top,y0,y1,PUR,8,3.5,Gr,lin('#c9c5b8'));block(Gr,inset(top,-0.7),y0-0.6,y0+0.5,lin('#f3f2ec'),1,1,Gr,lin('#d5d1c4'));block(Gr,inset(top,-0.5),y1-0.3,y1+0.9,lin('#f3f2ec'),1,1,Gr,lin('#d2cec0'));
+      block(W1,[[668,-505],[700,-512],[728,-468],[712,-440],[676,-446],[664,-480]],y1+0.9,y1+4.6,PUR,8,3.7,Gr,lin('#b9b5a8'));prism(Gr,ring(690,-400,15,6),y1+0.9,y1+1.5,lin('#f3f2ec'),lin('#4c6330'));prism(Gr,ring(690,-478,13,6),y1+4.6,y1+5.2,lin('#f3f2ec'),lin('#2f9ec4'));
+      for(const pl of[land,sea,top])occR(inset(pl,-3));
+      const hall=[[666,-287],[674,-287],[686,-306],[708,-336],[698,-361],[684,-365],[668,-352],[660,-318]],yh=9;block(Gr,hall,L.WL-1,yh,lin('#f0dac3'),1,1,Gr,lin('#d8d2c4'));
+      const C6=['#c8452f','#e0a23a','#2c6ca5','#efe3cc','#3f8a86','#b5382c','#d98a3a'].map(lin);[[0,0],[1,0],[0.5,1],[-0.5,1],[-1,0],[-0.5,-1],[0.5,-1]].forEach(([a,b],k)=>prism(Gr,ring(685+a*13.6,-331+b*11.8,7.6,6,Math.PI/6),yh,yh+0.5+k%3*0.3,C6[k],C6[k]));occR(inset(hall,-2));}
+     // ---- the harbour: the south quay with its long hall, the outer breakwater, the north mole ----
+     {const y=L.WL+2.3,QT=lin('#a39d90'),QS=lin('#857f73');for(const pl of MON_QUAY){block(Gr,pl,L.WL-3,y,QS,1,1,Gr,QT);occR(pl);}
+      box(G,285.8,y,296,0.2784,286,8.5,24,lin('#f7e6c6'),[16,8.5],false);box(Gr,285.8,y+8.5,296,0.2784,288,0.8,26,lin('#d9d3c6'),[1,1]);for(let k=0;k<9;k++)box(Gr,285.8+(k-4)*30*0.9615,y+9.3,296-(k-4)*30*0.2748,0.2784,9,1.6,12,lin('#4c6330'),[1,1]);
+      {const [x,z]=[861,-135];rev(Gr,x,y,z,[[3,0],[2.2,10],[3,10.4],[3,11],[1.6,11.2],[1.6,13.6],[0,15.4]],10,[lin('#f2efe6'),lin('#f2efe6'),lin('#b5382c')]);}}
+     // ---- the rock: cliffs with green ledges, the old town on its flat top, the palace at the west end, the cathedral and the museum over the sea ----
+     {const B=MON_ROCK,T2=[[-125,385],[-60,372],[10,378],[75,374],[140,368],[215,352],[300,330],[390,314],[470,300],[515,292],[540,300],[543,338],[518,382],[498,432],[440,505],[402,490],[358,526],[298,586],[236,630],[114,624],[70,622],[62,596],[58,560],[0,546],[-56,580],[-90,555],[-128,500],[-165,460],[-165,405]],yT=x=>L.WL+(x<330?58:58-40*smooth((x-330)/200));
+      const RK=['#7d7260','#6a604f','#8a7e69','#5b5345'].map(lin),GR=[lin('#2c3d1b'),lin('#3b4d24')],tint=(x,y,z)=>{const g=smooth((fbm(x/34,z/34+y/19,64,3,51)-0.46+(y-L.WL<9||y-L.WL>50?0.12:0))/0.09),q=hash2(Math.round(x*3),Math.round(z*3+y),53),r=RK[Math.floor(q*3.99)],e=GR[q>0.5?1:0];return [r.r+(e.r-r.r)*g,r.g+(e.g-r.g)*g,r.b+(e.b-r.b)*g];};
+      B.forEach((a,k)=>{const b=B[(k+1)%B.length],c=T2[k],d=T2[(k+1)%B.length],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/15)),R=5;
+        const at=(j,r)=>{const u=j/n,v=r/R,x0=a[0]+(b[0]-a[0])*u,z0=a[1]+(b[1]-a[1])*u,x1=c[0]+(d[0]-c[0])*u,z1=c[1]+(d[1]-c[1])*u,h=yT(x1),w=Math.pow(v,1.7),e=j===0||j===n?0.15:1,q=r&&r<R?e:0;return [x0+(x1-x0)*w+(nz(x0,r,3)-0.5)*7*q,L.WL-2+(h-L.WL+2)*v+(nz(x0,r,5)-0.5)*5*q,z0+(z1-z0)*w+(nz(z0,r,7)-0.5)*7*q];};
+        for(let j=0;j<n;j++)for(let r=0;r<R;r++){const o=Gr.p.length;face(Gr,[at(j,r),at(j+1,r),at(j+1,r+1),at(j,r+1)],[0,0,1,0,1,1,0,1],RK[0],[a[1]-b[1],0.4,b[0]-a[0]].map(q=>q*(THREE.ShapeUtils.isClockWise(B.map(p=>new THREE.Vector2(...p)))?1:-1)));for(let q=o;q<Gr.p.length;q+=3){const c=tint(Gr.p[q],Gr.p[q+1],Gr.p[q+2]);Gr.c[q]=c[0];Gr.c[q+1]=c[1];Gr.c[q+2]=c[2];}
+          if(r===1||r===2){const h=nz(a[0]+j,b[1]+r,57);if(h<0.17){const p=at(j+0.5,r+0.5);tree(p[0],p[2],3.4+h*14,p[1]);}}}});
+      for(const t of THREE.ShapeUtils.triangulateShape(T2.map(p=>new THREE.Vector2(...p)),[]))face(Gr,t.map(k=>[T2[k][0],yT(T2[k][0]),T2[k][1]]),[0,0,1,0,0,1],lin('#6a6a4c'),[0,1,0]);occR(B);
+      // a crown of leaves: trees along the edge and in the gardens
+      for(let k=0;k<46;k++){const q=k<30?(()=>{const j=k%12,a=T2[j],b=T2[j+1],u=nz(k,2,17);return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u+5+nz(k,5,3)*9];})():[330+nz(k,3,5)*170,335+nz(k,7,5)*130];tree(q[0],q[1],4.5+nz(k,9,3)*3.5,yT(q[0]));}
+      // the old town: ochre and pink houses under tile roofs in rows along its lanes
+      for(let r=0;r<6;r++)for(let k=0;k<11;k++){const x=12+k*27+(r%2)*9,z=398+r*31+Math.sin(x*0.02)*10-(x>200?(x-200)*0.16:0),w=21+nz(k,r,21)*5,d=13+nz(k,r,23)*6;if(x>300-r*14||Math.hypot(x-121,z-537)<46||nz(k,r,25)<0.1||r===5&&x<70)continue;building(x,z,0.12+0.25*(x>200),w,d,yT(x)-1,11+Math.floor(nz(k,r,27)*3)*3,PAST[Math.floor(nz(k,r,29)*PAST.length)],Math.floor(nz(k,r,31)*2),true);}
+      // the palace: battlemented towers round a court, a long front on the parade ground
+      {const y=yT(0)-1,PC=lin('#f0dcb8'),ST2=lin('#d6c3a0'),pal=[[-138,410],[-126,402],[-96,398],[-60,416],[-36,424],[-29,438],[-54,466],[-66,470],[-94,472],[-144,432]],crt=[[-96,416],[-112,435],[-77,460],[-53,437]];block(BG.up[0],pal,y+4,y+17,PC,7,6.4);block(Gr,pal,y-2,y+4.2,ST2,1,1);block(Gr,inset(pal,-0.5),y+17,y+18,TRM,1,1,Gr,lin('#c08a63'));block(Gr,crt,y+18.05,y+18.2,PC,1,1,Gr,lin('#d8cdb6'));
+       for(const [x,z,w,h] of[[-93,392,15,27],[-121,410,11,24],[-48,424,11,25],[-38,436,10,22],[-134,424,12,21],[-64,464,11,23]]){box(Gr,x,y-2,z,0.52,w,h+2,w,ST2,[1,1]);box(Gr,x,y+h,z,0.52,w+1.4,1.4,w+1.4,PC,[1,1]);for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(!(i%3&&j%3)){const a=(i-1.5)*(w-0.6)/3,b=(j-1.5)*(w-0.6)/3,c=Math.cos(0.52),s=Math.sin(0.52);box(Gr,x+a*c+b*s,y+h+1.4,z-a*s+b*c,0.52,w*0.17,1.7,w*0.17,PC,[1,1]);}for(const q of[0.45,0.72])box(Gr,x,y+h*q,z,0.52,w+0.15,2.6,1.4,lin('#4a4036'),[1,1]);}
+       block(BG.up[0],[[-104,478],[-76,482],[-96,508],[-106,502]],y-1,y+13,PC,7,6.4,Gr,lin('#c08a63'));}
+      // the cathedral, white, with its crossing tower; the museum, a white front high over the sea
+      {const y=yT(0)-1,CC=lin('#ebe7dc');box(BG.up[1],121,y,540,0.15,22,18,72,CC,[7,6.4]);box(BG.up[1],121,y,524,0.15,44,17,16,CC,[7,6.4]);box(Gr,121,y+18,540,0.15,20,2.5,70,lin('#b9b5a9'),[1,1]);box(Gr,119,y+17,524,0.15,14,14,14,CC,[1,1]);rev(Gr,119,y+31,524,[[8,0],[5,3.4],[0,7]],8,lin('#aaa79c'));for(const s of[-1,1])box(Gr,126+s*8.5,y,577,0.15,6,25,6,CC,[1,1]);
+       const M=(p,q)=>[342.6+p*Math.cos(-2.48)+q*Math.sin(-2.48),507.6-p*Math.sin(-2.48)+q*Math.cos(-2.48)],ym=yT(342)-14,MC=lin('#f2eee2');for(const [p,w,d,h] of[[0,30,30,38],[-32,38,24,32],[32,38,24,32]]){const [x,z]=M(p,0);box(G,x,ym,z,-2.48,w,h,d,MC,[16,16]);box(Gr,x,ym+h,z,-2.48,w+1.6,1.8,d+1.6,MC,[1,1]);}}
+      W.lm.push(['palace',-70,410,L.WL+58],['harbour',330,120,3]);}
+     const bT=(()=>{const c=mkCanvas(256,112),g=c.getContext('2d');g.fillStyle='#f1f0ea';g.fillRect(0,0,256,112);const gr=g.createLinearGradient(0,26,0,92);gr.addColorStop(0,'#1f2a31');gr.addColorStop(1,'#4b5d67');g.fillStyle=gr;g.fillRect(0,26,256,64);for(let k=0;k<4;k++){g.fillStyle='#e9e7df';g.fillRect(k*64,20,6,72);g.fillStyle=['#8fa3ab','#cfc7b2','#6f858f','#b9ad97'][k];g.fillRect(k*64+12,44,18,46);g.fillStyle='rgba(20,30,36,.8)';g.fillRect(k*64+36,40,20,50);}g.fillStyle='rgba(225,232,234,.55)';g.fillRect(0,72,256,18);return texFrom(c,true);})();
+     lmMesh('casino',G,nightWin(new THREE.MeshStandardMaterial({map:cT,vertexColors:true,roughness:0.8}),[4,1],0.45,[0.3,0.72,0.08,0.86]));lmMesh('bands',W1,nightWin(new THREE.MeshStandardMaterial({map:bT,vertexColors:true,roughness:0.55}),[4,1],0.4,[0.12,0.88,0.2,0.72]));lmMesh('rock',Gr,std({vertexColors:true,roughness:0.85,metalness:0.05,side:THREE.FrontSide}),false);
      for(const k of[-12,-4,4,12]){const q=fr(wrap(ci+k),-(TR.LN[wrap(ci+k)]+3));W.palmSpots.push([q.x,q.z,10+rnd()*3]);}
      // the garden inside the corner: a lawn, flower beds, a fountain and palms
      {const gi0=wrap(ci-15),gi1=wrap(ci+15),inG=k=>inRange(k,gi0,gi1)&&inRange(wrap(k+1),gi0,gi1),lawnM=std({color:0x5f8a3e,roughness:1,polygonOffset:true,polygonOffsetFactor:-1});
@@ -5643,10 +5706,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const jet=new THREE.Mesh(new THREE.ConeGeometry(0.9,2.4,14,1,true),new THREE.MeshStandardMaterial({color:0xdff3fb,roughness:0.1,transparent:true,opacity:0.45,depthWrite:false,side:THREE.DoubleSide}));jet.position.y=3.9;jet.rotation.x=Math.PI;fg.add(jet);
       noBake(fg);
       for(const [k,o] of [[-12,0.3],[-6,0.8],[6,0.8],[12,0.3],[0,0.15],[-9,0.55],[9,0.55]]){const i=wrap(ci+k),q=fr(i,TR.LP[i]+2.2+(gw-2.2)*o);W.palmSpots.push([q.x,q.z,9+rnd()*4]);}}
-     // the grand hotel on the inside of Massenet (three wings following the bend) and a café terrace after the corner
-     for(const k of[-11,0,11]){const i=wrap(L.mas+k),q=fr(i,-(TR.LN[i]+3+11));if(!siteOK(q.x,q.z,q.rot,23,22,2))continue;const [b0,hi]=baseAt(q.x,q.z,q.rot,23,22);
-       building(q.x,q.z,q.rot,23,22,b0,hi-b0+4.4+6*3.2,lin('#f4efe4'),1,false,lin('#efe7d9'));occMark(q.x,q.z,q.rot,23,22);
-       const r=box;r(BG.flat,q.x,b0+(hi-b0)+4.4+6*3.2,q.z,q.rot,21,3,20,slate,[1,1]);}
+     // a café terrace after the corner
      {const i=wrap(ci+26),q=fr(i,TR.LP[i]+6+7);if(siteOK(q.x,q.z,q.rot,30,14,2)){const [b0,hi]=baseAt(q.x,q.z,q.rot,30,14);building(q.x,q.z,q.rot,30,14,b0,hi-b0+4.4+1*3.2+0.8,lin('#f2ead8'),0,false,lin('#ffffff'));occMark(q.x,q.z,q.rot,30,14);
        const ug=new THREE.Group(),poleG=new THREE.CylinderGeometry(0.05,0.05,2.5,6),umbG=new THREE.ConeGeometry(1.6,0.7,10),umM=new THREE.MeshStandardMaterial({color:0xefe8da,roughness:0.8}),tb=new THREE.CylinderGeometry(0.45,0.45,0.75,10),tM=new THREE.MeshStandardMaterial({color:0x3a3a3a,roughness:0.5});
        for(let k=-10;k<=10;k+=4){const j=wrap(i+Math.round(k/2)),u=fr(j,TR.LP[j]+3.6),y=hXZ(u.x,u.z);const pl=new THREE.Mesh(poleG,tM);pl.position.set(u.x,y+1.25,u.z);ug.add(pl);const um=new THREE.Mesh(umbG,umM);um.position.set(u.x,y+2.6,u.z);ug.add(um);const t=new THREE.Mesh(tb,tM);t.position.set(u.x+0.9,y+0.37,u.z);ug.add(t);}
@@ -5755,22 +5815,6 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // ===== 12-26: the buildings these circuits are known by, where they stand (plans from OpenStreetMap moved into the circuit's frame,
   // heights from its tags or worked out from photographs; shapes only, no names or logos). They come before the streets are filled in, so
   // nothing else is built through them. =====
-  // a curved skin: fn(u,v) -> [x,y,z], nu x nv quads with smooth normals; sg turns it inside out; uvf(u,v) -> texture place
-  const surf=(G,nu,nv,fn,uvf,col,sg)=>{const o=G.p.length/3,e=1e-3,S=sg<0?-1:1;
-    for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=i/nu,v=j/nv,p=fn(u,v),a=fn(u-e,v),b=fn(u+e,v),c=fn(u,Math.max(0,v-e)),d=fn(u,Math.min(1,v+e));_a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);_b.set(d[0]-c[0],d[1]-c[1],d[2]-c[2]);_c.crossVectors(_a,_b).normalize().multiplyScalar(S);
-      G.p.push(p[0],p[1],p[2]);G.n.push(_c.x,_c.y,_c.z);const q=uvf?uvf(u,v):[u,v],k=typeof col==='function'?col(u,v):col;G.u.push(q[0],q[1]);G.c.push(k.r,k.g,k.b);}
-    const w=nu+1;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=o+j*w+i,b=a+1,c=a+w+1,d=a+w;if(S>0)G.i.push(a,b,c,a,c,d);else G.i.push(a,c,b,a,d,c);}};
-  // a straight four-sided member from a to b, r half its width
-  const bar=(G,a,b,r,col)=>{_a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();const s=Math.abs(_a.y)>0.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),n1=new THREE.Vector3().crossVectors(_a,s).normalize(),n2=new THREE.Vector3().crossVectors(_a,n1),R=[n1,n2,n1.clone().negate(),n2.clone().negate()],h=r*Math.SQRT2;
-    for(let k=0;k<4;k++){const p=R[k],q=R[(k+1)%4],P2=(c,n)=>[c[0]+n.x*h,c[1]+n.y*h,c[2]+n.z*h];face(G,[P2(a,p),P2(b,p),P2(b,q),P2(a,q)],[0,0,0,1,1,1,1,0],col,[p.x+q.x,p.y+q.y,p.z+q.z]);}};
-  // upright walls round a plan, with a texture tile of tw x th metres; top colour -> a flat roof
-  const block=(G,pts,y0,y1,col,tw,th,GR,top)=>{const pv=pts.map(p=>new THREE.Vector2(p[0],p[1])),cw=THREE.ShapeUtils.isClockWise(pv)?-1:1;let s=0;for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-3)continue;
-      face(G,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[s/tw,0,(s+L)/tw,0,(s+L)/tw,(y1-y0)/th,s/tw,(y1-y0)/th],col,[(b[1]-a[1])*cw,0,(a[0]-b[0])*cw]);s+=L;}
-    if(top)for(const t of THREE.ShapeUtils.triangulateShape(pv,[]))face(GR||G,t.map(k=>[pts[k][0],y1,pts[k][1]]),[0,0,1,0,0,1],top,[0,1,0]);};
-  const occPoly=(pts,m)=>{let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;for(const [x,z] of pts){a0=Math.min(a0,x);b0=Math.min(b0,z);a1=Math.max(a1,x);b1=Math.max(b1,z);}
-    for(let z=b0;z<=b1;z+=1.5)for(let x=a0;x<=a1;x+=1.5){let q=false;for(let k=0,j=pts.length-1;k<pts.length;j=k++){const [xi,zi]=pts[k],[xj,zj]=pts[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)q=!q;}if(q)occMark(x,z,0,m||1,m||1);}};
-  const lmMesh=(k,G,mat,cast)=>{const m=mesh(G,mat,cast);if(m){(W.lmk=W.lmk||{})[k]=G.i.length/3;m.userData.lmk=k;}return m;};
-  const ring=(cx,cz,r,n,a0)=>{const o=[];for(let k=0;k<n;k++){const a=(a0||0)+k/n*Math.PI*2;o.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r]);}return o;};
   // -- the water of a mapped shore and the paved quay round it --
   const lakeWorld=()=>{const L=LK.L,G=MB.flat,QC=lin('#cfc9bd'),QW=lin('#a9a499'),pts=L.map(p=>new THREE.Vector2(p[0],p[1])),cw=THREE.ShapeUtils.isClockWise(pts)?-1:1,pos=[],idx=[];
     for(const [x,z] of L)pos.push(x,LK.WL,z);for(const t of THREE.ShapeUtils.triangulateShape(pts,[]))idx.push(t[0],t[2],t[1]);
