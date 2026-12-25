@@ -6129,7 +6129,36 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     {const A=[0,256],B=[128,256],C=[64,0],m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],ab=m(A,B),bc=m(B,C),ca=m(C,A);for(const [p,q] of[[A,B],[B,C],[C,A]])L(p,q,17);
       sg.strokeStyle='#aeb8bc';const o=p=>[p[0]+128,p[1]],c=[64,171];for(const p of[ab,bc,ca])L(o(p),o(c),7);for(const [p,q] of[[A,B],[B,C],[C,A]])L(o(p),o(q),6);}
     const st=texFrom(sc);lmMesh('sphere',S,std({map:st,alphaTest:0.3,vertexColors:true,roughness:0.6,metalness:0.05,emissiveMap:st,emissive:NT?0x9fc4ff:0xffffff,emissiveIntensity:NT?0.5:SS?0.15:0.32}),false);
-    lmMesh('white',G,std({vertexColors:true,roughness:0.75,side:THREE.FrontSide}));lmMesh('flats',H,std({vertexColors:true,roughness:0.9,side:THREE.FrontSide}),false);lmMesh('gold',C,std({vertexColors:true,roughness:0.12,metalness:0.7,side:THREE.FrontSide,emissive:0xffb040,emissiveIntensity:NT?0.35:SS?0.2:0}));lmMesh('fins',FI,std({vertexColors:true,color:NT?0x6a4a22:0xffffff,roughness:0.6,emissive:0xffa020,emissiveIntensity:NT?0.85:SS?0.25:0}));}
+    lmMesh('white',G,std({vertexColors:true,roughness:0.75,side:THREE.FrontSide}));lmMesh('flats',H,std({vertexColors:true,roughness:0.9,side:THREE.FrontSide}),false);lmMesh('gold',C,std({vertexColors:true,roughness:0.12,metalness:0.7,side:THREE.FrontSide,emissive:0xffb040,emissiveIntensity:NT?0.35:SS?0.2:0}));lmMesh('fins',FI,std({vertexColors:true,color:NT?0x6a4a22:0xffffff,roughness:0.6,emissive:0xffa020,emissiveIntensity:NT?0.85:SS?0.25:0}));},
+  austin(){
+    // the observation tower (76.5 m): a white steel stair tower round its lift shaft, a deck thrown out at the front near the top, and behind it a veil of red tubes that
+    // bends over the deck as a canopy and at the foot sweeps out as the roof of the open-air stage; and the rows of seats in front of the stage
+    const G=GB(),V=GB(),tx=103,tz=-328,ty=hXZ(tx,tz)-0.4,D=[-0.6,-0.8],S=[0.8,-0.6],W3=(s,d,y)=>[tx+S[0]*s+D[0]*d,ty+y,tz+S[1]*s+D[1]*d],rot=Math.atan2(0.6,0.8);   // d: towards the stage
+    const WC=lin('#e9ebec'),GY=lin('#9aa0a5'),RD=lin('#c3261c'),DK=lin('#23272b'),bx=(s,d,w,l,y0,h,c)=>{const p=W3(s,d,0);box(G,p[0],ty+y0,p[2],rot,w,h,l,c,[1,1]);};
+    bx(0,0,3.4,3,0,70,lin('#c9cdd0'));for(const s of[-4.4,4.4])for(const d of[-3.2,3.2])bar(G,W3(s,d,0),W3(s,d,69),0.32,WC);
+    for(let k=0;k<22;k++){const y=1.5+k*3.1,q=k%2?1:-1;for(const d of[-3.2,3.2]){const e=q*(d>0?1:-1),n=[D[0]*d,0,D[1]*d],P2=(s,h)=>W3(s,d*1.02,h);
+        for(const o of[1,-1])face(G,[P2(-4.4*e,y),P2(4.4*e,y+3.1),P2(4.4*e,y+4.3),P2(-4.4*e,y+1.2)],[0,0,1,0,1,1,0,1],o>0?WC:GY,n.map(v=>v*o));}
+      for(const s of[-4.4,4.4])bar(G,W3(s,-3.2,y+(s>0===q>0?3.1:0)),W3(s,3.2,y+(s>0===q>0?3.1:0)),0.3,WC);}
+    // the deck: a tray with a rounded belly, further out at the front (away from the stage), glass rails
+    {const pl=(k,f)=>[[-6.4*k,5],[-6.4*k,-5],[-4*k,-9.5*f],[4*k,-9.5*f],[6.4*k,-5],[6.4*k,5]].map(([s,d])=>{const p=W3(s,d,0);return [p[0],p[2]];});
+      const lo=pl(0.7,0.55),hi=pl(1,1);lo.forEach((a,k)=>{const j=(k+1)%6,b=lo[j],c=hi[j],d=hi[k],m=[(c[0]+d[0])/2-tx,-6,(c[1]+d[1])/2-tz];face(G,[[a[0],ty+66,a[1]],[b[0],ty+66,b[1]],[c[0],ty+69.4,c[1]],[d[0],ty+69.4,d[1]]],[0,0,1,0,1,1,0,1],WC,m);});
+      block(G,hi,ty+69.4,ty+70.1,GY,1,1,G,lin('#7b8186'));block(G,hi,ty+70.1,ty+71.3,lin('#a9c3cc'),1,1);block(G,pl(0.55,0.5),ty+70.1,ty+73.5,DK,1,1,G,DK);}
+    // the veil: 19 red tubes from the canopy's front edge, over the deck, down the back, out over the stage
+    const path=[[-12.5,75.2],[-7,76.6],[-1,76.3],[3.6,74],[5.6,69],[6,55],[6.6,38],[8,24],[11,17],[16.5,13.6],[26,12.6],[40,13.6],[56,15.8]],fan=[0.8,1,1,1,1,1,1.05,1.25,1.6,2.2,3,3.7,4.2];
+    for(let k=0;k<19;k++){const w=(k-9)*0.62;for(let i=0;i+1<path.length;i++)bar(V,W3(w*fan[i],path[i][0],path[i][1]),W3(w*fan[i+1],path[i+1][0],path[i+1][1]),i<8?0.115:0.17,RD);}
+    for(const [i,y] of[[1,0.5],[5,0],[6,0],[7,0]]){const w=5.8*fan[i];bar(V,W3(-w,path[i][0]-0.3,path[i][1]-y),W3(w,path[i][0]-0.3,path[i][1]-y),0.2,RD);}
+    for(let k=0;k<5;k++)bar(G,W3(0,3.2,20+k*11),W3(0,6.4,21+k*11),0.2,WC);
+    // the stage under it: V-shaped white columns, a dark back wall, the deck
+    for(const s of[-19,-11,11,19])for(const [d,t] of[[30,-4],[46,-3]]){const f=W3(s,d,0),b=hXZ(f[0],f[2])-ty-0.5;for(const o of[-2.6,2.6])bar(G,W3(s,d,b),W3(s+o,d+t,13.4),0.28,WC);}
+    {const c=W3(0,42,0),b=Math.max(hXZ(c[0],c[2]),hXZ(...[W3(-18,50,0)].map(p=>p[0]),W3(-18,50,0)[2]))-ty;bx(0,42,40,20,b-3,4.4,DK);bx(0,31,42,2,b,12.2-b,lin('#30353a'));for(const s of[-17,17])bx(s,50,6,4,b+1.4,7,lin('#1a1d20'));for(let i=-2;i<=2;i++)bx(i*8,51.5,5,0.6,12.6,0.8,lin('#dfe4e6'));
+      // seats: fourteen arcs of rows rising away from the stage
+      const o=W3(0,44,0),A0=Math.atan2(D[1],D[0]),SC=['#7d1812','#8a1d16'].map(lin),LW=lin('#46602c'),yb=Math.max(...[60,85,110].map(r=>hXZ(o[0]+Math.cos(A0)*r,o[2]+Math.sin(A0)*r)));
+      for(let r=0;r<13;r++){const R0=30+r*4,R1=R0+3.9,y=yb+0.4+r*0.72;for(let k=0;k<14;k++){if(k===4||k===9)continue;const a=A0-0.78+k/14*1.56,b=a+1.56/14,Q=(R,t,h)=>[o[0]+Math.cos(t)*R,h,o[2]+Math.sin(t)*R],n=[-Math.cos((a+b)/2),0,-Math.sin((a+b)/2)];
+          face(G,[Q(R0,a,y),Q(R0,b,y),Q(R1,b,y),Q(R1,a,y)],[0,0,1,0,1,1,0,1],r>8?LW:r===4?GY:SC[r%2],[0,1,0]);face(G,[Q(R0,a,y-(r?0.75:3)),Q(R0,b,y-(r?0.75:3)),Q(R0,b,y),Q(R0,a,y)],[0,0,1,0,1,1,0,1],GY,n);if(r===12)face(G,[Q(R1,a,y-12),Q(R1,b,y-12),Q(R1,b,y),Q(R1,a,y)],[0,0,1,0,1,1,0,1],GY,n.map(v=>-v));}}
+      for(const [d,m] of[[0,16],[20,24],[42,46]]){const p=W3(0,d,0);occMark(p[0],p[2],rot,m,24);}occPoly([[-0.8,28],[0.8,28],[0.8,84],[0.4,86],[0,87],[-0.4,86],[-0.8,84]].map(([t,R])=>[o[0]+Math.cos(A0+t)*R,o[2]+Math.sin(A0+t)*R]),2);}
+    // lit red and blue at night
+    lmMesh('steel',G,std({vertexColors:true,roughness:0.55,metalness:0.2,side:THREE.FrontSide,emissive:NT?0x4a5cff:0xffffff,emissiveIntensity:NT?0.07:0}));lmMesh('veil',V,std({vertexColors:true,roughness:0.42,metalness:0.3,side:THREE.FrontSide,emissive:0xd81206,emissiveIntensity:NT?0.55:SS?0.15:0}));
+    (W.lm=W.lm||[]).push(['tower',tx,tz,ty+45]);}
   };
   if(LM1[RID]&&!ML)try{LM1[RID]();}catch(e){console.error('landmarks 1',e);}
   W.siteWays=[];W.mappedStands=[];
@@ -6455,13 +6484,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     mergeStaticParts(ring);   // the ring turns as one piece: rims, spokes, hub and cabins ~33 draw calls -> 2-7
     for(const dz of[-4.5,4.5])for(const sx of[-1,1]){const L=Math.hypot(R*0.55,hub),leg=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.9,L,8),wm);leg.position.set(sx*R*0.275,hub/2,dz);leg.rotation.z=sx*Math.atan2(R*0.55,hub);g.add(leg);}
     g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});(W.anim=W.anim||[]).push(dt=>{ring.rotation.z+=dt*0.035;});occMark(x,z,g.rotation.y,R*2+6,14);(W.lm=W.lm||[]).push(['wheel',x,z,hub]);return g;};
-  // -- an observation tower with a canopy of red steel tendons fanning out to the ground (Austin) --
-  const obsTower=(x,z,H)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);const wm=new THREE.MeshStandardMaterial({color:0xf2f3f4,roughness:0.5,metalness:0.2}),rm=new THREE.MeshStandardMaterial({color:0xd8261c,roughness:0.45,metalness:0.3});
-    const core=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.8,H,16),wm);core.position.y=H/2;g.add(core);const deck=new THREE.Mesh(new THREE.CylinderGeometry(7,6,3.2,24),new THREE.MeshStandardMaterial({color:0x2c3b48,roughness:0.1,metalness:0.6}));deck.position.y=H-3;g.add(deck);
-    const cap=new THREE.Mesh(new THREE.CylinderGeometry(7.4,7.4,0.6,24),wm);cap.position.y=H-1.1;g.add(cap);const tg=[];
-    for(let k=0;k<18;k++){const a=k/18*Math.PI*2,bx=Math.cos(a)*24,bz=Math.sin(a)*24,tx=Math.cos(a)*6.5,tz=Math.sin(a)*6.5,L=Math.hypot(bx-tx,H-1,bz-tz),c=new THREE.CylinderGeometry(0.22,0.22,L,5);
-      c.translate(0,L/2,0);const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(tx-bx,H-1,tz-bz).normalize());c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));c.translate(bx,0,bz);tg.push(c);}
-    g.add(new THREE.Mesh(mergeGeos(tg),rm));g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});occMark(x,z,0,52,52);(W.lm=W.lm||[]).push(['tower',x,z,H*0.6]);return g;};
   // -- floodlight towers for the night races --
   const floods=(every)=>{const G=GB(),H2=GB(),pc=lin('#8b9096'),hc=lin('#ffffff');for(let i=0;i<N;i+=every)for(const sd of[1,-1]){if(PZ(i,sd)||inTun(i))continue;
       const lim=sd>0?TR.LP[i]:TR.LN[i],f=frameAt(i,sd*(lim+4));if(inCorr(f.x,f.z,1.5)||occAt(f.x,f.z)||(W.inWater&&W.inWater(f.x,f.z)))continue;const y0=hXZ(f.x,f.z)-0.3,nx=-T[i][1]*sd,nz=T[i][0]*sd;
@@ -6792,7 +6814,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     W.paddock=paddock();
     const mapped=(id,make)=>{const [x,z,w,d,r]=marks[id];make(x,z,r);W.siteWays.push(id);};
     if(RID==='suzuka')mapped(184107083,(x,z)=>bigWheel(x,z,26,'box'));
-    else if(RID==='austin')mapped(-7911006730,(x,z)=>obsTower(x,z,76));
     else if(RID==='sakhir'){mapped(187123438,desertTower);floods(46);}
     else if(RID==='yas')floods(46);
     else if(RID==='miami')mapped(171419981,(x,z,r)=>bigStadium(x,z,r,113));
