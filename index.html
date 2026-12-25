@@ -4165,6 +4165,11 @@ const SITE_MARKS={"melbourne":{},"shanghai":{},"suzuka":{"184107083":[13.1,-118.
 // The real shore beside the lap (Yas: the marina, Singapore: the bay and its channel, Baku: the seafront): outlines from OpenStreetMap in the circuit's frame.
 // The ground drops under them, the water and a paved quay are drawn on top (lakeWorld).
 const LAKE={
+"montreal":[[[-475,-2081],[-430,-1347],[-585,-704],[-567,-378],[-420,-20],[-274,158],[-122,304],[60,398],[251,462],[420,1300],[-1400,1300],[-1462,891],[-1582,139],[-1569,-889],[-1500,-2100],[-1220,-2135],[-1240,-1568],[-1138,-1120],[-935,-749],[-852,-723],[-786,-758],[-736,-915],[-562,-1693],[-650,-2100]],
+ [[55,-20],[-299,-1696],[-318,-1760],[-343,-1914],[-238,-1936],[191,92],[211,195],[106,216]],
+ [[-232,-579],[-209,-584],[-117,-575],[-114,-563],[-107,-344],[-78,-217],[-77,-173],[-95,-148],[-101,-124],[-85,-92],[-100,-17],[-78,44],[-82,111],[-91,135],[-112,149],[-139,152],[-161,139],[-181,83],[-213,43],[-213,-19],[-232,-43],[-260,-52],[-257,-96],[-274,-204],[-296,-247],[-344,-285],[-337,-326],[-290,-326],[-270,-338],[-252,-464],[-318,-467],[-316,-569],[-299,-570],[-299,-549],[-294,-503],[-234,-500]],
+ [[-485,-577],[-472,-750],[-443,-905],[-372,-1161],[-350,-1280],[-325,-1285],[-270,-1273],[-234,-1189],[-234,-1144],[-293,-937],[-286,-916],[-303,-892],[-310,-870],[-336,-728],[-344,-586],[-361,-593],[-357,-734],[-326,-877],[-314,-893],[-327,-924],[-308,-945],[-244,-1180],[-273,-1251],[-331,-1262],[-337,-1256],[-360,-1140],[-412,-943],[-429,-895],[-433,-866],[-401,-854],[-404,-829],[-444,-827],[-466,-592]],
+ [[-238,-2116],[-67,-1356],[123,-459],[139,-456],[270,151],[372,499],[430,760],[620,760],[555,279],[481,72],[440,-116],[406,-233],[181,-688],[-150,-2200]]],
 "yas":[[405,474],[413,530],[315,544],[287,545],[244,541],[179,500],[149,474],[144,462],[132,378],[261,361],[256,322],[234,178],[200,183],[69,202],[54,89],[131,78],[132,94],[154,90],[253,76],[250,61],[329,50],[336,107],[345,173],[403,164],[424,161],[433,220],[471,266],[484,358],[499,459]],
 "singapore":[[-1095,264],[-1060,246],[-960,242],[-860,234],[-790,207],[-735,181],[-712,198],[-703,231],[-609,230],[-515,269],[-500,331],[-468,340],[-440,264],[-330,264],[-230,262],[-111,265],[-20,268],[60,245],[130,190],[170,60],[190,-250],[1500,-400],[1500,1300],[900,1000],[300,740],[0,620],[-200,535],[-310,492],[-360,457],[-417,432],[-480,441],[-515,452],[-545,450],[-576,458],[-601,485],[-622,530],[-628,600],[-632,700],[-655,790],[-692,870],[-745,945],[-810,1012],[-870,1062],[-960,1100],[-1130,1070],[-1180,900],[-1206,735],[-1195,690],[-1158,655],[-1128,580],[-1098,490],[-1074,446],[-1080,420],[-1108,402],[-1130,392],[-1124,292]],
 "baku":[[-1221,1995],[-1216,1994],[-1200,1937],[-1205,1926],[-1365,1895],[-1319,1648],[-1198,1666],[-1163,1683],[-1135,1493],[-1271,1456],[-1240,1110],[-1229,1055],[-1194,982],[-1157,928],[-1099,848],[-1057,798],[-996,731],[-930,667],[-881,625],[-823,579],[-766,537],[-706,499],[-629,464],[-554,421],[-490,396],[-410,366],[-280,318],[-253,336],[-199,316],[-64,259],[5,229],[54,204],[115,173],[155,181],[210,168],[247,132],[261,88],[294,75],[361,82],[389,69],[440,69],[447,116],[478,139],[608,185],[663,174],[649,212],[840,286],[3400,700],[3400,3900],[-1100,3900]]
@@ -4172,12 +4177,15 @@ const LAKE={
 // near(x,z): metres to the shore, below 0 on the water
 let LAKEC=null;
 function lakeOf(){const L=LAKE[TRK.id];if(!L)return null;if(LAKEC&&LAKEC.P===P)return LAKEC;
-  let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of L){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-  const near=(x,z)=>{if(x<x0-60||x>x1+60||z<z0-60||z>z1+60)return 60;let b=1e18,q=false;
+  const shore=L=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z] of L){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  return (x,z)=>{if(x<x0-60||x>x1+60||z<z0-60||z>z1+60)return 60;let b=1e18,q=false;
     for(let k=0,j=L.length-1;k<L.length;j=k++){const [ax,az]=L[j],[bx,bz]=L[k],ex=bx-ax,ez=bz-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez))),dx=ax+ex*t-x,dz=az+ez*t-z;b=Math.min(b,dx*dx+dz*dz);
       if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)q=!q;}
-    return Math.min(60,Math.sqrt(b))*(q?-1:1);};
-  return LAKEC={P,L,near,WL:0};}
+    return Math.min(60,Math.sqrt(b))*(q?-1:1);};};
+  const RG=L[0][0].length?L:[L],D=RG.map(shore),near=D.length<2?D[0]:(x,z)=>{let b=60;for(const d of D)b=Math.min(b,d(x,z));return b;};   // (Montreal: several waters)
+  // Montreal's walls stand up to 32 m from the middle of the road: the ground inside them, and one step of the ground mesh beyond, keeps its height
+  const keep=TRK.id==='montreal'?(x,z)=>{let b=1e18,j=0;for(let i=0;i<N;i+=3){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<b){b=d;j=i;}}return Math.sqrt(b)<(-T[j][1]*(x-P[j][0])+T[j][0]*(z-P[j][1])>0?TR.LP[j]:TR.LN[j])+17;}:()=>false;
+  return LAKEC={P,RG,near,keep,WL:0};}
 const SURVEY=SITE_SURVEY[TRK.id]||[];
 const VENUE={
  melbourne:['#167a68','tent','lake',1,0.35,.22],
@@ -4279,7 +4287,7 @@ function buildHeights(renderer){
   const LK=ML?null:lakeOf();
   if(LK){let lo=1e9;for(let i=0;i<N;i+=4)if(LK.near(P[i][0],P[i][1])<59||TRK.theme==='city')lo=Math.min(lo,TR.H[i]);const wl=LK.WL=HD.water=lo-1.8;
     LK.land=(x,z)=>{const gx=Math.max(0,Math.min(nx-1,Math.round((x-x0)/cell))),gz=Math.max(0,Math.min(nz-1,Math.round((z-z0)/cell)));return Math.max(wl+1.2,raw[gz*nx+gx]);};const raw=hm.slice();
-    for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;if(dist[k]<13)continue;const d=LK.near(x0+gx*cell,z0+gz*cell);if(d<-5)hm[k]=wl-3;}}
+    for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;if(dist[k]<13)continue;const d=LK.near(x0+gx*cell,z0+gz*cell);if(d<-5&&!(dist[k]<52&&LK.keep(x0+gx*cell,z0+gz*cell)))hm[k]=wl-3;}}
   // Baku: the hill the three flame-shaped towers stand on; Spielberg: the level ground under the main grandstand
   if(TRK.id==='baku')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;hm[k]+=58*smooth((460-Math.hypot(x0+gx*cell+2180,z0+gz*cell-1400))/330)*smooth((dist[k]-70)/90);}
   if(TRK.id==='spielberg')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx,d=Math.hypot(x0+gx*cell+209,z0+gz*cell+382);if(d<130){const w=(1-smooth((d-78)/50))*smooth((dist[k]-15)/16);hm[k]=hm[k]*(1-w)+(12.5+6.5*(1-smooth((d-9)/52)))*w;}}   // and the open knoll the bull stands on
@@ -5816,21 +5824,21 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // heights from its tags or worked out from photographs; shapes only, no names or logos). They come before the streets are filled in, so
   // nothing else is built through them. =====
   // -- the water of a mapped shore and the paved quay round it --
-  const lakeWorld=()=>{const L=LK.L,G=MB.flat,QC=lin('#cfc9bd'),QW=lin('#a9a499'),pts=L.map(p=>new THREE.Vector2(p[0],p[1])),cw=THREE.ShapeUtils.isClockWise(pts)?-1:1,pos=[],idx=[];
-    for(const [x,z] of L)pos.push(x,LK.WL,z);for(const t of THREE.ShapeUtils.triangulateShape(pts,[]))idx.push(t[0],t[2],t[1]);
+  const lakeWorld=()=>{const wild=RID==='montreal',G=MB.flat,QC=lin(wild?'#425f22':'#cfc9bd'),QW=lin(wild?'#5f5b4e':'#a9a499'),L=LK.RG.flat(),idx=[],pos=L.flatMap(([x,z])=>[x,LK.WL,z]);
+    {let o=0;for(const R of LK.RG){for(const t of THREE.ShapeUtils.triangulateShape(R.map(p=>new THREE.Vector2(p[0],p[1])),[]))idx.push(o+t[0],o+t[2],o+t[1]);o+=R.length;}}
     const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(L.flatMap(([x,z])=>[x/31+z/90,z/31-x/90]),2));wg.setAttribute('normal',new THREE.Float32BufferAttribute(L.flatMap(()=>[0,1,0]),3));wg.setIndex(idx);
     if(new THREE.Vector3().crossVectors(new THREE.Vector3(L[idx[1]][0]-L[idx[0]][0],0,L[idx[1]][1]-L[idx[0]][1]),new THREE.Vector3(L[idx[2]][0]-L[idx[0]][0],0,L[idx[2]][1]-L[idx[0]][1])).y<0)for(let k=0;k<idx.length;k+=3){const t=idx[k+1];idx[k+1]=idx[k+2];idx[k+2]=t;}wg.setIndex(idx);
     const wn=W.waterTex||pixTex(128,128,(u,v)=>{const a=Math.sin(u/128*Math.PI*6+fbm(u/16,v/16,8,2,71)*4)*0.5,b=Math.sin(v/128*Math.PI*4+fbm(u/20,v/20,6.4,2,72)*3)*0.5,l=Math.hypot(a,b,2.2);return [clamp8((a/l*0.5+0.5)*255),clamp8((b/l*0.5+0.5)*255),clamp8((2.2/l*0.5+0.5)*255)];},true,true);wn.repeat.set(1,1);W.waterTex=wn;
-    const wm=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:lin(NT?'#081218':RID==='yas'?'#154650':'#24474c'),roughness:0.16,metalness:0.1,normalMap:wn,normalScale:new THREE.Vector2(0.4,0.4),envMapIntensity:0.75}));wm.material.userData.noHD=true;wm.userData.noBake=true;wm.receiveShadow=true;scene.add(wm);W.lakeMesh=wm;
+    const wm=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:lin(NT?'#081218':RID==='yas'?'#154650':wild?'#28474f':'#24474c'),roughness:0.16,metalness:0.1,normalMap:wn,normalScale:new THREE.Vector2(wild?0.22:0.4,wild?0.22:0.4),envMapIntensity:0.75}));wm.material.userData.noHD=true;wm.userData.noBake=true;wm.receiveShadow=true;scene.add(wm);W.lakeMesh=wm;
     // the quay: every 18 m (far off: 70 m) a height taken from the land beside it, 15 m deep (less where the circuit's barrier is nearer)
-    const Q=[];for(let k=0;k<L.length;k++){const a=L[k],b=L[(k+1)%L.length],ex=b[0]-a[0],ez=b[1]-a[1],l=Math.hypot(ex,ez),far=Math.min(clearance((a[0]+b[0])/2,(a[1]+b[1])/2),clearance(a[0],a[1]),clearance(b[0],b[1]))>330,n=Math.max(1,Math.round(l/(far?70:18))),nx=ez/l*cw,nz=-ex/l*cw;for(let j=0;j<=n;j++){const x=a[0]+ex*j/n,z=a[1]+ez*j/n;let w=15;while(w>1&&(inCorr(x+nx*w,z+nz*w,0.6)||inCorr(x+nx*w*0.5,z+nz*w*0.5,0.6)))w-=1;Q.push([x,z,nx,nz,w,k,0,far]);}}
+    const QQ=LK.RG.map(L=>{const cw=THREE.ShapeUtils.isClockWise(L.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1,Q=[];for(let k=0;k<L.length;k++){const a=L[k],b=L[(k+1)%L.length],ex=b[0]-a[0],ez=b[1]-a[1],l=Math.hypot(ex,ez),far=Math.min(clearance((a[0]+b[0])/2,(a[1]+b[1])/2),clearance(a[0],a[1]),clearance(b[0],b[1]))>(wild?170:330),n=Math.max(1,Math.round(l/(far?70:wild?30:18))),nx=ez/l*cw,nz=-ex/l*cw;for(let j=0;j<=n;j++){const x=a[0]+ex*j/n,z=a[1]+ez*j/n;let w=wild?7:15;while(w>1&&(inCorr(x+nx*w,z+nz*w,0.6)||inCorr(x+nx*w*0.5,z+nz*w*0.5,0.6)))w-=1;Q.push([x,z,nx,nz,w,k,0,far]);}}
     for(const q of Q){let h=LK.WL+1.2;for(const f of[0.4,0.75,1])h=Math.max(h,LK.land(q[0]+q[2]*q[4]*f,q[1]+q[3]*q[4]*f));q[6]=h+0.05;}
     for(let it=0;it<2;it++)for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length];if(Math.hypot(a[0]-b[0],a[1]-b[1])<0.5)a[6]=b[6]=Math.max(a[6],b[6]);}
     for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length],A=(q,w,y)=>[q[0]+q[2]*w,q[6]+y,q[1]+q[3]*w],n=[a[2],0,a[3]],m=[-a[2],0,-a[3]];
-      if(Math.hypot(a[0]-b[0],a[1]-b[1])>0.5){face(G,[A(a,0,0),A(b,0,0),[b[0],LK.WL-3,b[1]],[a[0],LK.WL-3,a[1]]],[0,0,1,0,1,1,0,1],QW,m);if(!a[7])face(G,[A(a,0,0.35),A(b,0,0.35),A(b,0,-0.3),A(a,0,-0.3)].map(p=>[p[0]+m[0]*0.12,p[1],p[2]+m[2]*0.12]),[0,0,1,0,1,1,0,1],WHT,m);if(!a[7])face(G,[A(a,-0.12,0.35),A(b,-0.12,0.35),A(b,0.6,0.35),A(a,0.6,0.35)],[0,0,1,0,1,1,0,1],WHT,[0,1,0]);}
+      if(Math.hypot(a[0]-b[0],a[1]-b[1])>0.5){face(G,[A(a,0,0),A(b,0,0),[b[0],LK.WL-3,b[1]],[a[0],LK.WL-3,a[1]]],[0,0,1,0,1,1,0,1],QW,m);if(!a[7]&&!wild)face(G,[A(a,0,0.35),A(b,0,0.35),A(b,0,-0.3),A(a,0,-0.3)].map(p=>[p[0]+m[0]*0.12,p[1],p[2]+m[2]*0.12]),[0,0,1,0,1,1,0,1],WHT,m);if(!a[7]&&!wild)face(G,[A(a,-0.12,0.35),A(b,-0.12,0.35),A(b,0.6,0.35),A(a,0.6,0.35)],[0,0,1,0,1,1,0,1],WHT,[0,1,0]);}
       face(G,[A(a,0.5,0),A(b,0.5,0),A(b,b[4],0),A(a,a[4],0)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(!a[7])face(G,[A(a,a[4],0),A(b,b[4],0),A(b,b[4],-4),A(a,a[4],-4)],[0,0,1,0,1,1,0,1],QW,n);}
-    return {G,Q};};
-  const yachts=ys=>{const ym=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.32,metalness:0.08}),m4=new THREE.Matrix4(),qq=new THREE.Quaternion();
+    return Q;});return {G,Q:QQ[0]};};
+  const yachts=(ys,wl)=>{const ym=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.32,metalness:0.08}),m4=new THREE.Matrix4(),qq=new THREE.Quaternion();
     for(let kind=0;kind<3;kind++){const list=ys[kind];if(!list.length)continue;const im=new THREE.InstancedMesh(yachtGeo(kind),ym,list.length);
       list.forEach(([yx,yz,ry,Ly],k)=>{qq.setFromAxisAngle(upV,ry);m4.compose(new THREE.Vector3(yx,LK.WL,yz),qq,new THREE.Vector3(Ly,Ly,Ly));im.setMatrixAt(k,m4);});im.castShadow=true;im.receiveShadow=true;im.userData.noBake=true;scene.add(im);}};
   W.treeSpots=[];
@@ -6085,7 +6093,43 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     const wm=NT?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):std({vertexColors:true,roughness:0.3,metalness:0.3,side:THREE.FrontSide});lmMesh('wheel',C,wm,false);
     if(NT){let t=0;(W.anim=W.anim||[]).push(dt=>{t+=dt;wm.color.setHSL((0.86+t*0.012)%1,0.85,0.6);});wm.color.setHSL(0.86,0.85,0.6);}
     lmMesh('steel',G,std({vertexColors:true,roughness:0.5,metalness:0.3,emissive:0xffffff,emissiveIntensity:0}));
-    (W.lm=W.lm||[]).push(['tower',tx,tz,90],['wheel',wx,wz,89]);}
+    (W.lm=W.lm||[]).push(['tower',tx,tz,90],['wheel',wx,wz,89]);},
+  montreal(){
+    lakeWorld();
+    const S=GB(),G=GB(),C=GB(),FI=GB(),H=GB(),loft2=(g,p0,y0,p1,y1,col)=>{const cw=THREE.ShapeUtils.isClockWise(p0.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1;p0.forEach((a,k)=>{const j=(k+1)%p0.length,b=p0[j];face(g,[[a[0],y0,a[1]],[b[0],y0,b[1]],[p1[j][0],y1,p1[j][1]],[p1[k][0],y1,p1[k][1]]],[0,0,1,0,1,1,0,1],col,[(b[1]-a[1])*cw,0,(a[0]-b[0])*cw]);});};
+    // -- the steel sphere of the 1967 fair: 76 m across, 62 m high, an outer layer of triangles and an inner one of hexagons, open to the air; the white decks of the museum inside --
+    {const cx=-688,cz=-1588,R=38,y0=hXZ(cx,cz),cy=y0+24,geo=(r,d,k)=>{const g=new THREE.IcosahedronGeometry(r,d),q=g.index?g.toNonIndexed():g,p=q.attributes.position;
+        for(let i=0;i<p.count;i+=3){if(Math.max(p.getY(i),p.getY(i+1),p.getY(i+2))<-25)continue;const o=S.p.length/3;for(let j=0;j<3;j++){const x=p.getX(i+j),y=p.getY(i+j),z=p.getZ(i+j);S.p.push(cx+x,cy+y,cz+z);S.n.push(x/r,y/r,z/r);S.c.push(1,1,1);S.u.push(k+[0.012,0.488,0.25][j],[0.012,0.012,0.988][j]);}S.i.push(o,o+1,o+2);}};
+      geo(R,9,0);geo(R-2.6,5,0.5);
+      const rect=(x,z,w,d,y,h,c)=>box(G,cx+x,y0+y,cz+z,0.5,w,h,d,lin(c),[1,1]);
+      rect(0,0,15,13,0,38,'#dfe3e4');rect(-7,4,34,20,9,1.2,'#f3f4f3');rect(8,-6,30,24,17,1.2,'#f3f4f3');rect(-4,2,28,26,25,1.2,'#f3f4f3');rect(4,3,22,18,34,1.2,'#f3f4f3');for(const [x,z] of[[-14,8],[-12,-8],[14,9],[13,-11]])rect(x,z,1.4,1.4,0,34,'#c4cacc');rect(-6,3,30,16,10.2,5,'#7f98a3');rect(8,-6,24,18,18.2,5,'#8ca3ad');
+      occMark(cx,cz,0,80,80);(W.lm=W.lm||[]).push(['dome',cx,cz,y0+30]);}
+    // -- the casino in the lagoon: the old French pavilion, a bowl of white fins that swells out above its terraces, a white slab with a needle at its shoulder,
+    // and the Quebec pavilion beside it, a box of amber glass on a narrow dark foot, joined to it by a bridge --
+    {const cx=-241,cz=-632,y=LK.WL+1.6,FN=lin('#e9ebea'),FL=lin('#d3d6d5'),GS=lin('#4f5d64'),DK=lin('#59605f'),at=(a,r,h)=>[cx+Math.cos(a)*r,y+h,cz+Math.sin(a)*r];
+      prism(G,ring(cx,cz,43,28),LK.WL-3,y,lin('#a8a498'),lin('#b9b5a9'));prism(G,ring(cx,cz,31,24),y,y+8,GS,FL);prism(G,ring(cx,cz,34,24),y+4,y+4.8,FL,FL);prism(G,ring(cx,cz,35,24),y+8,y+9,FL,FL);
+      const PR=[[28.5,8.5],[30.5,13],[35,18.5],[40.5,23],[41.5,25.5]];
+      for(let k=0;k<24;k++)for(let i=0;i<4;i++){const a=k/24*6.2832,b=(k+1)/24*6.2832,[r0,h0]=PR[i],[r1,h1]=PR[i+1];face(G,[at(a,r0-1,h0),at(b,r0-1,h0),at(b,r1-1,h1),at(a,r1-1,h1)],[0,0,1,0,1,1,0,1],DK,[Math.cos(a),-0.5,Math.sin(a)]);}
+      for(let k=0;k<72;k++){const a=k/72*6.2832,b=(k+0.7)/72*6.2832;for(let i=0;i<4;i++){const [r0,h0]=PR[i],[r1,h1]=PR[i+1];face(FI,[at(a,r0,h0),at(b,r0,h0),at(b,r1,h1),at(a,r1,h1)],[0,0,1,0,1,1,0,1],FN,[Math.cos(a),0,Math.sin(a)]);}
+        if(k%2)face(FI,[at(a,34,26),at(b+0.03,34,26),at(b+0.03,34,33.5),at(a,34,33.5)],[0,0,1,0,1,1,0,1],FN,[Math.cos(a),0,Math.sin(a)]);}
+      prism(G,ring(cx,cz,40.8,28),y+25.5,y+26.2,FL,FL);prism(G,ring(cx,cz,33,24),y+26.2,y+33.5,GS,FL);prism(G,ring(cx,cz,34.6,24),y+33.5,y+34.3,FN,FL);prism(G,ring(cx-3,cz+2,24,20),y+34.3,y+39,FN,FL);box(G,cx+6,y+39,cz-4,0.3,14,2.6,9,FL,[1,1]);
+      box(G,-258,y,-588,0.2,11,41,8,FN,[1,1]);box(G,-249,y,-590,0.2,8,33,10,FL,[1,1]);prism(G,ring(-258,-588,0.9,6),y+41,y+57,FN,FN);
+      box(G,-186,y-2,-607,-0.12,44,14,17,FN,[1,1]);for(const h of[2.5,7])box(G,-186,y+h,-607,-0.12,44.4,2.4,17.4,GS,[1,1],false);box(G,-222,y-2,-592,0,40,9,22,FL,[1,1]);box(G,-222,y+2.4,-592,0,40.4,2.6,22.4,GS,[1,1],false);
+      const Qp=k=>[[-289,-554],[-238,-554],[-238,-504],[-289,-504]].map(([a,b])=>[-263.5+(a+263.5)*k,-529+(b+529)*k]);block(G,Qp(1.06),LK.WL-3,y+0.4,lin('#a8a498'),1,1,G,lin('#b0aca0'));block(G,Qp(0.72),y,y+5.4,lin('#3b3a38'),1,1);
+      const A=Qp(1.0),B=Qp(0.93);loft2(G,A,y+5.4,B,y+22.5,lin('#5a4a30'));for(let k=0;k<4;k++){const j=(k+1)%4,n=[(A[k][0]+A[j][0])/2+263.5,0,(A[k][1]+A[j][1])/2+529];for(let i=0;i<18;i++){const P2=(u,v,o)=>{const x=A[k][0]+(A[j][0]-A[k][0])*u,z=A[k][1]+(A[j][1]-A[k][1])*u,q=1-0.07*v+0.006;return [-263.5+(x+263.5)*q,y+5.6+16.6*v,-529+(z+529)*q];};face(C,[P2((i+0.06)/18,0),P2((i+0.94)/18,0),P2((i+0.94)/18,1),P2((i+0.06)/18,1)],[0,0,1,0,1,1,0,1],lin(['#c08a3c','#cf9a4a','#b17c32'][(i*7+k)%3]),n);}}
+      face(G,A.map(([a,b])=>[a,y+5.4,b]),[0,0,1,0,1,1,0,1],lin('#4a4540'),[0,-1,0]);block(G,Qp(0.95),y+22.5,y+24,FN,1,1,G,lin('#dcdedb'));box(G,-264,y+24,-529,0,30,3.4,26,FL,[1,1]);
+      box(G,-262,y+4,-575,0,15,8,42,FN,[1,1]);box(G,-262,y+6,-575,0,15.4,3,41,GS,[1,1],false);occPoly(ring(cx,cz,46,28),2);occPoly(Qp(1.12),2);occMark(-262,-575,0,20,50);occMark(-190,-605,0,60,34);(W.lm=W.lm||[]).push(['casino',cx,cz,y+20]);
+      for(let k=0;k<150;k++){const a=k*2.4,q=k%5<3?[-262+Math.cos(a)*(58+(k%17)*4),-620+Math.sin(a)*(75+(k%13)*5)]:[-688+Math.cos(a)*(48+(k%19)*7),-1588+Math.sin(a)*(48+(k%19)*7)];if(!occAt(q[0],q[1])&&LK.near(q[0],q[1])>5&&!inCorr(q[0],q[1],7))W.treeSpots.push([q[0],q[1],7+(k*7)%6]);}}
+    // -- the hill of stacked concrete flats across the river, over a kilometre away: three heaps of boxes, one here for about four of the real ones --
+    {const y0=hXZ(-1645,-10),CN=['#857a69','#776d5d','#8f8473'].map(lin),DK=lin('#3a3c3c');
+      for(let f=0;f<6;f++)for(let i=0;i<15;i++)for(let r=0;r<3;r++){const u=(i+0.5)/5,h=6*Math.pow(Math.abs(Math.sin(u*Math.PI)),0.6)*(1-Math.abs(r-1)*0.22)-hash2(i,r,71)*1.3,j=hash2(i*5+f,r*3+f,73);if(f>=h||j<0.1||r===1&&f<h-1.6)continue;
+        const x=-1664+r*18+(hash2(i,f,75)-0.5)*9+f*1.2,z=-147+i*19.5+(hash2(f,i,77)-0.5)*8,rot=(i+f+r)%2?0:Math.PI/2,y=y0+f*5.9;box(H,x,y,z,rot,18,5.6,9.5,CN[(i+f*2+r)%3],[1,1]);if(r===2&&j<0.75)box(H,x,y+1.6,z,rot,18.2,2.2,6,DK,[1,1],false);}
+      occPoly([[-1692,-155],[-1592,-155],[-1592,135],[-1692,135]],2);(W.lm=W.lm||[]).push(['flats',-1645,-10,y0+18]);}
+    const sc=mkCanvas(256,256),sg=sc.getContext('2d'),L=(a,b,w)=>{sg.lineWidth=w;sg.beginPath();sg.moveTo(...a);sg.lineTo(...b);sg.stroke();};sg.strokeStyle='#e4e9ea';sg.lineCap='round';
+    {const A=[0,256],B=[128,256],C=[64,0],m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],ab=m(A,B),bc=m(B,C),ca=m(C,A);for(const [p,q] of[[A,B],[B,C],[C,A]])L(p,q,17);
+      sg.strokeStyle='#aeb8bc';const o=p=>[p[0]+128,p[1]],c=[64,171];for(const p of[ab,bc,ca])L(o(p),o(c),7);for(const [p,q] of[[A,B],[B,C],[C,A]])L(o(p),o(q),6);}
+    const st=texFrom(sc);lmMesh('sphere',S,std({map:st,alphaTest:0.3,vertexColors:true,roughness:0.6,metalness:0.05,emissiveMap:st,emissive:NT?0x9fc4ff:0xffffff,emissiveIntensity:NT?0.5:SS?0.15:0.32}),false);
+    lmMesh('white',G,std({vertexColors:true,roughness:0.75,side:THREE.FrontSide}));lmMesh('flats',H,std({vertexColors:true,roughness:0.9,side:THREE.FrontSide}),false);lmMesh('gold',C,std({vertexColors:true,roughness:0.12,metalness:0.7,side:THREE.FrontSide,emissive:0xffb040,emissiveIntensity:NT?0.35:SS?0.2:0}));lmMesh('fins',FI,std({vertexColors:true,color:NT?0x6a4a22:0xffffff,roughness:0.6,emissive:0xffa020,emissiveIntensity:NT?0.85:SS?0.25:0}));}
   };
   if(LM1[RID]&&!ML)try{LM1[RID]();}catch(e){console.error('landmarks 1',e);}
   W.siteWays=[];W.mappedStands=[];
@@ -6480,16 +6524,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     const geo=(p,uv)=>{const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));if(uv)q.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));q.computeVertexNormals();return q;};
     g.add(new THREE.Mesh(geo(top,tuv),sm),new THREE.Mesh(geo(side),cm),new THREE.Mesh(geo(roof),std({color:0x9aa0a8,roughness:0.75})));   // (the roof's shade falls across the lap in the afternoon sun: real-time near the car, baked further off)
     g.traverse(o=>{o.userData.noBake=true;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});(W.lm=W.lm||[]).push(['park',-120,118,19]);return g;};
-  // -- v13e a geodesic sphere on the island across from the paddock (Montreal) --
-  const geoDome=(x,z,R)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);
-    const fm=new THREE.MeshStandardMaterial({color:0xdfe6ea,roughness:0.35,metalness:0.55}),
-          gl=new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.1,metalness:0.2,transparent:true,opacity:0.3,side:THREE.DoubleSide});
-    const skin=new THREE.Mesh(new THREE.SphereGeometry(R,20,14,0,Math.PI*2,0,Math.PI*0.62),gl);skin.position.y=R*0.1;g.add(skin);
-    const frame=new THREE.Mesh(new THREE.IcosahedronGeometry(R*1.004,2),fm);frame.position.y=R*0.1;
-    const wire=new THREE.Mesh(new THREE.IcosahedronGeometry(R*1.01,2),new THREE.MeshStandardMaterial({color:0xcfd8dd,wireframe:true,metalness:0.6,roughness:0.3}));
-    wire.position.y=R*0.1;g.add(wire);frame.visible=false;
-    const base=new THREE.Mesh(new THREE.CylinderGeometry(R*0.98,R*1.04,2.4,24),new THREE.MeshStandardMaterial({color:0xb9c0c6,roughness:0.9}));base.position.y=1.2;g.add(base);
-    g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});occMark(x,z,0,R*2.3,R*2.3);(W.lm=W.lm||[]).push(['dome',x,z,R]);return g;};
   // -- v13f a tall jet of water out of a round basin, lit at night (Jeddah: the fountain on the corniche) --
   const fountain=(x,z,H)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);
     const st2=new THREE.MeshStandardMaterial({color:0xd8d2c4,roughness:0.8}),
@@ -6763,7 +6797,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     else if(RID==='yas')floods(46);
     else if(RID==='miami')mapped(171419981,(x,z,r)=>bigStadium(x,z,r,113));
     else if(RID==='mexico')foroSol();
-    else if(RID==='montreal')mapped(26288030,(x,z)=>geoDome(x,z,37));
     else if(RID==='monza'){   // the old high-speed banking in the park: a steep concrete bowl section on piers
       let done=false;for(let k=0;k<700&&!done;k++){   // an arc beside the lap, its banked face turned towards the track (the lap runs inside the old bowl)
         const i=Math.floor(rnd()*N),sd=rnd()<0.5?1:-1,Rb=230,span=1.2,off=(sd>0?TR.LP[i]:TR.LN[i])+(k<450?45+rnd()*90:60+rnd()*260),nx=-T[i][1]*sd,nz=T[i][0]*sd,m=frameAt(i,sd*off);
@@ -6903,9 +6936,9 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
      :TH==='desert'?[{tex:palmTex(3),src:'tree_palm.png',w:[6,8],h:[9,14],n:160,near:40,spots:W.palmSpots},{tex:treeTex(31,false),src:'tree_c.png',w:[2.5,4],h:[1.8,3],n:500}]
      :TH==='city'&&ML?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:140,near:18,spots:W.palmSpots},{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:110,near:22}]   // Monaco: palms on the promenades and squares
      :RID==='vegas'?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:430,near:19,spots:W.palmSpots}]:TH==='city'?[{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:260,near:22,spots:W.treeSpots}]
-     :[{tex:treeTex(7,false),src:'tree_a.png',w:[7,12],h:[8,14],n:950},{tex:treeTex(19,true),src:'tree_b.png',w:[3.5,5],h:[12,20],n:450},{tex:treeTex(31,false),src:'tree_c.png',w:[4,7],h:[4.5,7],n:650}];
+     :[{tex:treeTex(7,false),src:'tree_a.png',w:[7,12],h:[8,14],n:950,spots:RID==='montreal'?W.treeSpots:null},{tex:treeTex(19,true),src:'tree_b.png',w:[3.5,5],h:[12,20],n:450},{tex:treeTex(31,false),src:'tree_c.png',w:[4,7],h:[4.5,7],n:650}];
    // per circuit: Monza lies in a wooded royal park (trees close behind the fences), Suzuka among wooded hills
-   const TD=RID==='monza'?{k:5.5,near:24,cl:0.36,band:0.86,bw:130}:RID==='suzuka'?{k:2.4,near:34,cl:0.42,band:0.62,bw:150}:{k:1,near:50,cl:0.47,band:0};   // band: share of trees set in a band behind the barriers (bw m deep)
+   const TD=RID==='monza'?{k:5.5,near:24,cl:0.36,band:0.86,bw:130}:RID==='suzuka'?{k:2.4,near:34,cl:0.42,band:0.62,bw:150}:RID==='montreal'?{k:1,near:38,cl:0.4,band:0.3,bw:170}:{k:1,near:50,cl:0.47,band:0};   // band: share of trees set in a band behind the barriers (bw m deep)
    for(const kd of kinds){
      const mat=new THREE.MeshStandardMaterial({map:kd.tex,alphaTest:0.5,side:THREE.FrontSide,roughness:0.95}),spots=kd.spots||[];
      kd.n=Math.ceil(kd.n*(opt.q==='high'?1:opt.q==='medium'?0.6:0.45)*(TH==='park'?TD.k:1));const im=new THREE.InstancedMesh(tg2,mat,kd.n+spots.length);im.userData.heavy=true;im.castShadow=true;im.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:kd.tex,alphaTest:0.5});
@@ -7154,7 +7187,7 @@ function fitGround(scene,W){const gm=W.ground;if(!gm||!HD.on)return;
     moved+=ch;if(!ch)break;}
   {const ML=MONL&&MONL.P===P?MONL:null;   // Monaco: the ground drops under the quay deck and the harbour
    if(ML)for(let k=0;k<pa.count;k++)if(pa.getY(k)>ML.WL-3&&ML.sink(pa.getX(k),pa.getZ(k))){pa.setY(k,ML.WL-3);moved++;}
-   const LK=lakeOf();if(LK)for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getZ(k),d=LK.near(x,z);if(d<6&&dXZ(x,z)>(d<0?13:24)&&pa.getY(k)>LK.WL-3){pa.setY(k,LK.WL-3);moved++;}}}   // 12-26: under the water of a mapped shore, and under its quay
+   const LK=lakeOf();if(LK)for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getZ(k),d=LK.near(x,z);if(d<6&&dXZ(x,z)>(d<0?13:24)&&pa.getY(k)>LK.WL-3&&!(dXZ(x,z)<52&&LK.keep(x,z))){pa.setY(k,LK.WL-3);moved++;}}}   // 12-26: under the water of a mapped shore, and under its quay
   if(moved){pa.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();}
   let sk=0;
   scene.traverse(o=>{if(!o.isMesh||!o.geometry.userData.skirt||(o.material&&o.material.map))return;const q=o.geometry.attributes.position;let c=0;   // plain concrete only (a sponsor board in front keeps its height)
