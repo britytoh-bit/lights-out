@@ -4392,7 +4392,7 @@ function buildWorld(scene,renderer,opt){
       uu.sunPosition.value.copy(sunDir);uu.turbidity.value=turb;uu.rayleigh.value=ray;uu.mieCoefficient.value=mie;sk2.add(s2);
       sk2.add(new THREE.Mesh(new THREE.SphereGeometry(900,16,8,0,Math.PI*2,Math.PI/2,Math.PI/2),new THREE.MeshBasicMaterial({color:ground,side:THREE.BackSide})));
       const t=pm.fromScene(sk2,0.02).texture;pm.dispose();return t;}catch(e){return null;}};
-    W.envClear=W.mkEnv(W.skyT,W.skyR,W.skyM,0x3d4a36);scene.environment=W.envClear;
+    W.envClear=W.mkEnv(W.skyT,W.skyR,W.skyM,0x3d4a36);if(W.envClear)W.envClear.car=W.mkEnv(W.skyT,W.skyR,W.skyM,0x3e3e3f);scene.environment=W.envClear;
   } else {
     const g=mkCanvas(4,256),x=g.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#3f7cc4');gr.addColorStop(0.48,'#a8cbee');gr.addColorStop(0.5,'#dce9f4');gr.addColorStop(1,'#dce9f4');x.fillStyle=gr;x.fillRect(0,0,4,256);
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(2400,24,16),new THREE.MeshBasicMaterial({map:texFrom(g),side:THREE.BackSide,fog:false})));
@@ -4400,8 +4400,14 @@ function buildWorld(scene,renderer,opt){
   MAXANISO=Math.min(opt.q==='low'&&!isTouch?4:16,renderer.capabilities.getMaxAnisotropy()||8);   // v12h: lowest setting on a PC: 4x filtering on the road and ground photos (was up to 16x)
   NOISET=pixTex(128,128,(x,y)=>[clamp8(fbm(x/16,y/16,8,4,91)*255),clamp8(fbm(x/16+3.3,y/16+1.7,8,4,93)*255),clamp8(fbm(x/16+7.1,y/16+5.3,8,4,97)*255)],true,true);
   // photographic image-based lighting: CC0 Poly Haven HDRIs, sun removed and rotated to the game's sun (see tex/)
+  // 12-26 (the black parts of the cars were olive green by day): these photos were taken standing in a meadow (or a wood, on red rock) and a car's bare carbon, wheel covers and
+  // diffuser are little more than what they reflect. A car stands on asphalt: they get the same photo with a road under the horizon (e.car, see carEnv). Paint, road and scenery keep the photo as it is.
+  W.roadEnv=im=>{const c=mkCanvas(512,256),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,512,256);const d=x.getImageData(0,0,512,256),a=d.data,lin=v=>Math.pow(v/255,2.2);
+    for(let y=0;y<256;y++){const el=90-(y+.5)/256*180,k=smooth((3-el)/6);for(let i=y*2048;i<y*2048+2048;i+=4){const r=lin(a[i]),g=lin(a[i+1]),b=lin(a[i+2]),l=.2126*r+.7152*g+.0722*b,v=[r,g,b],q=ENVSKY;   // ENVSKY: how much of the sky's own colour stays
+      for(let j=0;j<3;j++)a[i+j]=255*Math.pow((l+(v[j]-l)*q)*(1-k)+l*.55*k,1/2.2);}}
+    x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;const pm=new THREE.PMREMGenerator(renderer),e=pm.fromEquirectangular(t).texture;pm.dispose();t.dispose();return e;};
   W.loadEnv=(name,cb)=>getTex(name).then(t0=>texReady(()=>{const t=t0.clone();t.needsUpdate=true;t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
-    try{const pm=new THREE.PMREMGenerator(renderer);const e=pm.fromEquirectangular(t).texture;pm.dispose();cb(e);}catch(err){}})).catch(()=>{});
+    try{const pm=new THREE.PMREMGenerator(renderer);const e=pm.fromEquirectangular(t).texture;pm.dispose();e.car=W.roadEnv(t0.image);cb(e);}catch(err){}})).catch(()=>{});
   W.restorePhotos=()=>{const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}};W.restorePhotos();   // (night: the floodlit environment built with the sky)
   scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogN=scene.fog.near;W.fogF=scene.fog.far;
@@ -6966,9 +6972,9 @@ function tailFloor(){const L=[],e=z=>Math.pow(Math.min(1,Math.abs(z)/.5),4);
   for(const s of[-1,1])for(const z of[.14,.32,.49])L.push(plate([[-1.5,.05],[-1.5,.09],[-1.98,.18],[-2.05,.185],[-2.04,.12],[-1.75,.055]],.007).translate(0,0,s*z));
   {const g=new THREE.BoxGeometry(.07,.178,.132);L.push(g.translate(-2.2185,.283,0));}
   return mergeGeos(L);}
-const RWZ=.47,RWH=[-2.54,1.02],rwFoil=(e,z)=>{const q=Math.pow(z/RWZ,2),s=q*(1.3-.3*q);return e?[-2.292,.842+.066*s,RWH[0],RWH[1]+.03*s,.024,.022]:[-1.985,.705+.1*s,-2.318,.812+.064*s,.04,.034];},
-  RWE=[[.25,-2.005,-2.14,.325],[.33,-1.99,-2.155,.345],[.42,-1.975,-2.185,.38],[.51,-1.965,-2.25,.42],[.6,-1.96,-2.37,.452],[.68,-1.965,-2.5,.468],[.76,-1.975,-2.563,.474],[.9,-1.985,-2.57,.475],[1.03,-2.0,-2.568,.475],[1.065,-2.015,-2.556,.475],[1.08,-2.05,-2.53,.475]],
-  rwPost=s=>wingRod([-1.9,.45,s*.112],[-2.075,.742,s*.122],.052,.013);   // the two posts either side of the exhaust
+const RWZ=.47,RWH=[-2.54,1.045],rwFoil=(e,z)=>{const q=Math.pow(z/RWZ,2),s=q*(1.3-.3*q);return e?[-2.392,.858+.06*s,RWH[0],RWH[1]+.03*s,.022,.013]:[-1.985,.7+.1*s,-2.375,.832+.066*s,.042,.05];},
+  RWE=[[.25,-2.005,-2.14,.325],[.33,-1.99,-2.155,.345],[.42,-1.975,-2.185,.38],[.51,-1.965,-2.25,.42],[.6,-1.96,-2.37,.452],[.68,-1.965,-2.5,.468],[.76,-1.975,-2.563,.474],[.9,-1.985,-2.57,.475],[1.06,-2.0,-2.572,.475],[1.095,-2.015,-2.562,.475],[1.11,-2.05,-2.535,.475]],
+  rwPost=s=>wingRod([-1.9,.45,s*.112],[-2.075,.725,s*.122],.052,.013);   // the two posts either side of the exhaust
 // the endplate: x along it (2.27..2.86), its top edge climbing backwards in one sweep to a rounded end, the panel bowed outwards and its foot turned out
 const EPX=[2.27,2.86],epTop=(x,v)=>{const t=Math.max(0,Math.min(1,(EPX[1]-x)/.59));return .1+(.215+.034*v)*smooth(t*1.18-.03)-.09*Math.pow(Math.max(0,(t-.86)/.14),2.4);},
   epZ=(x,y)=>{const t=(EPX[1]-x)/.59;return FWZ-.004+.016*Math.sin(Math.PI*Math.min(1,t*.62+.08))+.03*Math.pow(1-ramp(y,.03,.115),2)+.016*ramp(y,.2,.31);};
@@ -7075,9 +7081,9 @@ function buildCarGeometry(){
   const tcam=new THREE.BoxGeometry(0.1,0.05,0.14).translate(-0.5,1.03,0);
   // wing decals (planes just proud of the endplates), uv mapped into the team decal atlas
   const dq=(w,h,x,y,z,s,u0,v0,u1,v1)=>{const g=new THREE.PlaneGeometry(w,h);if(s<0)g.rotateY(Math.PI);g.translate(x,y,z);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i);uv.setXY(i,u0+(u1-u0)*u,v0+(v1-v0)*v);}return g;};
-  const rwingD=mergeGeos([-1,1].map(s=>dq(0.42,0.2,-2.29,0.85,s*0.4855,s,0,0,0.5,0.5)));
+  const rwingD=mergeGeos([-1,1].map(s=>dq(0.3864,0.168,-2.29,0.85,s*0.4855,s,.02,.04,.48,.46)));
   // 11-04: lettering on the front wing's main plane as well (the game's own sponsors, read from the front), following its climb and sweep
-  const mainD=s=>{const z0=0.26,z1=0.66,n=10,pos=[],uv=[],idx=[];for(let i=0;i<=n;i++){const q=i/n,z=s>0?z1+(z0-z1)*q:z0+(z1-z0)*q,F=fwFoil(0,z),a=foilPt(F,.13,true),b=foilPt(F,.52,true);
+  const mainD=s=>{const z0=0.338,z1=0.582,n=6,pos=[],uv=[],idx=[];for(let i=0;i<=n;i++){const q=i/n,z=s>0?z1+(z0-z1)*q:z0+(z1-z0)*q,F=fwFoil(0,z),a=foilPt(F,.206,true),b=foilPt(F,.444,true);
       pos.push(a[0],a[1]+.0022,s*z,b[0],b[1]+.0022,s*z);uv.push(q*0.625,0.5,q*0.625,1);if(i<n){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;};
   // 11-04: the far-car stand-ins get a few-sided copy of the wings (their triangles went up 45 % with the extra front element, now they are down instead)
@@ -7362,7 +7368,7 @@ function rearFinish(L){
 function decalAtlas(tm,ti){   // wing decals: [0,0,640,128] rear flap, [640,0,384,128] front endplate, [0,128,512,128] rear endplate
   // v12j: the free quarter now carries the halo: [512,130,508,58] the band along each side arm, [512,194,348,56] the mark across its front
   const c=mkCanvas(1024,256),g=c.getContext('2d'),sp=TEAM_SP[ti],L=LIV[ti];
-  drawBrand(g,SPONSORS[sp[0]],92,28,456,72,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],70,156,372,74,{col:'#c2cad7'});
+  drawBrand(g,SPONSORS[sp[0]],6,4,628,118,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],70,156,372,74,{col:'#c2cad7'});
   drawBrand(g,SPONSORS[sp[0]],512,130,508,58,{col:'#ffffff'});   // the halo is black, so its decals are always white
   drawBrand(g,SPONSORS[sp[3]],512,194,348,56,{col:'#ffffff'});
   const t=texFrom(c);t.anisotropy=8;return t;
@@ -7565,7 +7571,7 @@ function buildCarKit(){
     // v12h: lighter wheels for what is never seen close: the far-car stand-ins and (below the top setting) the pit crews' loose wheels
     tyreFlo:tyreProfile(WHL.hwf,24),tyreRlo:tyreProfile(WHL.hwr,24),ringLo:new THREE.RingGeometry(0.245,0.345,24),coverLo:new THREE.CircleGeometry(0.24,16),tyrePit:tyreProfile(WHL.hwr,12,1),tyreRw:tyreProfile(WHL.hwr,48,1),tyreRwLo:tyreProfile(WHL.hwr,24,1),ringPit:new THREE.RingGeometry(0.245,0.345,12),coverPit:new THREE.CircleGeometry(0.24,10),
     // v12h (2026 cars): red LED strips on the rear-wing endplates (they flash with the rear light) and amber lateral lights on the mirror tips
-    epLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.012,0.27,0.019).translate(-2.574,0.905,s*0.475))),latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:(()=>{const g=new THREE.CylinderGeometry(0.2,0.2,0.1,18),uv=g.attributes.uv;for(let i=0;i<38;i++)uv.setXY(i,.5,.95);return g.rotateX(Math.PI/2);})(),/* (its rim reads the edge of upTex) */cover:new THREE.CircleGeometry(0.24,40),
+    epLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.012,0.29,0.019).translate(-2.576,0.92,s*0.475))),latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:(()=>{const g=new THREE.CylinderGeometry(0.2,0.2,0.1,18),uv=g.attributes.uv;for(let i=0;i<38;i++)uv.setXY(i,.5,.95);return g.rotateX(Math.PI/2);})(),/* (its rim reads the edge of upTex) */cover:new THREE.CircleGeometry(0.24,40),
     helmet:(()=>{const g=new THREE.SphereGeometry(0.135,24,16);g.scale(1.12,1,0.95);return g;})(),
     visor:(()=>{const g=new THREE.SphereGeometry(0.137,24,8,-0.9,1.8,1.2,0.42);g.scale(1.12,1,0.95);g.rotateY(Math.PI);return g;})(),   // 12-24: it faced the right-hand side (a quarter turn short) - from the T-cam a dark flap beside the helmet
 
@@ -7573,7 +7579,7 @@ function buildCarKit(){
     flapDecal:(()=>{const out=[];   // the name on both faces of the flap: read from the front on the upper one, from behind on the lower
       for(const top of[true,false]){const g=new THREE.PlaneGeometry(.8,.2,16,6),pa=g.attributes.position,uv=g.attributes.uv;
         for(let i=0;i<pa.count;i++){const z=pa.getX(i)*(top?-1:1),t=.93-(pa.getY(i)+.1)/.2*.84,a=foilPt(rwFoil(1,Math.abs(z)),1-(t<0?0:t),top);pa.setXYZ(i,a[0]-RWH[0]+(top?.0012:-.0012),a[1]-RWH[1]+(top?.0012:-.0012),z);
-          uv.setXY(i,uv.getX(i)*.625,.5+uv.getY(i)*.5);}
+          uv.setXY(i,.0625+uv.getX(i)*.5,.55+uv.getY(i)*.4);}
         g.computeVertexNormals();out.push(g);}return mergeGeos(out);})(),light:mergeGeos(Array.from({length:35},(_,i)=>new THREE.CircleGeometry(.0095,8).rotateY(-Math.PI/2).translate(0,(Math.floor(i/5)-3)*.0212,(i%5-2)*.0212))),   // 12-26: a tall block of LEDs, 5 x 7
     carbonM:new Phys({color:0x101218,roughness:.4,metalness:.12,clearcoat:.9,clearcoatRoughness:.12,envMapIntensity:.62}),   // 12-24: lacquered carbon: it catches the sky (it was the same dead black as the tyres). Dark until the weave is here (carbLit): the weave's own tint is over 1, white without it
     darkM:new THREE.MeshStandardMaterial({color:0x070708,roughness:0.9}),
@@ -7638,7 +7644,10 @@ function buildCarKit(){
 // materials (paint, bare carbon, the dark panels, the rear flap); carFx sets it from what the car drives through. No texture and no draw call of its own: it
 // tints by the place on the car (more low down and at the back), broken up by a few sines (no texture to bind: it is 22 cars) - not at the lowest setting, where it is a plain gradient.
 const GRC={value:new THREE.Vector3(.40,.31,.20)};
-function grimeMat(m,u){const n=quality!=='low';m.onBeforeCompile=sh=>{sh.uniforms.uGr=u;sh.uniforms.uGc=GRC;
+function grimeMat(m,u,liv){const n=quality!=='low';if(liv)m.customProgramCacheKey=()=>'livery';m.onBeforeCompile=sh=>{sh.uniforms.uGr=u;sh.uniforms.uGc=GRC;
+  if(liv){sh.uniforms.uEnvC=LIVENV;   // 12-26: the livery texture holds the black panels as well: they reflect the road like the other black parts (carEnv), the colours the photo as before
+    sh.fragmentShader='uniform sampler2D uEnvC;float gBk=0.0;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ngBk=step(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),0.06);')
+     .replace('#include <envmap_physical_pars_fragment>',THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/vec4 envMapColor = textureCubeUV\( envMap, (.*?) \);/g,'vec4 envMapColor;if(gBk>0.5)envMapColor=textureCubeUV(uEnvC,$1);else envMapColor=textureCubeUV(envMap,$1);'));}
   sh.vertexShader='varying vec3 vGp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGp=position;');
   sh.fragmentShader='uniform vec4 uGr;uniform vec3 uGc;varying vec3 vGp;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   float gL=0.6*smoothstep(0.9,0.05,vGp.y)+0.4*smoothstep(1.6,-2.2,vGp.x);
@@ -7659,14 +7668,14 @@ function teamMats(kit,ti,num,code,g26){
   if(!tc){const at=decalAtlas(tm,ti),pod=pm(podTex(tm,ti));
     tc=kit.teamCache[ti]={podR:pod,podL:pod,
     flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(rearFinish(L))},fp)),
-    decal:new THREE.MeshStandardMaterial({map:at,alphaTest:0.4,roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
+    decal:new THREE.MeshStandardMaterial({map:at,emissiveMap:at,emissive:0x707070,transparent:true,depthWrite:false,/* 12-26: blended, not cut out - from the chase camera the name is a dozen pixels tall and the cut-off ate it */roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
   const second=num===ti*2+3;   // the team's second driver runs the fluorescent T-cam
   const gu={value:new THREE.Vector4()};
-  const m={gu,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflapT:tc.rflap,rflap:grimeMat(new Phys(Object.assign({color:lin(rearFinish(L))},fp)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
+  const m={gu,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflapT:tc.rflap,rflap:grimeMat(new Phys(Object.assign({color:lin(rearFinish(L))},fp)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu,true),fin:pm(finTex(tm,num,ti)),
     tcam:new THREE.MeshStandardMaterial({color:second?0xd6ff00:0x111214,roughness:0.45,emissive:second?0x2a3300:0x000000}),
     second:new Phys({color:lin(tm.s),roughness:0.45,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.15,envMapIntensity:0.7}),
     helmet:new Phys({map:helmetTex(tm,num,ti),roughness:0.25,metalness:0.1,clearcoat:1}),
-    cover:new THREE.MeshStandardMaterial({map:wt.cover,roughness:0.28,metalness:0.8,envMapIntensity:1.3,emissiveMap:brkTex(),emissive:0x000000})};   // (12-24: the hot disc's ring - every car, lit by carFx)
+    cover:new THREE.MeshStandardMaterial({map:wt.cover,roughness:0.3,metalness:0.8,envMapIntensity:.8,emissiveMap:brkTex(),emissive:0x000000})};   // (12-24: the hot disc's ring - every car, lit by carFx)
   m.covT=[wt.cover,tc.cb||(tc.cb=texFrom(spinBlur(wt.cover.image)))];kit.cache[key]=m;return m;
 }
 // the wheel covers of one car: still or smeared (sync, the replay)
@@ -7902,6 +7911,10 @@ function teamShape(kit,ti){
   for(const k of ['drs','flapDecal'])shape[k]=form(kit[k],wing);
   return cache[ti]=shape;
 }
+// the reflections of a car's black and metal parts: the road under it, not the meadow of the photo (W.roadEnv). Set as the mesh is drawn, so it follows the rain, the tunnel and the replay by itself
+const ENVSKY=.45,LIVENV={value:null};
+function paintEnv(r,s){LIVENV.value=s.environment&&(s.environment.car||s.environment)||null;}
+function carEnv(r,s,c,g,m){const e=s.environment&&s.environment.car||null;if(m.envMap!==e){m.envMap=e;m.needsUpdate=true;}}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);
   const CB=c.isP?M.carb:kit.carbonM,RF=c.isP?M.rflap:M.rflapT,own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat(M[k].clone(),M.gu)):M[k],FM=own('flap'),EM=own('endp');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
@@ -7953,7 +7966,7 @@ function buildCar(kit,scene,c){
   if(G.rwJ){add(G.rwJ,CB,rw,true).position.copy(ro);if(!c.isP){rwE=add(G.rwS,CB,rw);rwE.position.copy(ro);rwE.visible=false;}}
   else{add(G.rwC,CB,rw,true).position.copy(ro);add(G.rwS,CB,rw,true).position.copy(ro);}
   add(G.rwD,M.decal,rw).position.copy(ro);
-  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);  const rf=flap(drs,style.drs,RF,RWH[0],RWH[1],0,.3);add(style.flapDecal,M.decal,rf);
+  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);  const rf=flap(drs,style.drs,RF,RWH[0],RWH[1],0,.2);add(style.flapDecal,M.decal,rf);
   const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.256,0.283,0);add(kit.epLight,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
   /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
   if(!RLG_MAT){const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.18,'rgba(255,220,210,.9)');gr.addColorStop(0.45,'rgba(255,80,60,.35)');gr.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
@@ -7979,6 +7992,8 @@ function buildCar(kit,scene,c){
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
       const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS,G.rwJ]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
       root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry)&&o!==rwE)casters.push(o);});for(const o of casters)o.castShadow=true;}}
+  {const own=new Set([M.podL,M.podR,M.second,M.helmet,M.decal,kit.spM]),tint=new Set([FM,RF,EM,M.endp,M.gur,M.tcam]);root.traverse(o=>{const m=o.material;if(!o.isMesh||!m.isMeshStandardMaterial||own.has(m))return;
+    if(m===M.paint)o.onBeforeRender=paintEnv;else if(!tint.has(m)||Math.max(m.color.r,m.color.g,m.color.b)<.06)o.onBeforeRender=carEnv;});}
   return {M,hot,fx:null,paint:M.paint,lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,team:c.team,tgs,tyF:[0,1,2,3].map(()=>[1,1,1,0,0]),tySq:false,flat:[null,null,null,null],fwB:[[0,0,0,0,0],[0,0,0,0,0]],rwB:[0,0,0],flut:false,scr:[null,null],fwS:[null,null],dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
 function buildSteeringWheel(kit,c){
