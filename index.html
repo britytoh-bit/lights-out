@@ -7090,7 +7090,7 @@ function buildCarGeometry(){
   for(const s of[-1,1])fwing['x'+(s>0?'P':'N')]=joinGeos([0,1,2].map(e=>waveFoil(z=>fwFoil(e,z),e?s*.045:0,s*FWZ,7,2)));   // (12-26: with the flaps - they are what is seen of the wing)
   fwing.rx=joinGeos([0,1].map(e=>waveFoil(z=>rwFoil(e,z),-RWZ,RWZ,8,2)));
   for(const s of[-1,1]){const e=new THREE.PlaneGeometry(.27,.0675,6,2);if(s<0)e.rotateY(Math.PI);e.translate(2.47,.135,0);const p=e.attributes.position,uv=e.attributes.uv;
-    for(let i=0;i<p.count;i++){p.setZ(i,s*(epZ(p.getX(i),p.getY(i))+.0092));uv.setXY(i,.625+.375*uv.getX(i),.5+.5*uv.getY(i));}fwing['d'+(s>0?'P':'N')]=joinGeos([e,mainD(s)].map(g=>(g.computeVertexNormals(),g)));}   // on the endplate, and on the main plane
+    for(let i=0;i<p.count;i++){p.setZ(i,s*(epZ(p.getX(i),p.getY(i))+.0092));uv.setXY(i,.625+.375*uv.getX(i),.5+.5*uv.getY(i));}const k=s>0?'P':'N',L=[mainD(s),e].map(g=>(g.computeVertexNormals(),g));fwing['m'+k]=L[0];fwing['n'+k]=L[1];fwing['d'+k]=joinGeos(L);}   // on the endplate, and on the main plane
   return {paint:mergeGeos(paint),podL:pods[0],podR:pods[1],pods:mergeGeos(pods),fin,tcam,carbon:mergeGeos(carbon),carbonP:mergeGeos(carbon.filter(g=>g!==strut)),strut,strutG,dark:mergeGeos(dark),second:mergeGeos(second),metal:mergeGeos(metal),fw:fwing,rwC:rwingC,rwS:rwingS,rwD:rwingD,haloD};
 }
 // ---------- fictional sponsors (invented names and marks; no real brands) ----------
@@ -7547,7 +7547,7 @@ function spDecals(kit,ti,M,isP){const Q=teamShape(kit,ti).Q,tc=kit.teamCache&&ki
     SPONSORS.forEach((sp,i)=>{tg.clearRect(0,0,tw,th);drawBrand(tg,sp,0,0,tw,th,{col:'#ffffff'});const d=tg.getImageData(0,0,tw,th).data;let x0=tw,x1=0,y0=th,y1=0;   // drawBrand leaves wide margins: fit the ink itself to the cell
       for(let y=0;y<th;y++)for(let x=0;x<tw;x++)if(d[(y*tw+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}if(x1<=x0){kit.spF[i]=[1,1];return;}
       const bw=x1-x0+1,bh=y1-y0+1,k=Math.min(500/bw,56/bh),cx=(i%2)*512+256,cy=Math.floor(i/2)*64+32;g.drawImage(tc0,x0,y0,bw,bh,cx-bw*k/2,cy-bh*k/2,bw*k,bh*k);kit.spF[i]=[(bw*k+6)/512,(bh*k+6)/64];});   // the ink's share of the cell (+3 px each side)
-    const t=texFrom(c);kit.spM=new THREE.MeshStandardMaterial({map:t,vertexColors:true,transparent:true,depthWrite:false,roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});}   // blended, not alpha-tested: small on screen the mipmaps thin the letters below any cut-off and they vanished
+    const t=texFrom(c);kit.spM=new THREE.MeshStandardMaterial({map:t,vertexColors:true,transparent:true,depthWrite:false,roughness:0.68,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});}   /* 12-26: matt - a floodlight's highlight on the glossy sticker turned dark names white at night */   // blended, not alpha-tested: small on screen the mipmaps thin the letters below any cut-off and they vanished
   const L=LIV[ti],slots=spSlots(ti),img=M.paint.map&&M.paint.map.image,g=img&&img.getContext?img.getContext('2d'):null,col=new THREE.Color();
   const inkAt=uv=>{if(!g||!uv)return inkOn(L.D);try{const W=img.width,H=img.height,px=g.getImageData(Math.max(0,Math.min(W-5,Math.round(uv[0]*W)-2)),Math.max(0,Math.min(H-5,Math.round((1-uv[1])*H)-2)),5,5).data;let l=0;
     for(let i=0;i<px.length;i+=4)l+=0.2126*px[i]+0.7152*px[i+1]+0.0722*px[i+2];return l/(px.length/4)/255>0.55?'#111216':'#ffffff';}catch(e){return inkOn(L.D);}};   // dark ink on light paint
@@ -7888,7 +7888,7 @@ function teamShape(kit,ti){
   const hinge=e=>{const q=fwFoil(e,.06);return [q[2],q[3]];};shape.f1=hinge(1);shape.f2=hinge(2);
   for(const side of [-1,1]){
     const k=side>0?'P':'N';
-    for(const tag of ['c','d','o','a','b'])G.fw[tag+k]=form(G.fw[tag+k],front);
+    for(const tag of ['c','d','m','n','o','a','b'])G.fw[tag+k]=form(G.fw[tag+k],front);
     G.fw['a'+k].translate(-shape.f1[0],-shape.f1[1],0);G.fw['b'+k].translate(-shape.f2[0],-shape.f2[1],0);
     const ep=(u,v)=>{const x=EPX[1]+(EPX[0]-EPX[1])*u,y=.03+(epTop(x,vane)-.03)*v;return [x,y,side*epZ(x,y)];};
     G.fw['s'+k]=form(skinPanel(ep,16,7,.014),front);
@@ -7953,10 +7953,10 @@ function buildCar(kit,scene,c){
   const fw=[],ffp=[];
   for(const s of[1,-1]){const k=s>0?'P':'N',g=new THREE.Group();g.position.set(FW_X,0.1,s*0.07);body.add(g);const o=g.position.clone().negate();
     add(G.fw['c'+k],CW,g,true).position.copy(o);
-    const ep=new THREE.Group();ep.position.copy(o);g.add(ep);add(G.fw['s'+k],EM,ep,true);add(G.fw['d'+k],M.decal,ep);add(G.fw['o'+k],FM,ep,true);
+    const ep=new THREE.Group();ep.position.copy(o);g.add(ep);add(G.fw['s'+k],EM,ep,true);add(G.fw['o'+k],FM,ep,true);
     for(const [geo,h,oA] of[[G.fw['a'+k],style.f1,.13],[G.fw['b'+k],style.f2,.17]]){const pv=flap(g,geo,FM,h[0]-FW_X,h[1]-0.1,0,oA);pv.position.z=-s*0.07;ffp.push(pv);}   // (built in the corner setting: 0)
-    // the accent line hangs on the wing; when the endplate alone snaps off (dmgVis) it is the flap's part only, and the endplate's part (el, never drawn on the car) goes with the plate
-    g.gl=add(G.fw['g'+k],M.gur,g);g.gl.position.copy(o);g.gG=[G.fw['g'+k],G.fw['h'+k]];g.el=add(G.fw['e'+k],M.gur,ep);g.el.visible=false;g.el.userData.spare=true;
+    // the accent line and the lettering hang on the wing, whole (one draw each); when the endplate alone snaps off (dmgVis) they change to the wing's part, and the endplate's part (el: never drawn on the car) goes with the plate
+    g.on=[['g','h','e',M.gur],['d','m','n',M.decal]].map(([a,b,e,m])=>{const q=add(G.fw[a+k],m,g);q.position.copy(o);q.gG=[G.fw[a+k],G.fw[b+k]];const l=add(G.fw[e+k],m,ep);l.visible=false;l.userData.spare=true;q.el=l;return q;});
     g.sd=s;g.ep=ep;fw.push(g);}
   const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);rw.scale.set(style.chord,style.height,style.span);body.add(rw);const ro=rw.position.clone().negate();
   // 12-24: the rear wing's main plane and endplates as one mesh; a car further off has its main plane in the carbon stand-in (px.pc) and shows the endplates alone (rwE)
@@ -12072,7 +12072,7 @@ function dmgVis(m,c){const d=c.dmg;if(!d||!m.fw)return;if(!c.pit){m.noseAnim=nul
     // 12-23: slightly bent (the outer end a little low and back) -> from 0.35 it hangs: the end rests on the road (0.14 rad put it ~8 cm under the tarmac),
     // folded back and twisted, and it trembles with the speed (dmgLive adds that every frame from the base kept in fwB - this function only runs when the state changes)
     const hv=smooth((h-0.35)/0.65),th=h<0.05?0:0.012+0.03*smooth(h/0.35)+0.06*hv,B=m.fwB[sd>0?0:1];B[0]=sd*th;B[1]=-sd*(0.1*h+0.16*hv);B[2]=-(0.05*h+0.12*hv);B[3]=g.visible?hv:0;B[4]=g.visible&&h>=0.05?1:0;g.rotation.set(B[0],B[1],B[2]);
-    g.ep.visible=h<0.55;g.gl.geometry=g.gG[g.ep.visible?0:1];g.position.set(FW_X,0.1,sd*0.07);
+    g.ep.visible=h<0.55;for(const q of g.on)q.geometry=q.gG[g.ep.visible?0:1];g.position.set(FW_X,0.1,sd*0.07);
     {const j=sd>0?0:1;if(h>=0.08&&h<0.55&&!far)epScuffSet(KIT,m,j,g,h);else if(m.fwS[j])m.fwS[j].visible=false;}   // the endplate's outer face scuffed (it goes with the endplate when that snaps off)
     if(B[4]&&!na)fwGround(m,g);
     if(na&&na.ph==='off'){g.position.x+=0.9*na.u;g.position.y+=0.3*na.u;}}
@@ -12216,7 +12216,7 @@ function spareRW(m){if(m.rwSpare)return m.rwSpare;const g=new THREE.Group(),cl=m
 function fixViewAt(tl,wt){const f={fw:!!(tl.nose&&wt>=tl.nose.n0),rw:!!(tl.rwj&&wt>=tl.rwj.n0),sus:[0,1,2,3].map(w=>tl.fixS[w]!=null&&wt>=tl.fixS[w]),pk:[0,1,2,3].map(w=>wt>=tl.W[w].o1)};
   f.key=(f.fw?'1':'0')+(f.rw?'1':'0')+f.sus.map(b=>b?1:0).join('')+f.pk.map(b=>b?1:0).join('');return f;}
 function spareNose(m){if(m.nose)return m.nose;const g=new THREE.Group();
-  for(const h of m.fw){const cl=h.clone(true);dfxStrip0(cl);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=!o.userData.spare;if(o.geometry===h.gG[1])o.geometry=h.gG[0];});g.add(cl);}
+  for(const h of m.fw){const cl=h.clone(true);dfxStrip0(cl);cl.rotation.set(0,0,0);cl.traverse(o=>{o.visible=!o.userData.spare;for(const q of h.on)if(o.geometry===q.gG[1])o.geometry=q.gG[0];});g.add(cl);}
   g.visible=false;m.body.add(g);return m.nose=g;}
 function noseAnimAt(N,wt){if(wt<N.o0)return null;if(wt<N.o1)return {ph:'off',u:smooth((wt-N.o0)/(N.o1-N.o0))};if(wt<N.n0)return {ph:'gone',u:0};
   if(wt<N.n1)return {ph:'on',u:smooth((wt-N.n0)/(N.n1-N.n0))};return {ph:'new',u:0};}
@@ -12270,7 +12270,7 @@ function debrisFor(c,m,e,far){if(!DEB)return;const ch=e.ch,va=c.va!=null?c.va:c.
   const to=k=>{const D=race.deb||[];for(let j=D.length-1;j>=0;j--)if(D[j].id===c.id&&D[j].k===k)return D[j];};
   const lv=m.lod1?m.lodLv:0;if(lv)lodSet(m,0);   // (a car further off shows stand-ins: the parts come off the full model)
   if(e.lost[0])spawnPart(m.fw[0],c,vx,vz,to(0));if(e.lost[1])spawnPart(m.fw[1],c,vx,vz,to(1));if(e.lost[2])spawnPart(m.rw,c,vx,vz,to(2));if(lv)lodSet(m,lv);if(far)return;
-  m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible){g.el.visible=true;spawnPart(g.ep,c,vx,vz);g.el.visible=false;}});   // endplate snapped off
+  m.fw.forEach((g,j)=>{const h=j===0?c.dmg.fp:c.dmg.fn,b=h-ch[j];if(b<0.55&&h>=0.55&&h<1&&g.ep.visible){for(const q of g.on)q.el.visible=true;spawnPart(g.ep,c,vx,vz);for(const q of g.on)q.el.visible=false;}});   // endplate snapped off
   if(src.length){const p=src[0][0];burst(p[0],p[2],c.spd,va);}}
 function stepDebris(dt){const D=DEB;if(!D||!race)return;let upd=false;const cp=camera.position;
   for(let i=0;i<D.n;i++){if(D.S[i]<=0)continue;const j=i*3;D.age[i]+=dt;let moved=false;
