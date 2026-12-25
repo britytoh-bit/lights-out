@@ -4292,7 +4292,7 @@ function buildHeights(renderer){
   if(TRK.id==='baku')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;hm[k]+=58*smooth((460-Math.hypot(x0+gx*cell+2180,z0+gz*cell-1400))/330)*smooth((dist[k]-70)/90);}
   if(TRK.id==='spielberg')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx,d=Math.hypot(x0+gx*cell+209,z0+gz*cell+382);if(d<130){const w=(1-smooth((d-78)/50))*smooth((dist[k]-15)/16);hm[k]=hm[k]*(1-w)+(12.5+6.5*(1-smooth((d-9)/52)))*w;}}   // and the open knoll the bull stands on
   if(TRK.id==='spielberg')for(let r=-185;r<=52;r++){const i=wrap(r),q=P[i],t=T[i],w0=smooth((Math.min(r+185,52-r))/9);for(let o=HALF+4;o<=84;o+=cell*0.5){const gx=Math.round((q[0]+t[1]*o-x0)/cell),gz=Math.round((q[1]-t[0]*o-z0)/cell);if(gx<0||gz<0||gx>=nx||gz>=nz)continue;const k=gz*nx+gx;if(dist[k]<o-3)continue;const w=smooth((84-o)/26)*w0;hm[k]=hm[k]*(1-w)+TR.H[i]*w;}}
-  if(!ML&&!LK&&TRK.theme==='city'){let zmx=-1e9,hmn=1e9;for(let i=0;i<N;i++){zmx=Math.max(zmx,P[i][1]);hmn=Math.min(hmn,TR.H[i]);}
+  if(!ML&&!LK&&TRK.theme==='city'&&TRK.id!=='miami'){let zmx=-1e9,hmn=1e9;for(let i=0;i<N;i++){zmx=Math.max(zmx,P[i][1]);hmn=Math.min(hmn,TR.H[i]);}
     const wl=hmn-1.6,wz=zmx+100;HD.water=wl;
     for(let gz=0;gz<nz;gz++){const z=z0+gz*cell;if(z<wz-60)continue;const f=smooth((z-(wz-60))/60);
       for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;hm[k]=z>wz+2?wl-4:hm[k]*(1-f)+(wl+1.2)*f;}}}
@@ -4803,13 +4803,13 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   }
   if(NT)for(const m of W.far)if(!m.userData.nightLit)m.color.setRGB(0.07,0.08,0.11);   // v12e: the far hills and dunes are dark shapes against the night sky
   // ---- theme helpers: water, pit exclusion, city, desert rocks ----
-  W.inWater=ML?ML.water:LK?(x,z)=>LK.near(x,z)<9:TH==='city'&&TRK.id!=='vegas'?(x,z)=>z>bz1+100:null;
+  W.inWater=ML?ML.water:LK?(x,z)=>LK.near(x,z)<9:TH==='city'&&TRK.id!=='vegas'&&TRK.id!=='miami'?(x,z)=>z>bz1+100:null;
   W.nearPit=(x,z)=>{for(let r=-20;r<=PIT.Z+20;r+=10){const i=wrap(PIT.E+r),p=P[i],t=T[i],dx=x-p[0],dz=z-p[1],lat=-t[1]*dx+t[0]*dz,sd=pitSideR(Math.max(0,Math.min(PIT.Z,r)));if(Math.abs(t[0]*dx+t[1]*dz)<12&&lat*sd>-10&&lat*sd<(sd===PIT.side?95:45))return true;}return false;};   // (v12d: the Yas exit road on the far side)
   if(TH==='city'){
     const wn=pixTex(128,128,(x,y)=>{const a=Math.sin(x/128*Math.PI*6+fbm(x/16,y/16,8,2,71)*4)*0.5,b=Math.sin(y/128*Math.PI*4+fbm(x/20,y/20,6.4,2,72)*3)*0.5,l=Math.hypot(a,b,2.2);return [clamp8((a/l*0.5+0.5)*255),clamp8((b/l*0.5+0.5)*255),clamp8((2.2/l*0.5+0.5)*255)];},true,true);
     wn.repeat.set(300,150);W.waterTex=wn;
     const WL=HD.on&&HD.water!=null?HD.water:0,flat=m=>{m.userData.noHD=true;return m;};
-    if(!ML&&!LK&&TRK.id!=='vegas'){   // Monaco builds its own harbour (monacoWorld); circuits with a mapped shore (LAKE) theirs below
+    if(!ML&&!LK&&TRK.id!=='vegas'&&TRK.id!=='miami'){   // (12-26: Miami's circuit lies 20 km inland) Monaco builds its own harbour (monacoWorld); circuits with a mapped shore (LAKE) theirs below
     const wm=new THREE.Mesh(new THREE.PlaneGeometry(7000,3500),flat(new THREE.MeshStandardMaterial({color:0x1a4760,roughness:0.12,metalness:0.2,normalMap:wn,normalScale:new THREE.Vector2(0.6,0.6),envMapIntensity:1.2})));
     wm.rotation.x=-Math.PI/2;wm.position.set(cx,WL+0.18,bz1+100+1750);wm.receiveShadow=true;scene.add(wm);
     const quay=new THREE.Mesh(new THREE.BoxGeometry(7000,1.4,5),flat(new THREE.MeshStandardMaterial({color:0x9a9ea3,roughness:0.9})));quay.position.set(cx,WL+0.5,bz1+100);scene.add(quay);
@@ -5840,7 +5840,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     return Q;});return {G,Q:QQ[0]};};
   const yachts=(ys,wl)=>{const ym=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.32,metalness:0.08}),m4=new THREE.Matrix4(),qq=new THREE.Quaternion();
     for(let kind=0;kind<3;kind++){const list=ys[kind];if(!list.length)continue;const im=new THREE.InstancedMesh(yachtGeo(kind),ym,list.length);
-      list.forEach(([yx,yz,ry,Ly],k)=>{qq.setFromAxisAngle(upV,ry);m4.compose(new THREE.Vector3(yx,LK.WL,yz),qq,new THREE.Vector3(Ly,Ly,Ly));im.setMatrixAt(k,m4);});im.castShadow=true;im.receiveShadow=true;im.userData.noBake=true;scene.add(im);}};
+      list.forEach(([yx,yz,ry,Ly],k)=>{qq.setFromAxisAngle(upV,ry);m4.compose(new THREE.Vector3(yx,wl===undefined?LK.WL:wl,yz),qq,new THREE.Vector3(Ly,Ly,Ly));im.setMatrixAt(k,m4);});im.castShadow=true;im.receiveShadow=true;im.userData.noBake=true;scene.add(im);}};
   W.treeSpots=[];
   // the ground's colour where there are lawns and gardens rather than paving
   const lawn=(inside,k)=>{const g=W.ground&&W.ground.geometry;if(!g)return;const pa=g.attributes.position,cl=g.attributes.color;for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);if(inside(x,z))cl.setXYZ(i,cl.getX(i)*k[0],cl.getY(i)*k[1],cl.getZ(i)*k[2]);}cl.needsUpdate=true;};
@@ -6158,7 +6158,40 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
       for(const [d,m] of[[0,16],[20,24],[42,46]]){const p=W3(0,d,0);occMark(p[0],p[2],rot,m,24);}occPoly([[-0.8,28],[0.8,28],[0.8,84],[0.4,86],[0,87],[-0.4,86],[-0.8,84]].map(([t,R])=>[o[0]+Math.cos(A0+t)*R,o[2]+Math.sin(A0+t)*R]),2);}
     // lit red and blue at night
     lmMesh('steel',G,std({vertexColors:true,roughness:0.55,metalness:0.2,side:THREE.FrontSide,emissive:NT?0x4a5cff:0xffffff,emissiveIntensity:NT?0.07:0}));lmMesh('veil',V,std({vertexColors:true,roughness:0.42,metalness:0.3,side:THREE.FrontSide,emissive:0xd81206,emissiveIntensity:NT?0.55:SS?0.15:0}));
-    (W.lm=W.lm||[]).push(['tower',tx,tz,ty+45]);}
+    (W.lm=W.lm||[]).push(['tower',tx,tz,ty+45]);},
+  miami(){
+    // the stadium the lap runs round: a broad flat white roof with a rectangle cut out over the field, hung from four needle masts that stand through it, over open steel
+    // and dark glass; plan from OpenStreetMap, heights from photographs (roof about 46 m, masts 84 m - no published figure found)
+    const G=GB(),R2=GB(),y0=hXZ(-38,197),OUT=[[14,374],[74,275],[143,163],[73,120],[58,105],[36,89],[14,76],[-9,64],[-35,55],[-91,21],[-155,125],[-220,231],[-152,273],[-121,298],[-84,320],[-51,335]],IN=[[-80,125],[36,197],[-5,264],[-122,193]],cx=-42.5,cz=195,U=[0.85,0.527],V2=[-0.527,0.85];
+    const WH=lin('#eef0f0'),UN=lin('#565e65'),CO=lin('#c9ccca'),DKG=lin('#22343c'),AQ=['#0f7d84','#0c6a72','#d9dedd','#0f7d84','#125f68'].map(lin),Q=(u,v,y)=>[cx+U[0]*u+V2[0]*v,y0+y,cz+U[1]*u+V2[1]*v],bx=(u,v,w,d,y,h,c)=>{const p=Q(u,v,0);box(G,p[0],y0+y,p[2],Math.atan2(-U[1],U[0]),w,h,d,c,[1,1]);};
+    // the roof: a slab 1 m thin at its outer edge, deeper round the opening
+    const all=[...OUT,...IN],hT=k=>k<OUT.length?45.4:48.2,hB=k=>k<OUT.length?44.2:43.8;
+    for(const t of THREE.ShapeUtils.triangulateShape(OUT.map(p=>new THREE.Vector2(...p)),[IN.map(p=>new THREE.Vector2(...p))])){face(R2,t.map(k=>[all[k][0],y0+hT(k),all[k][1]]),[0,0,1,0,0,1],WH,[0,1,0]);face(G,t.map(k=>[all[k][0],y0+hB(k),all[k][1]]),[0,0,1,0,0,1],UN,[0,-1,0]);}
+    const edge=(L,a,b,s,c)=>L.forEach((p,k)=>{const q=L[(k+1)%L.length],m=[(p[0]+q[0])/2-cx,0,(p[1]+q[1])/2-cz];face(R2,[[p[0],y0+a,p[1]],[q[0],y0+a,q[1]],[q[0],y0+b,q[1]],[p[0],y0+b,p[1]]],[0,0,1,0,1,1,0,1],c,m.map(v=>v*s));});edge(OUT,44.2,45.4,1,lin('#d5d9da'));edge(IN,43.8,48.2,-1,lin('#cfd4d6'));
+    // arched trusses along the four sides of the opening, white ribs under the roof
+    IN.forEach((p,k)=>{const q=IN[(k+1)%4],n=12,at=(j,h)=>[p[0]+(q[0]-p[0])*j/n,y0+48.2+h*Math.sin(j/n*Math.PI),p[1]+(q[1]-p[1])*j/n];for(let j=0;j<n;j++){bar(R2,at(j,7),at(j+1,7),0.45,WH);if(j)bar(R2,at(j,7),at(j,0),0.25,WH);if(j&&j<n-1)bar(R2,at(j,0),at(j+1,7),0.18,WH);}});
+    for(let k=-4;k<=4;k++){for(const s of[1,-1]){bar(G,Q(k*17,s*41,43.4),Q(k*21,s*98,43.6),0.5,CO);bar(G,Q(s*70,k*10,43.4),Q(s*112,k*20,43.6),0.5,CO);}}
+    // the four masts and their cables
+    for(const su of[1,-1])for(const sv of[1,-1]){const m=Q(su*94,sv*81,0),b=[[1.5,0],[2.6,34],[2.6,52],[1.7,68],[0.75,79],[0.22,86]];for(let k=0;k+1<b.length;k++)surf(R2,10,1,(u,v)=>{const a=u*Math.PI*2,r=b[k][0]+(b[k+1][0]-b[k][0])*v;return [m[0]+Math.cos(a)*r,y0+b[k][1]+(b[k+1][1]-b[k][1])*v,m[2]+Math.sin(a)*r];},null,WH,-1);
+      for(const [u,v,h] of[[69,22,49],[69,41,49],[46,41,49],[20,41,49],[124,112,46],[130,74,46],[86,118,46],[126,30,46],[44,114,46]])bar(R2,[m[0],y0+77,m[2]],Q(su*u,sv*v,h),0.13,lin('#c4cacd'));}
+    // eight broad legs at the corners, the lower terraces, the upper bowl, the glass fronts and the ramps
+    for(const su of[1,-1])for(const sv of[1,-1]){bx(su*124,sv*58,5,5,0,44,CO);bx(su*62,sv*94,5,5,0,44,CO);
+      const p=Q(su*114,sv*97,0);for(let f=0;f<6;f++)prism(G,ring(p[0],p[2],13,14,f*0.4),y0+2+f*5.6,y0+3.5+f*5.6,CO,lin('#a9adab'));prism(G,ring(p[0],p[2],5,8),y0,y0+34,lin('#8d9391'));}
+    const sq=(u,v,a)=>{const c=Math.cos(a),s=Math.sin(a),e=0.42;return [Math.sign(c)*Math.pow(Math.abs(c),e)*u,Math.sign(s)*Math.pow(Math.abs(s),e)*v];},rg=(u0,v0,h0,u1,v1,h1,col,sg)=>surf(G,48,1,(u,v)=>{const a=u*Math.PI*2,[p,q]=sq(u0+(u1-u0)*v,v0+(v1-v0)*v,a);return Q(p,q,h0+(h1-h0)*v);},null,col,sg);
+    const seat=(u,v)=>AQ[Math.floor(u*47.99)%5];for(const [a,b,h,c,d,k] of[[62,33,1.5,84,52,13],[86,54,17,94,62,22],[92,60,26,112,80,42]])rg(a,b,h,c,d,k,seat,1);
+    rg(84,52,13,84,52,17,DKG,1);rg(94,62,22,94,62,26,DKG,1);rg(113,81,0,113,81,9,CO,-1);rg(114,82,9,114,82,20,DKG,-1);rg(116,84,20,116,84,22,WH,-1);rg(113,81,22,113,81,33,DKG,-1);rg(115,83,33,112,80,42,CO,-1);rg(113,81,42,111,79,42.1,CO,-1);
+    face(G,[Q(-62,-33,0.3),Q(62,-33,0.3),Q(62,33,0.3),Q(-62,33,0.3)],[0,0,1,0,1,1,0,1],lin('#3f7a34'),[0,1,0]);for(let k=-5;k<=5;k++){const a=Q(k*9.14-0.3,-24.4,0.36),b=Q(k*9.14+0.3,-24.4,0.36),c=Q(k*9.14+0.3,24.4,0.36),d=Q(k*9.14-0.3,24.4,0.36);face(G,[a,b,c,d],[0,0,1,0,1,1,0,1],WH,[0,1,0]);}
+    if(NT)for(let k=-6;k<=6;k++)for(const s of[1,-1])box(R2,...Q(k*10,s*39,42.6),Math.atan2(-U[1],U[0]),6,1,1.4,lin('#ffffff'),[1,1]);
+    occPoly(OUT,2);lmMesh('bowl',G,std({vertexColors:true,roughness:0.75,emissive:0xffffff,emissiveIntensity:0}));lmMesh('roof',R2,std({vertexColors:true,roughness:0.5,metalness:0.1,emissive:0x38d8e0,emissiveIntensity:NT?0.22:0}));
+    // the make-believe harbour inside turns 6-8: painted water on dry land, white pontoons, real boats on it
+    {const M=GB(),my=Math.max(hXZ(-570,340),hXZ(-490,300),hXZ(-490,370),hXZ(-530,335))+0.1,pool=[[-598,338],[-580,308],[-545,294],[-482,292],[-474,306],[-474,376],[-540,380],[-584,366]].filter(([x,z])=>!inCorr(x,z,4)),ys=[[],[],[]];
+      const wt=mkCanvas(256,256),g=wt.getContext('2d');g.fillStyle='#0f86a3';g.fillRect(0,0,256,256);for(let k=0;k<260;k++){g.strokeStyle=pick(['rgba(120,215,225,.35)','rgba(8,84,122,.4)','rgba(210,245,245,.28)']);g.lineWidth=1+rnd()*2;const x=rnd()*256,z=rnd()*256;g.beginPath();g.ellipse(x,z,8+rnd()*20,3+rnd()*7,rnd()*3,0,5);g.stroke();}
+      for(const t of THREE.ShapeUtils.triangulateShape(pool.map(p=>new THREE.Vector2(...p)),[]))face(M,t.map(k=>[pool[k][0],my,pool[k][1]]),t.flatMap(k=>[pool[k][0]/24,pool[k][1]/24]),WHT,[0,1,0]);lmMesh('pool',M,std({map:texFrom(wt,true),roughness:0.35}),false);
+      for(let k=0;k<8;k++){const x=-578+k*13.2,Ly=17+(k*5)%7,z=332;if(!inCorr(x,z-Ly,2))ys[k%4===3?1:0].push([x,z,Math.PI/2,Ly]);if(k%3!==1&&!inCorr(x+4,362,2))ys[k%3?1:0].push([x+4,343,-Math.PI/2,15+(k*3)%6]);}
+      box(MB.flat,-530,my,337.5,0,106,0.7,4,WHT,[1,1]);for(let k=0;k<7;k++)box(MB.flat,-571.4+k*13.2,my,324,0,1.4,0.6,22,WHT,[1,1]);yachts(ys,my+0.05);occPoly(pool,3);(W.lm=W.lm||[]).push(['harbour',-530,338,4]);}
+    lawn((x,z)=>z<-130||z>560||x>905||x<-700||x>330&&x<560&&z>60&&z<330&&fbm(x/60,z/60,64,2,41)>0.5,[0.6,0.74,0.42]);   // grass and gardens beyond the car parks
+    // car parks and lawns round it: nothing tall stands between the lap and the stadium
+    W.clrLate=[[-38,197,190],[-530,335,92],[-385,345,70],[130,300,70],[60,60,60]];(W.lm=W.lm||[]).push(['stadium',cx,cz,y0+40]);}
   };
   if(LM1[RID]&&!ML)try{LM1[RID]();}catch(e){console.error('landmarks 1',e);}
   W.siteWays=[];W.mappedStands=[];
@@ -6557,18 +6590,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     const mist=new THREE.Mesh(new THREE.SphereGeometry(7.5,12,8),new THREE.MeshStandardMaterial({color:0xcfe6f2,roughness:1,transparent:true,opacity:0.14}));mist.position.y=2+H;mist.scale.y=0.55;g.add(mist);
     let t=0;(W.anim=W.anim||[]).push(dt=>{t+=dt;const k=1+Math.sin(t*0.7)*0.045;jet.scale.y=k;jet.position.y=2+H*k/2;plume.position.y=2+H*0.96*k;mist.position.y=2+H*k;});
     g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});occMark(x,z,0,40,40);(W.lm=W.lm||[]).push(['fountain',x,z,H*0.5]);return g;};
-  // -- v13f a big roofed bowl (Miami: the stadium the circuit is built around) --
-  const bigStadium=(x,z,rot,R)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);g.rotation.y=rot;scene.add(g);
-    const sh=new THREE.MeshStandardMaterial({color:0xe6e9ec,roughness:0.6,metalness:0.2}),dk=new THREE.MeshStandardMaterial({color:0x2a3340,roughness:0.7}),
-          cv=new THREE.MeshStandardMaterial({color:0xf2f4f6,roughness:0.35,metalness:0.1,side:THREE.DoubleSide});
-    const bowl=new THREE.Mesh(new THREE.CylinderGeometry(R,R*0.86,26,44,1,true),sh);bowl.position.y=13;g.add(bowl);
-    const inner=new THREE.Mesh(new THREE.CylinderGeometry(R*0.74,R*0.62,24,44,1,true),dk);inner.position.y=12;g.add(inner);
-    const field=new THREE.Mesh(new THREE.CircleGeometry(R*0.6,40),new THREE.MeshStandardMaterial({color:0x4a7a3c,roughness:0.95}));field.rotation.x=-Math.PI/2;field.position.y=0.15;g.add(field);
-    const canopy=new THREE.Mesh(new THREE.RingGeometry(R*0.66,R*1.12,44),cv);canopy.rotation.x=-Math.PI/2;canopy.position.y=28;g.add(canopy);   // the roof ring, open over the pitch
-    const cg=[];for(let k=0;k<20;k++){const a=k/20*Math.PI*2,c=new THREE.CylinderGeometry(0.7,0.9,28,6);c.translate(Math.cos(a)*R*1.08,14,Math.sin(a)*R*1.08);cg.push(c);}g.add(new THREE.Mesh(mergeGeos(cg),sh));
-    if(NT){const lg=[];for(let k=0;k<12;k++){const a=k/12*Math.PI*2,m=new THREE.Mesh(new THREE.BoxGeometry(6,1,1.2),new THREE.MeshStandardMaterial({color:0xfff8e4,emissive:0xfff0c8,emissiveIntensity:3,roughness:0.4}));
-      m.position.set(Math.cos(a)*R*0.68,27.2,Math.sin(a)*R*0.68);m.rotation.y=-a;g.add(m);}}
-    g.traverse(o=>{o.userData.noBake=true;if(o.isMesh)o.castShadow=true;});occMark(x,z,rot,R*2.4,R*2.4);(W.lm=W.lm||[]).push(['stadium',x,z,28]);return g;};
   // -- v13f a striped lighthouse on the dunes (Zandvoort) --
   const lighthouse=(x,z,H)=>{const g=new THREE.Group(),y0=hXZ(x,z);g.position.set(x,y0,z);scene.add(g);
     const a2=new THREE.MeshStandardMaterial({color:0xe9ecef,roughness:0.6}),b2=new THREE.MeshStandardMaterial({color:0xb8321f,roughness:0.6}),
@@ -6799,16 +6820,16 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     const LOWC=['jeddah','miami','madring'].includes(RID);   // v12j: street circuits among low buildings, car parks and open lots (seafront, stadium, exhibition centre)
     if(RID!=='vegas')for(const side of[1,-1]){const lim=j=>side>0?TR.LP[j]:TR.LN[j],skip=j=>PZ(j,side)||(SURVEY.length&&Math.max(Math.abs(P[j][0]),Math.abs(P[j][1]))<280)||(!!W.sphereOpen&&W.sphereOpen(j,side));
       for(let i=0;i<N;){if(skip(i)){i+=2;continue;}const n0=Math.max(8,Math.round((22+rnd()*26)/STEP));let done=0;
-        if(LOWC&&rnd()<0.45){i+=n0+Math.round((7+rnd()*9)/STEP);continue;}   // an open lot
+        if(LOWC&&rnd()<(RID==='miami'?0.62:0.45)){i+=n0+Math.round((7+rnd()*9)/STEP);continue;}   // an open lot
         for(const nf of[1,0.6,0.4]){const n=Math.max(6,Math.round(n0*nf)),j=wrap(i+n);if(skip(j))continue;
           const sw=6,A=frameAt(i,side*(lim(i)+sw)),Bq=frameAt(j,side*(lim(j)+sw)),fx=Bq.x-A.x,fz=Bq.z-A.z,w=Math.hypot(fx,fz);if(w<11||w>52)continue;
           const ux=fx/w,uz=fz/w,pm=P[wrap(i+(n>>1))],rot=Math.atan2(-uz,ux);let bx=-uz,bz=ux;if(bx*(A.x-pm[0])+bz*(A.z-pm[1])<0){bx=-bx;bz=-bz;}
           for(const d of[18+rnd()*14,15,10]){const x=(A.x+Bq.x)/2+bx*(d/2+0.3),z=(A.z+Bq.z)/2+bz*(d/2+0.3);if(!siteOK(x,z,rot,w,d,sw-1))continue;
             const OLD=!!CAS&&(inCas(i)||inCas(j));   // v13 Baku: across the road from the old city wall, lower stone-coloured blocks
-            tower(x,z,rot,w,d,OLD?2+Math.floor(rnd()*3):LOWC?(rnd()<0.12?6+Math.floor(rnd()*8):1+Math.floor(rnd()*3)):rnd()<0.3?12+Math.floor(rnd()*20):3+Math.floor(rnd()*8),OLD||RID==='baku'&&rnd()<0.6?2:rnd()<0.55?0:1);done=n;break;}
+            tower(x,z,rot,w,d,OLD?2+Math.floor(rnd()*3):LOWC?(rnd()<(RID==='miami'?0:0.12)?6+Math.floor(rnd()*8):1+Math.floor(rnd()*3)):rnd()<0.3?12+Math.floor(rnd()*20):3+Math.floor(rnd()*8),OLD||RID==='baku'&&rnd()<0.6?2:rnd()<0.55?0:1);done=n;break;}
           if(done)break;}
         i+=done?done+Math.round((7+rnd()*9)/STEP):3;}}   // cross streets between the blocks
-    W.townN=RID==='vegas'?0:LOWC?towerFill(55,310,900,2,14):towerFill(135,310,900,6,48);if(RID==='singapore')floods(40);}
+    W.townN=RID==='vegas'?0:RID==='miami'?towerFill(55,310,900,1,5):LOWC?towerFill(55,310,900,2,14):towerFill(135,310,900,6,48);if(RID==='singapore')floods(40);}
   else if(RID==='interlagos')W.townN=towerFill(160,170,800,8,34);}catch(e){console.error('city scenery',e);}   // the city all round the circuit
   if(!ML)try{
     W.paddock=paddock();
@@ -6816,7 +6837,6 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
     if(RID==='suzuka')mapped(184107083,(x,z)=>bigWheel(x,z,26,'box'));
     else if(RID==='sakhir'){mapped(187123438,desertTower);floods(46);}
     else if(RID==='yas')floods(46);
-    else if(RID==='miami')mapped(171419981,(x,z,r)=>bigStadium(x,z,r,113));
     else if(RID==='mexico')foroSol();
     else if(RID==='monza'){   // the old high-speed banking in the park: a steep concrete bowl section on piers
       let done=false;for(let k=0;k<700&&!done;k++){   // an arc beside the lap, its banked face turned towards the track (the lap runs inside the old bowl)
@@ -6956,7 +6976,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
    const kinds=TH==='forest'?[{tex:firTex(5),src:'tree_fir.png',w:[4,7],h:[14,26],n:2600,near:34,tint:[0.5,0.58,0.56]},{tex:firTex(13),src:'tree_fir.png',w:[3,5],h:[9,16],n:1400,near:34,tint:[0.6,0.66,0.6]},{tex:treeTex(7,false),src:'tree_a.png',w:[7,11],h:[8,13],n:500}]
      :TH==='desert'?[{tex:palmTex(3),src:'tree_palm.png',w:[6,8],h:[9,14],n:160,near:40,spots:W.palmSpots},{tex:treeTex(31,false),src:'tree_c.png',w:[2.5,4],h:[1.8,3],n:500}]
      :TH==='city'&&ML?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:140,near:18,spots:W.palmSpots},{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:110,near:22}]   // Monaco: palms on the promenades and squares
-     :RID==='vegas'?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:430,near:19,spots:W.palmSpots}]:TH==='city'?[{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:260,near:22,spots:W.treeSpots}]
+     :RID==='vegas'||RID==='miami'?[{tex:palmTex(3),src:'tree_palm.png',w:[5,7],h:[9,14],n:430,near:19,spots:W.palmSpots}]:TH==='city'?[{tex:treeTex(7,false),src:'tree_a.png',w:[5,7],h:[6,9],n:260,near:22,spots:W.treeSpots}]
      :[{tex:treeTex(7,false),src:'tree_a.png',w:[7,12],h:[8,14],n:950,spots:RID==='montreal'?W.treeSpots:null},{tex:treeTex(19,true),src:'tree_b.png',w:[3.5,5],h:[12,20],n:450},{tex:treeTex(31,false),src:'tree_c.png',w:[4,7],h:[4.5,7],n:650}];
    // per circuit: Monza lies in a wooded royal park (trees close behind the fences), Suzuka among wooded hills
    const TD=RID==='monza'?{k:5.5,near:24,cl:0.36,band:0.86,bw:130}:RID==='suzuka'?{k:2.4,near:34,cl:0.42,band:0.62,bw:150}:RID==='montreal'?{k:1,near:38,cl:0.4,band:0.3,bw:170}:{k:1,near:50,cl:0.47,band:0};   // band: share of trees set in a band behind the barriers (bw m deep)
