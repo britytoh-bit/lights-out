@@ -135,10 +135,9 @@ body.touch #tyres{bottom:auto; top:210px; width:200px}
 #mini{position:absolute; left:14px; bottom:14px; background:var(--hud); border-radius:2px; box-shadow:0 3px 0 var(--team); pointer-events:none}
 #camTag{position:absolute; left:50%; bottom:16px; transform:translateX(-50%); font-size:12px; color:var(--dim); pointer-events:none; background:rgba(9,11,15,.62); padding:4px 12px; border-radius:2px; letter-spacing:.02em}
 #toast{position:absolute; left:50%; top:24%; transform:translateX(-50%); font-size:32px; font-weight:800; pointer-events:none; opacity:0; transition:opacity .25s; text-shadow:0 2px 14px rgba(0,0,0,.7); white-space:nowrap}
-#lights{position:absolute; left:50%; top:10%; transform:translateX(-50%); display:flex; gap:10px; background:#0c0d0f; padding:12px 14px; border-radius:8px; pointer-events:none; transition:opacity .5s; opacity:0}
-.col{display:flex; flex-direction:column; gap:8px}
-.bulb{width:32px; height:32px; border-radius:50%; background:#2a1111; box-shadow:inset 0 0 0 2px #000}
-.bulb.on{background:radial-gradient(circle at 40% 35%,#ff8a8a,#e10600 55%,#8a0400); box-shadow:0 0 18px #e10600}
+#lights{position:absolute; left:50%; top:10%; transform:translateX(-50%); display:flex; gap:9px; pointer-events:none; transition:opacity .5s; opacity:0}   /* 12-25: five small round lamps and nothing behind them, as on the F1 broadcast */
+.bulb{width:28px; height:28px; border-radius:50%; background:radial-gradient(circle,rgba(255,255,255,.3) 32%,transparent 42%) 50% 50%/4px 4px,rgba(46,49,56,.7); box-shadow:0 0 0 1.5px rgba(222,226,233,.62),0 1px 6px rgba(0,0,0,.5)}
+.bulb.on{background:radial-gradient(circle,rgba(255,196,150,.75) 30%,transparent 42%) 50% 50%/4px 4px,#f5330f; box-shadow:0 0 0 1.5px #ff7a55,0 0 12px rgba(255,60,20,.8)}
 .overlay{position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:max(16px,var(--sat)) max(16px,var(--sar)) max(16px,var(--sab)) max(16px,var(--sal)); background:rgba(8,10,14,.45)}
 .overlay[hidden]{display:none}
 .card{background:rgba(21,23,27,.94); border-top:6px solid; border-image:repeating-linear-gradient(90deg,var(--kerb) 0 22px,#fff 22px 44px) 6;
@@ -193,7 +192,7 @@ tr.me td{color:var(--yellow)}
 #touch button{width:66px; height:66px; border-radius:50%; background:rgba(20,22,26,.7); font-size:22px; touch-action:none}
 body.touch #touch{display:flex}
 body.touch #hudSpeed{bottom:94px} body.touch #tower{display:none} body.touch #camTag{display:none}
-@container (max-width:640px){ #tower{display:none} #pos{font-size:32px} #spd{font-size:44px} #hudTime{min-width:150px} #hudTime .cur b{font-size:20px} .bulb{width:22px;height:22px} .two{grid-template-columns:1fr} }
+@container (max-width:640px){ #tower{display:none} #pos{font-size:32px} #spd{font-size:44px} #hudTime{min-width:150px} #hudTime .cur b{font-size:20px} .two{grid-template-columns:1fr} }
 @media (prefers-reduced-motion:reduce){ #toast,#lights{transition:none} }
 .badge{display:inline-block; font-size:11px; font-weight:800; padding:1px 6px; border-radius:2px; margin:5px 4px 0 0; background:rgba(255,255,255,.1); color:var(--dim); letter-spacing:.03em}
 .badge.on{background:#3ddc84; color:#0b0d10} .badge.ovt.on{background:#b16cff; color:#fff} .badge.ovt.pend{background:rgba(177,108,255,.25); color:#e3d0ff} .badge.ovt.pend.ok{background:rgba(177,108,255,.55); color:#fff}
@@ -309,7 +308,7 @@ body.touch .ty{padding:1px 3px; border-radius:4px} body.touch .tygrid{margin:4px
 body.touch #dmgBox{margin-top:5px; gap:6px} body.touch #dmgCar{width:28px; height:46px} body.touch #dmgTxt{font-size:10px; line-height:1.3}
 body.touch #pitInfo{font-size:11px; margin-top:4px}
 body.touch #toast{font-size:22px; top:28%}
-body.touch #lights{top:16%; padding:8px 10px; gap:6px} body.touch .bulb{width:20px; height:20px} body.touch .col{gap:5px}
+body.touch #lights{top:16%; gap:7px} body.touch .bulb{width:18px; height:18px; background-size:3px 3px,auto}
 body.touch #tower, body.touch #camTag{display:none}
 /* phones: compact HUD */
 body.touch #tyres{width:108px; padding:4px 6px; top:calc(50px + var(--sat))}
@@ -8859,8 +8858,8 @@ let damageMode=['off','normal','sim'].includes(loadLS('lightsout3d-dmg'))?loadLS
 let weather=loadLS('lightsout3d-wx')||'dry',rainInt=['light','heavy'].includes(loadLS('lightsout3d-rain'))?loadLS('lightsout3d-rain'):'rnd',incidents=loadLS('lightsout3d-inc')||'often',startMode=loadLS('lightsout3d-st')||'manual',SCM=null,EXPO=0.72;
 let startComp=['S','M','H','I','W'].includes(loadLS('lightsout3d-sc'))?loadLS('lightsout3d-sc'):'M',state='loading',race=null,meshes=[],SW=null,teamSel=(x=>x!=null&&x!==''&&TEAMS[+x]?+x:9)(loadLS('lightsout3d-team')),laps=[3,5,10].includes(+loadLS('lightsout3d-laps'))?+loadLS('lightsout3d-laps'):3,diff=['easy','normal','hard'].includes(loadLS('lightsout3d-diff'))?loadLS('lightsout3d-diff'):'normal',cdT=0,cdLit=0,cdHold=1,doneT=0,toastT=0,towerT=0,sessionBest=null;
 let gameMode=['race','quali','practice'].includes(loadLS('lightsout3d-mode'))?loadLS('lightsout3d-mode'):'race',formOn=(loadLS('lightsout3d-fml')||'on')==='on',FF=false,pausedFrom='race',lastStart=null;
-const lightCols=(()=>{let h='';for(let i=0;i<5;i++)h+='<div class="col"><div class="bulb"></div><div class="bulb"></div></div>';$('lights').innerHTML=h;return [...document.querySelectorAll('#lights .col')];})();
-function setLights(n){lightCols.forEach((c,i)=>c.querySelectorAll('.bulb').forEach(b=>b.classList.toggle('on',i<n)));if(WORLD)WORLD.gantry.forEach((m,i)=>m.color.set(i<n?0xff2a1a:0x2a0505));}
+const bulbs=(()=>{const e=$('lights');e.innerHTML='<div class="bulb"></div>'.repeat(5);return [...e.children];})();
+function setLights(n){bulbs.forEach((b,i)=>b.classList.toggle('on',i<n));if(WORLD)WORLD.gantry.forEach((m,i)=>m.color.set(i<n?0xff2a1a:0x2a0505));}
 function togglePit(){if(!race||state!=='race')return;const p=race.player;if(p.pit||p.fin!=null)return;
   if(race.form||race.rc.flag==='red'){toast(race.rc.flag==='red'?'레드 플래그 · 자동 피트인':'포메이션 랩 · 피트인 불가','#fff');return;}
   p.pitReq=!p.pitReq;if(p.pitReq&&!p.nextComp)p.nextComp=pickCompound(race,p);
@@ -9452,7 +9451,8 @@ function beginCountdown(){state='countdown';cdT=0;cdLit=0;cdHold=0.4+Math.random
   const sweep=!race.restart&&!TUT,coach=sweep&&coachLeft()>0;
   if(sweep){PRE={ph:'grid',t:0,coach};$('lights').style.opacity=0;CINE={ph:'grid'};document.body.classList.add('cine');return;}
   lightsGo();}
-function lightsGo(){$('lights').style.opacity=1;if(!isTouch&&startMode==='manual')setTimeout(()=>{if(state==='countdown')toast('스페이스+↑ 로 대기 → 불 꺼지면 스페이스 떼기','#fff',3.2);},250);}
+function lightsGo(){const L=$('lights');L.style.opacity=1;L.style.top=!(MIR&&MIR.on)?'':isTouch?'max(16%,'+((hc.mirY??58)+mirSize().h+14)+'px)':'31%';   // 12-25: clear of the rear-view mirror (and, on a PC, of the start hint under it)
+ if(!isTouch&&startMode==='manual')setTimeout(()=>{if(state==='countdown')toast('스페이스+↑ 로 대기 → 불 꺼지면 스페이스 떼기','#fff',3.2);},250);}
 function preStep(dt){const p=PRE;p.t+=dt;if(cdT>0||p.skip||p.t>=(p.ph==='grid'?GRID_T:COACH_T))preNext();}
 function preNext(){const p=PRE;if(!p)return;
   if(p.ph==='grid'){if(CINE&&CINE.ph==='grid'){CINE=null;document.body.classList.remove('cine');if(isTouch)layoutTouchHUD();}if(p.coach&&cdT===0){p.ph='coach';p.t=0;p.skip=false;coachShow();return;}}
