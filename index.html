@@ -4290,7 +4290,7 @@ function buildHeights(renderer){
     for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;if(dist[k]<13)continue;const d=LK.near(x0+gx*cell,z0+gz*cell);if(d<-5&&!(dist[k]<52&&LK.keep(x0+gx*cell,z0+gz*cell)))hm[k]=wl-3;}}
   // Baku: the hill the three flame-shaped towers stand on; Spielberg: the level ground under the main grandstand
   if(TRK.id==='baku')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx;hm[k]+=58*smooth((460-Math.hypot(x0+gx*cell+2180,z0+gz*cell-1400))/330)*smooth((dist[k]-70)/90);}
-  if(TRK.id==='spielberg')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx,d=Math.hypot(x0+gx*cell+209,z0+gz*cell+382);if(d<130){const w=(1-smooth((d-78)/50))*smooth((dist[k]-15)/16);hm[k]=hm[k]*(1-w)+(12.5+6.5*(1-smooth((d-9)/52)))*w;}}   // and the open knoll the bull stands on
+  if(TRK.id==='spielberg')for(let gz=0;gz<nz;gz++)for(let gx=0;gx<nx;gx++){const k=gz*nx+gx,d=Math.hypot(x0+gx*cell+209,z0+gz*cell+382);if(d<130){const w=(1-smooth((d-78)/50))*smooth((dist[k]-30)/16);hm[k]=hm[k]*(1-w)+(12.5+6.5*(1-smooth((d-9)/52)))*w;}}   // and the open knoll the bull stands on
   if(TRK.id==='spielberg')for(let r=-185;r<=52;r++){const i=wrap(r),q=P[i],t=T[i],w0=smooth((Math.min(r+185,52-r))/9);for(let o=HALF+4;o<=84;o+=cell*0.5){const gx=Math.round((q[0]+t[1]*o-x0)/cell),gz=Math.round((q[1]-t[0]*o-z0)/cell);if(gx<0||gz<0||gx>=nx||gz>=nz)continue;const k=gz*nx+gx;if(dist[k]<o-3)continue;const w=smooth((84-o)/26)*w0;hm[k]=hm[k]*(1-w)+TR.H[i]*w;}}
   if(!ML&&!LK&&TRK.theme==='city'&&TRK.id!=='miami'){let zmx=-1e9,hmn=1e9;for(let i=0;i<N;i++){zmx=Math.max(zmx,P[i][1]);hmn=Math.min(hmn,TR.H[i]);}
     const wl=hmn-1.6,wz=zmx+100;HD.water=wl;
@@ -5999,7 +5999,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
         f([P3(1,q),P3(2,q),P3(3,q),P3(4,q),Z(55,19,57.5),Z(27,19.5,58.5)],SV);f([P3(0,q),P3(1,q),Z(27,19.5,58.5)],SV2);f([P3(0,q),Z(27,19.5,58.5),P3(7,q)],SV2);f([P3(7,q),Z(27,19.5,58.5),Z(55,19,57.5),P3(5,q),P3(6,q)],lin('#59626a'));
         f([Z(33,28.6,60.4),Z(52,25.6,57.9),Z(52,22.6,58),Z(40,24.4,59.4)],lin('#3a5566'));}
       strip(W0+12,W1-12,[52,-3],[52,13],lin('#33434d'),[n[0],0,n[1]]);for(const s of[W0+12,W1-12])face(G,[V(s,BL,-3),V(s,52,-3),V(s,52,13),V(s,BL,13)],[0,0,1,0,1,1,0,1],lin('#33434d'),[e[0]*(s===W0+12?-1:1),0,e[1]*(s===W0+12?-1:1)]);
-      for(let s=S0;s<S1;s+=3)for(let l=24;l<48;l+=3){const p=V(s,l,0);occMark(p[0],p[2],0,2,2);}for(let s=W0;s<W1;s+=3)for(let l=46;l<56;l+=3){const p=V(s,l,0);occMark(p[0],p[2],0,2,2);}
+      for(let s=S0;s<S1;s+=3)for(let l=27;l<48;l+=3){const p=V(s,l,0);occMark(p[0],p[2],0,2,2);}for(let s=W0;s<W1;s+=3)for(let l=46;l<56;l+=3){const p=V(s,l,0);occMark(p[0],p[2],0,2,2);}
       (W.lm=W.lm||[]).push(['hall',V(mid,30,0)[0],V(mid,30,0)[2],y0+20]);}
     // rusted plates with angular holes
     const cc=mkCanvas(256,256),cg=cc.getContext('2d');cg.fillStyle='#573125';cg.fillRect(0,0,256,256);for(let k=0;k<500;k++){cg.fillStyle=pick(['rgba(104,58,40,.35)','rgba(48,24,18,.35)','rgba(140,84,52,.22)']);cg.fillRect(rnd()*256,rnd()*256,4+rnd()*22,3+rnd()*14);}
@@ -6042,7 +6042,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     occMark(-1255,686,0,36,30);CLR.push([-1246,690,34],[-1212,694,32],[175,-165,42],[165,-115,36],[185,-205,34]);   // the round keep (built with the old town below) and the views of it and of the seat of government
     // the seafront stays open: gardens and trees between the lap and the water
     W.clrLate=[[-2170,1390,190],[-2010,1290,110],[-1930,1190,80],[-2060,1120,80]];for(let s=4120;s<5900;s+=26){const i=wrap(Math.round(s/STEP));for(const o of[42,92]){const q=frameAt(i,TR.LP[i]+o);W.clrLate.push([q.x,q.z,34]);}
-      for(const o of[7,16,34,58,84,112]){const q=frameAt(wrap(i+Math.floor(rnd()*13)),TR.LP[i]+o+rnd()*8);if(rnd()<0.36&&LK.near(q.x,q.z)>18&&!occAt(q.x,q.z)&&!inCorr(q.x,q.z,4))W.treeSpots.push([q.x,q.z,6+rnd()*5]);}}
+      for(const o of[34,58,84,112]){const q=frameAt(wrap(i+Math.floor(rnd()*13)),TR.LP[i]+o+rnd()*8);if(rnd()<0.36&&LK.near(q.x,q.z)>18&&!occAt(q.x,q.z)&&!inCorr(q.x,q.z,4))W.treeSpots.push([q.x,q.z,6+rnd()*5]);}}
     for(let k=0;k<700&&W.treeSpots.length<290;k++){const an=-2+rnd()*3,r=110+rnd()*200,x=-2150+Math.cos(an)*r,z=1370+Math.sin(an)*r;if(!occAt(x,z)&&LK.near(x,z)>20&&!inCorr(x,z,8))W.treeSpots.push([x,z,6+rnd()*6]);}
     lawn((x,z)=>{const d=dXZ(x,z);return z>-20&&x>-1400&&x<260&&d>12&&d<240&&LK.near(x,z)<230&&(x+z*2.2>-1350||x>-1000)&&(()=>{let b=1e18,bi=0;for(let i=0;i<N;i+=6){const q=(P[i][0]-x)**2+(P[i][1]-z)**2;if(q<b){b=q;bi=i;}}return bi*STEP>4080&&bi*STEP<5930&&-T[bi][1]*(x-P[bi][0])+T[bi][0]*(z-P[bi][1])>0;})()||Math.hypot(x+2170,z-1390)<430&&d>40;},[0.5,0.66,0.34]);
     const ys=[[],[],[]];for(let k=0;k<300&&ys[0].length+ys[1].length+ys[2].length<8;k++){const x=-1100+rnd()*1500,z=250+rnd()*900;if(LK.near(x,z)<-20)ys[rnd()<0.15?2:rnd()<0.3?1:0].push([x,z,rnd()*6.28,12+rnd()*16]);}yachts(ys);
