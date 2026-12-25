@@ -8161,7 +8161,7 @@ function teamShape(kit,ti){
 }
 // the reflections of a car's black and metal parts: the road under it, not the meadow of the photo (W.roadEnv). Set as the mesh is drawn, so it follows the rain, the tunnel and the replay by itself
 // Black and metal parts take the one with a paler sky (car: a black wing is not to turn blue), paint the one with the sky as it is (road): only the green under it is gone
-function setEnv(m,e){if(m.envMap!==e){m.envMap=e;m.needsUpdate=true;}}
+function setEnv(m,e){if(m.isMeshStandardMaterial&&m.envMap!==e){m.envMap=e;m.needsUpdate=true;}}
 function carEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.car||null);}
 function paintEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.road||null);}
 function buildCar(kit,scene,c){
