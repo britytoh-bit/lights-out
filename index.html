@@ -4726,10 +4726,11 @@ function buildWorld(scene,renderer,opt){
      const vz=(guv.getY(GS+1)-guv.getY(0))/((pa.getZ(GS+1)-pa.getZ(0))||1);
      for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),x2=f(x,cx,bx0,bx1),z2=f(z,cz,bz0,bz1);pa.setX(i,x2);pa.setZ(i,z2);guv.setXY(i,guv.getX(i)+(x2-x)/6000,guv.getY(i)+(z2-z)*vz);}}
    const photo=TH==='park'||TH==='forest';
-   for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),stripe=(Math.floor((x+z*0.3)/14)%2)?(photo?1.03:1.07):(photo?0.97:0.93),n=(photo?0.86:0.78)+(photo?0.28:0.42)*fbm(x/140,z/140,64,4,11);const v=(TH==='desert'||TH==='city'?1:stripe)*n*0.9;
+   const gcol=W.groundCol=(x,z)=>{const stripe=(Math.floor((x+z*0.3)/14)%2)?(photo?1.03:1.07):(photo?0.97:0.93),n=(photo?0.86:0.78)+(photo?0.28:0.42)*fbm(x/140,z/140,64,4,11);const v=(TH==='desert'||TH==='city'?1:stripe)*n*0.9;
      const tint=photo?(TH==='forest'?[0.86,0.94,0.84]:[1.0,1.0,0.94]):TH==='desert'?[1.02,0.98,0.92]:[0.95,0.95,0.97];
      let nf=1;if(NT){let d=HD.on?dXZ(x,z):1e9;if(!(d<1e8)){d=1e9;for(let k=0;k<N;k+=6){d=Math.min(d,Math.hypot(x-P[k][0],z-P[k][1]));if(d<40)break;}}nf=0.3+0.7*(1-smooth((d-40)/180));}   // v12e: away from the floodlit track the ground falls into darkness
-     col.push(v*tint[0]*nf,v*tint[1]*nf,v*tint[2]*nf);}
+     return [v*tint[0]*nf,v*tint[1]*nf,v*tint[2]*nf];};
+   for(let i=0;i<pa.count;i++)col.push(...gcol(pa.getX(i),pa.getZ(i)));
    gg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
    if(HD.on)for(let i=0;i<pa.count;i++){const d=dXZ(pa.getX(i),pa.getZ(i));pa.setY(i,-0.45*(1-smooth((d-50)/45)));}   // keep the (coarser) ground under the run-off bands
    const gm=wetReg(new THREE.MeshStandardMaterial({map:grass,vertexColors:true,roughness:1}),0.6,0.7);
@@ -5870,7 +5871,9 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
   // heights from its tags or worked out from photographs; shapes only, no names or logos). They come before the streets are filled in, so
   // nothing else is built through them. =====
   // -- the water of a mapped shore and the paved quay round it --
-  const lakeWorld=()=>{const wild=RID==='montreal'||RID==='melbourne',G=MB.flat,QC=lin(RID==='melbourne'?'#33491a':RID==='jeddah'?'#a99d84':wild?'#425f22':'#cfc9bd'),QW=lin(wild?'#5f5b4e':'#a9a499'),L=LK.RG.flat(),idx=[],pos=L.flatMap(([x,z])=>[x,LK.WL,z]);
+  // (turf: banks and islets that carry on the ground's own grass)
+  const turfMesh=()=>{const T2=W.turf,[ccx,ccz]=W.center;if(!T2||!T2.i.length)return;for(let k=0,o=0;o<T2.p.length;k++,o+=3){const x=T2.p[o],z=T2.p[o+2],c=W.groundCol(x,z);T2.u[k*2]=.5+(x-ccx)/6000;T2.u[k*2+1]=.5-(z-ccz)/6000;for(let q=0;q<3;q++)T2.c[o+q]=c[q];}mesh(T2,W.ground.material,false);};
+  const lakeWorld=()=>{W.turf=GB();const wild=RID==='montreal'||RID==='melbourne',G=MB.flat,QC=lin(RID==='jeddah'?'#a99d84':'#cfc9bd'),QW=lin(wild?'#5f5b4e':'#a9a499'),L=LK.RG.flat(),idx=[],pos=L.flatMap(([x,z])=>[x,LK.WL,z]);
     {let o=0;for(const R of LK.RG){for(const t of THREE.ShapeUtils.triangulateShape(R.map(p=>new THREE.Vector2(p[0],p[1])),[]))idx.push(o+t[0],o+t[2],o+t[1]);o+=R.length;}}
     const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(L.flatMap(([x,z])=>[x/31+z/90,z/31-x/90]),2));wg.setAttribute('normal',new THREE.Float32BufferAttribute(L.flatMap(()=>[0,1,0]),3));wg.setIndex(idx);
     if(new THREE.Vector3().crossVectors(new THREE.Vector3(L[idx[1]][0]-L[idx[0]][0],0,L[idx[1]][1]-L[idx[0]][1]),new THREE.Vector3(L[idx[2]][0]-L[idx[0]][0],0,L[idx[2]][1]-L[idx[0]][1])).y<0)for(let k=0;k<idx.length;k+=3){const t=idx[k+1];idx[k+1]=idx[k+2];idx[k+2]=t;}wg.setIndex(idx);
@@ -5882,7 +5885,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     for(let it=0;it<2;it++)for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length];if(Math.hypot(a[0]-b[0],a[1]-b[1])<0.5)a[6]=b[6]=Math.max(a[6],b[6]);}
     for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length],A=(q,w,y)=>[q[0]+q[2]*w,q[6]+y,q[1]+q[3]*w],n=[a[2],0,a[3]],m=[-a[2],0,-a[3]];
       if(Math.hypot(a[0]-b[0],a[1]-b[1])>0.5){face(G,[A(a,0,0),A(b,0,0),[b[0],LK.WL-3,b[1]],[a[0],LK.WL-3,a[1]]],[0,0,1,0,1,1,0,1],QW,m);if(!a[7]&&!wild)face(G,[A(a,0,0.35),A(b,0,0.35),A(b,0,-0.3),A(a,0,-0.3)].map(p=>[p[0]+m[0]*0.12,p[1],p[2]+m[2]*0.12]),[0,0,1,0,1,1,0,1],WHT,m);if(!a[7]&&!wild)face(G,[A(a,-0.12,0.35),A(b,-0.12,0.35),A(b,0.6,0.35),A(a,0.6,0.35)],[0,0,1,0,1,1,0,1],WHT,[0,1,0]);}
-      const GT=G,dn=wild?-0.9:0,w1=q=>wild?Math.max(0.6,q[4]-4):q[4];   // (grass: the last 4 m go down under the ground beside them: no step between the two)
+      const GT=wild?W.turf:G,dn=wild?-0.9:0,w1=q=>wild?Math.max(0.6,q[4]-4):q[4];   // (grass: the last 4 m go down under the ground beside them: no step between the two)
       face(GT,[A(a,0.5,0),A(b,0.5,0),A(b,w1(b),0),A(a,w1(a),0)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(dn)face(GT,[A(a,w1(a),0),A(b,w1(b),0),A(b,b[4],dn),A(a,a[4],dn)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(!a[7])face(G,[A(a,a[4],dn),A(b,b[4],dn),A(b,b[4],-4),A(a,a[4],-4)],[0,0,1,0,1,1,0,1],QW,n);}
     return Q;});return {G,Q:QQ[0]};};
   const yachts=(ys,wl)=>{const ym=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.32,metalness:0.08}),m4=new THREE.Matrix4(),qq=new THREE.Quaternion();
@@ -6043,7 +6046,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     // each where it stands with its real height (they share the glass and stone walls of the streets of the other circuits: no draw call of their own)
     const G=GB(),{Q}=lakeWorld(),y=LK.WL,GR2=lin('#4a6a2c'),BK=lin('#55503f'),DK=lin('#2c3236'),WD=lin('#8a7358'),GS=lin('#41565e');
     for(const p of [[[36,-914],[16,-912],[4,-900],[-2,-837],[0,-795],[6,-784],[5,-769],[14,-756],[32,-748],[52,-757],[59,-774],[68,-824],[72,-879],[66,-907]],[[-386,-722],[-396,-762],[-428,-774],[-443,-761],[-448,-738],[-428,-713],[-407,-703],[-388,-710]],[[-348,-661],[-342,-664],[-341,-686],[-354,-705],[-366,-681]]]){
-      block(G,p,y-2,y+.9,BK,1,1,G,GR2);const cx=p.reduce((a,q)=>a+q[0],0)/p.length,cz=p.reduce((a,q)=>a+q[1],0)/p.length;
+      block(G,p,y-2,y+.9,BK,1,1,W.turf,GR2);const cx=p.reduce((a,q)=>a+q[0],0)/p.length,cz=p.reduce((a,q)=>a+q[1],0)/p.length;
       for(let k=0;k<p.length*2;k++){const q=p[k>>1],r=p[((k>>1)+1)%p.length],t=k%2/2,x=q[0]+(r[0]-q[0])*t,z=q[1]+(r[1]-q[1])*t,f=.12+.7*hash2(k,p.length,31);W.treeSpots.push([x+(cx-x)*f,z+(cz-z)*f,5+hash2(k,3,p.length)*5]);}}
     // the lakeside: long low roofs over dark glass, a deck on piles in front
     const shed=(pl,h,wall,over)=>{const c=[pl.reduce((a,q)=>a+q[0],0)/pl.length,pl.reduce((a,q)=>a+q[1],0)/pl.length],b=Math.max(...pl.map(q=>hXZ(...q)),y+1.3),big=pl.map(q=>[c[0]+(q[0]-c[0])*over,c[1]+(q[1]-c[1])*over]);
@@ -6432,7 +6435,7 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     // car parks and lawns round it: nothing tall stands between the lap and the stadium
     W.clrLate=[[-38,197,190],[-530,335,92],[-385,345,70],[130,300,70],[60,60,60]];(W.lm=W.lm||[]).push(['stadium',cx,cz,y0+40]);}
   };
-  if(LM1[RID]&&!ML)try{LM1[RID]();}catch(e){console.error('landmarks 1',e);}
+  if(LM1[RID]&&!ML)try{LM1[RID]();turfMesh();}catch(e){console.error('landmarks 1',e);}
   W.siteWays=[];W.mappedStands=[];
   if(RID==='vegas'){
     // Side streets and surface parking share one draw call. Clip at race infrastructure.
