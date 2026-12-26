@@ -4199,6 +4199,8 @@ function lakeOf(){const L=LAKE[TRK.id];if(!L)return null;if(LAKEC&&LAKEC.P===P)r
     // points within 0.5 m of the line between their neighbours go; where the moved line crosses itself, the little loop is cut off
     const o=[],h=S.length>>1,thin=A=>{const a=A[0],b=A[A.length-1],ex=b[0]-a[0],ez=b[1]-a[1],q=Math.hypot(ex,ez);let m=.5,f=0;for(let i=1;i<A.length-1;i++){const d=q>1e-6?Math.abs(ex*(A[i][1]-a[1])-ez*(A[i][0]-a[0]))/q:Math.hypot(A[i][0]-a[0],A[i][1]-a[1]);if(d>m){m=d;f=i;}}if(f){thin(A.slice(0,f+1));thin(A.slice(f));}else o.push(a);};thin(S.slice(0,h+1));thin(S.slice(h).concat([S[0]]));
     for(let a=0;a<o.length;a++)for(let b=Math.min(o.length-1,a+14);b>a+1;b--){const p=o[a],q=o[a+1],r=o[b],s=o[(b+1)%o.length];if(s===p)continue;const ux=q[0]-p[0],uz=q[1]-p[1],vx=s[0]-r[0],vz=s[1]-r[1],D=ux*vz-uz*vx;if(Math.abs(D)<1e-9)continue;const t=((r[0]-p[0])*vz-(r[1]-p[1])*vx)/D,w=((r[0]-p[0])*uz-(r[1]-p[1])*ux)/D;if(t>0&&t<1&&w>0&&w<1){o.splice(a+1,b-a,[p[0]+ux*t,p[1]+uz*t]);break;}}
+    // where two stretches of the lap push against each other: no hooks of a few metres
+    for(let a=0;a<o.length&&o.length>4;a++){const p=o[(a+o.length-1)%o.length],q=o[a],r=o[(a+1)%o.length],ux=q[0]-p[0],uz=q[1]-p[1],vx=r[0]-q[0],vz=r[1]-q[1],u=Math.hypot(ux,uz),v=Math.hypot(vx,vz);if(Math.min(u,v)<16&&ux*vx+uz*vz<-.1*u*v){const [d,,m]=at(q[0],q[1]);if(d<m+32){o.splice(a,1);a=Math.max(-1,a-3);}}}
     return o;};
   const RG=(L[0][0].length?L:[L]).map(R=>KM?step(R):R),D=RG.map(shore),near=D.length<2?D[0]:(x,z)=>{let b=60;for(const d of D)b=Math.min(b,d(x,z));return b;};   // (Montreal: several waters)
   return LAKEC={P,RG,near,keep,KM,WL:0};}
