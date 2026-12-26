@@ -4185,10 +4185,23 @@ function lakeOf(){const L=LAKE[TRK.id];if(!L)return null;if(LAKEC&&LAKEC.P===P)r
     for(let k=0,j=L.length-1;k<L.length;j=k++){const [ax,az]=L[j],[bx,bz]=L[k],ex=bx-ax,ez=bz-az,t=Math.max(0,Math.min(1,((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez))),dx=ax+ex*t-x,dz=az+ez*t-z;b=Math.min(b,dx*dx+dz*dz);
       if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)q=!q;}
     return Math.min(60,Math.sqrt(b))*(q?-1:1);};};
-  const RG=L[0][0].length?L:[L],D=RG.map(shore),near=D.length<2?D[0]:(x,z)=>{let b=60;for(const d of D)b=Math.min(b,d(x,z));return b;};   // (Montreal: several waters)
   // Montreal's walls stand up to 32 m from the middle of the road: the ground inside them, and one step of the ground mesh beyond, keeps its height (12-26: also round Melbourne's lake and on Jeddah's shore)
   const KM={montreal:17,melbourne:19,jeddah:20}[TRK.id],keep=KM?(x,z)=>{let b=1e18,j=0;for(let i=0;i<N;i+=3){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<b){b=d;j=i;}}return Math.sqrt(b)<(-T[j][1]*(x-P[j][0])+T[j][0]*(z-P[j][1])>0?TR.LP[j]:TR.LN[j])+KM;}:()=>false;
-  return LAKEC={P,RG,near,keep,WL:0};}
+  // Where the mapped shore runs nearer than that, the ground came out over the quay in saw teeth (the mesh steps 5-14 m): the line itself steps back from the road there,
+  // by the ground kept level and three quarters of a mesh step more, so the water, the quay and the ground follow one line. A point every 6 m near the lap.
+  const span=a=>{let lo=1e9,hi=-1e9;for(const p of P){lo=Math.min(lo,p[a]);hi=Math.max(hi,p[a]);}return (hi-lo+600)/240;},pad=KM?0.75*Math.max(span(0),span(1)):0;
+  const step=L=>{const at=(x,z)=>{let b=1e18,j=0;for(let i=0;i<N;i+=2){const d=(P[i][0]-x)**2+(P[i][1]-z)**2;if(d<b){b=d;j=i;}}return [Math.sqrt(b),j,(-T[j][1]*(x-P[j][0])+T[j][0]*(z-P[j][1])>0?TR.LP[j]:TR.LN[j])+KM+pad];},S=[];
+    for(let k=0;k<L.length;k++){const a=L[k],b=L[(k+1)%L.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6);S.push([a[0],a[1]]);for(let j=1;j<n;j++){const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n,[d,,m]=at(x,z);if(d<m+30)S.push([x,z]);}}
+    // the nearest point comes to that distance, what lies within 30 m behind it moves along, less and less (the near bank of a narrow channel does not run over the far one)
+    let lo=0;for(const p of S){const [d,,m]=at(p[0],p[1]);lo=Math.min(lo,d-m);}if(!lo)return L;const put=(p,j,q)=>{p[0]=P[j][0]+(p[0]-P[j][0])*q;p[1]=P[j][1]+(p[1]-P[j][1])*q;};
+    for(const p of S){const [d,j,m]=at(p[0],p[1]);if(d-m<30)put(p,j,(m+(d-m-lo)*30/(30-lo))/Math.max(d,.1));}
+    for(const p of S)for(let it=0;it<6;it++){const [d,j,m]=at(p[0],p[1]);if(d>=m-.05)break;put(p,j,m/Math.max(d,.1));}
+    // points within 0.5 m of the line between their neighbours go; where the moved line crosses itself, the little loop is cut off
+    const o=[],h=S.length>>1,thin=A=>{const a=A[0],b=A[A.length-1],ex=b[0]-a[0],ez=b[1]-a[1],q=Math.hypot(ex,ez);let m=.5,f=0;for(let i=1;i<A.length-1;i++){const d=q>1e-6?Math.abs(ex*(A[i][1]-a[1])-ez*(A[i][0]-a[0]))/q:Math.hypot(A[i][0]-a[0],A[i][1]-a[1]);if(d>m){m=d;f=i;}}if(f){thin(A.slice(0,f+1));thin(A.slice(f));}else o.push(a);};thin(S.slice(0,h+1));thin(S.slice(h).concat([S[0]]));
+    for(let a=0;a<o.length;a++)for(let b=Math.min(o.length-1,a+14);b>a+1;b--){const p=o[a],q=o[a+1],r=o[b],s=o[(b+1)%o.length];if(s===p)continue;const ux=q[0]-p[0],uz=q[1]-p[1],vx=s[0]-r[0],vz=s[1]-r[1],D=ux*vz-uz*vx;if(Math.abs(D)<1e-9)continue;const t=((r[0]-p[0])*vz-(r[1]-p[1])*vx)/D,w=((r[0]-p[0])*uz-(r[1]-p[1])*ux)/D;if(t>0&&t<1&&w>0&&w<1){o.splice(a+1,b-a,[p[0]+ux*t,p[1]+uz*t]);break;}}
+    return o;};
+  const RG=(L[0][0].length?L:[L]).map(R=>KM?step(R):R),D=RG.map(shore),near=D.length<2?D[0]:(x,z)=>{let b=60;for(const d of D)b=Math.min(b,d(x,z));return b;};   // (Montreal: several waters)
+  return LAKEC={P,RG,near,keep,KM,WL:0};}
 const SURVEY=SITE_SURVEY[TRK.id]||[];
 const VENUE={
  melbourne:['#167a68','tent','lake',1,0.35,.22],
@@ -5863,13 +5876,14 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     if(new THREE.Vector3().crossVectors(new THREE.Vector3(L[idx[1]][0]-L[idx[0]][0],0,L[idx[1]][1]-L[idx[0]][1]),new THREE.Vector3(L[idx[2]][0]-L[idx[0]][0],0,L[idx[2]][1]-L[idx[0]][1])).y<0)for(let k=0;k<idx.length;k+=3){const t=idx[k+1];idx[k+1]=idx[k+2];idx[k+2]=t;}wg.setIndex(idx);
     const wn=W.waterTex||pixTex(128,128,(u,v)=>{const a=Math.sin(u/128*Math.PI*6+fbm(u/16,v/16,8,2,71)*4)*0.5,b=Math.sin(v/128*Math.PI*4+fbm(u/20,v/20,6.4,2,72)*3)*0.5,l=Math.hypot(a,b,2.2);return [clamp8((a/l*0.5+0.5)*255),clamp8((b/l*0.5+0.5)*255),clamp8((2.2/l*0.5+0.5)*255)];},true,true);wn.repeat.set(1,1);W.waterTex=wn;
     const wm=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:lin(NT?'#081218':RID==='yas'||RID==='jeddah'?'#154650':wild?'#28474f':'#24474c'),roughness:0.16,metalness:0.1,normalMap:wn,normalScale:new THREE.Vector2(wild?0.22:0.4,wild?0.22:0.4),envMapIntensity:0.75}));wm.material.userData.noHD=true;wm.userData.noBake=true;wm.receiveShadow=true;scene.add(wm);W.lakeMesh=wm;
-    // the quay: every 18 m (far off: 70 m) a height taken from the land beside it, 15 m deep (less where the circuit's barrier is nearer)
-    const QQ=LK.RG.map(L=>{const cw=THREE.ShapeUtils.isClockWise(L.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1,Q=[];for(let k=0;k<L.length;k++){const a=L[k],b=L[(k+1)%L.length],ex=b[0]-a[0],ez=b[1]-a[1],l=Math.hypot(ex,ez),far=Math.min(clearance((a[0]+b[0])/2,(a[1]+b[1])/2),clearance(a[0],a[1]),clearance(b[0],b[1]))>(wild?170:330),n=Math.max(1,Math.round(l/(far?70:wild?30:18))),nx=ez/l*cw,nz=-ex/l*cw;for(let j=0;j<=n;j++){const x=a[0]+ex*j/n,z=a[1]+ez*j/n;let w=wild&&RID==='montreal'?7:15;while(w>1&&(inCorr(x+nx*w,z+nz*w,0.6)||inCorr(x+nx*w*0.5,z+nz*w*0.5,0.6)))w-=1;Q.push([x,z,nx,nz,w,k,0,far]);}}
+    // the quay: every 18 m (far off: 70 m) a height taken from the land beside it, 15 m deep (less where the circuit's barrier is nearer; 20 m and more where the line has stepped back: it covers the last step of the lowered ground)
+    const QQ=LK.RG.map(L=>{const cw=THREE.ShapeUtils.isClockWise(L.map(p=>new THREE.Vector2(p[0],p[1])))?-1:1,Q=[];for(let k=0;k<L.length;k++){const a=L[k],b=L[(k+1)%L.length],ex=b[0]-a[0],ez=b[1]-a[1],l=Math.hypot(ex,ez),far=Math.min(clearance((a[0]+b[0])/2,(a[1]+b[1])/2),clearance(a[0],a[1]),clearance(b[0],b[1]))>(wild?170:330),n=Math.max(1,Math.round(l/(far?70:wild?30:18))),nx=ez/l*cw,nz=-ex/l*cw;for(let j=0;j<=n;j++){const x=a[0]+ex*j/n,z=a[1]+ez*j/n;let w=LK.KM?(wild?20:22):15;while(w>1&&(inCorr(x+nx*w,z+nz*w,0.6)||inCorr(x+nx*w*0.5,z+nz*w*0.5,0.6)))w-=1;Q.push([x,z,nx,nz,w,k,0,far]);}}
     for(const q of Q){let h=LK.WL+1.2;for(const f of[0.4,0.75,1])h=Math.max(h,LK.land(q[0]+q[2]*q[4]*f,q[1]+q[3]*q[4]*f));q[6]=h+0.05;}
     for(let it=0;it<2;it++)for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length];if(Math.hypot(a[0]-b[0],a[1]-b[1])<0.5)a[6]=b[6]=Math.max(a[6],b[6]);}
     for(let k=0;k<Q.length;k++){const a=Q[k],b=Q[(k+1)%Q.length],A=(q,w,y)=>[q[0]+q[2]*w,q[6]+y,q[1]+q[3]*w],n=[a[2],0,a[3]],m=[-a[2],0,-a[3]];
       if(Math.hypot(a[0]-b[0],a[1]-b[1])>0.5){face(G,[A(a,0,0),A(b,0,0),[b[0],LK.WL-3,b[1]],[a[0],LK.WL-3,a[1]]],[0,0,1,0,1,1,0,1],QW,m);if(!a[7]&&!wild)face(G,[A(a,0,0.35),A(b,0,0.35),A(b,0,-0.3),A(a,0,-0.3)].map(p=>[p[0]+m[0]*0.12,p[1],p[2]+m[2]*0.12]),[0,0,1,0,1,1,0,1],WHT,m);if(!a[7]&&!wild)face(G,[A(a,-0.12,0.35),A(b,-0.12,0.35),A(b,0.6,0.35),A(a,0.6,0.35)],[0,0,1,0,1,1,0,1],WHT,[0,1,0]);}
-      face(G,[A(a,0.5,0),A(b,0.5,0),A(b,b[4],0),A(a,a[4],0)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(!a[7])face(G,[A(a,a[4],0),A(b,b[4],0),A(b,b[4],-4),A(a,a[4],-4)],[0,0,1,0,1,1,0,1],QW,n);}
+      const GT=G,dn=wild?-0.9:0,w1=q=>wild?Math.max(0.6,q[4]-4):q[4];   // (grass: the last 4 m go down under the ground beside them: no step between the two)
+      face(GT,[A(a,0.5,0),A(b,0.5,0),A(b,w1(b),0),A(a,w1(a),0)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(dn)face(GT,[A(a,w1(a),0),A(b,w1(b),0),A(b,b[4],dn),A(a,a[4],dn)],[0,0,1,0,1,1,0,1],QC,[0,1,0]);if(!a[7])face(G,[A(a,a[4],dn),A(b,b[4],dn),A(b,b[4],-4),A(a,a[4],-4)],[0,0,1,0,1,1,0,1],QW,n);}
     return Q;});return {G,Q:QQ[0]};};
   const yachts=(ys,wl)=>{const ym=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.32,metalness:0.08}),m4=new THREE.Matrix4(),qq=new THREE.Quaternion();
     for(let kind=0;kind<3;kind++){const list=ys[kind];if(!list.length)continue;const im=new THREE.InstancedMesh(yachtGeo(kind),ym,list.length);
@@ -5946,7 +5960,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const q=sec(1);for(let k=0;k<10;k++){const u=k/10,v=u+.1,f=(u,sd)=>{const x=u*2-1;return P(x*q.w+q.o,sd*q.d*(1-.72*x*x),tp(u));};face(G,[f(u,1),f(v,1),f(v,-1),f(u,-1)],[0,0,1,0,1,1,0,1],GY,[0,1,0]);}
       block(G,[[260,920],[235,834],[352,820],[364,885]],y-1,y+9,lin('#cfd3d4'),1,1,G,lin('#b9bcba'));occPoly([[258,922],[231,831],[355,818],[367,886]],2);(W.lm=W.lm||[]).push(['sail',cx,cz,y+120]);W.clrLate=[[130,690,95],[215,775,95]];}   // (open ground between it and the hairpin)
     // the islets of the lagoon, boats in the marina and off the shore
-    for(const [p,h] of[[[[12,377],[-10,402],[-40,415],[-41,433],[-28,442],[17,453],[34,475],[50,457],[42,441],[60,412],[33,373]],1.3],[[[-153,601],[-168,607],[-167,640],[-146,648],[-138,639],[-146,612]],1.2]]){block(G,p,wl-3,wl+h,STO,1,1,G,lin('#7f8a58'));for(let k=0;k<p.length*2;k++){const c=[p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length],q=p[k%p.length],f=.25+.6*hash2(k,2,61);W.palmSpots.push([c[0]+(q[0]-c[0])*f,c[1]+(q[1]-c[1])*f,8+hash2(k,4,61)*4]);}}
+    for(const [p,h] of[[[[4,391],[-14,411],[-38,421],[-38,435],[-28,443],[8,451],[22,469],[34,455],[28,442],[42,419],[21,387]],1.3],[[[-153,601],[-168,607],[-167,640],[-146,648],[-138,639],[-146,612]],1.2]]){block(G,p,wl-3,wl+h,STO,1,1,G,lin('#7f8a58'));for(let k=0;k<p.length*2;k++){const c=[p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length],q=p[k%p.length],f=.25+.6*hash2(k,2,61);W.palmSpots.push([c[0]+(q[0]-c[0])*f,c[1]+(q[1]-c[1])*f,8+hash2(k,4,61)*4]);}}
     const ys=[[],[],[]];for(const [z,x0,x1] of[[-2530,-384,-306],[-2468,-352,-306],[-2400,-354,-306]]){box(G,(x0+x1)/2,wl+.3,z,0,x1-x0,.5,2.6,lin('#b9a58a'),[1,1]);for(let k=0;k*9<x1-x0-6;k++)if(hash2(k,z,3)<.6)ys[hash2(k,z,4)<.25?1:0].push([x0+5+k*9,z+(k%2?2.5:-2.5),k%2?-Math.PI/2:Math.PI/2,11+hash2(k,z,5)*8]);}
     for(const [x,z,a,l] of[[-560,-1500,1.2,16],[-640,-900,2,34],[-480,-300,.7,14],[-430,120,1.6,18],[-520,-1980,2.2,13]])ys[l>30?1:0].push([x,z,a,l]);yachts(ys);
     // the promenade: palms on both shores, lawns behind them; no blocks between the road and the water
@@ -6028,7 +6042,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
     // the lake the lap runs round, its three islands, the boathouses and the restaurant on its shore; beyond the park the towers of the city and of the avenue east of it,
     // each where it stands with its real height (they share the glass and stone walls of the streets of the other circuits: no draw call of their own)
     const G=GB(),{Q}=lakeWorld(),y=LK.WL,GR2=lin('#4a6a2c'),BK=lin('#55503f'),DK=lin('#2c3236'),WD=lin('#8a7358'),GS=lin('#41565e');
-    for(const p of [[[36,-914],[16,-912],[4,-900],[-2,-837],[0,-795],[6,-784],[5,-769],[14,-756],[32,-748],[52,-757],[59,-774],[68,-824],[72,-879],[66,-907]],[[-402,-710],[-412,-750],[-444,-762],[-459,-749],[-464,-726],[-444,-701],[-423,-691],[-404,-698]],[[-360,-659],[-354,-662],[-353,-684],[-366,-703],[-378,-679]]]){
+    for(const p of [[[36,-914],[16,-912],[4,-900],[-2,-837],[0,-795],[6,-784],[5,-769],[14,-756],[32,-748],[52,-757],[59,-774],[68,-824],[72,-879],[66,-907]],[[-386,-722],[-396,-762],[-428,-774],[-443,-761],[-448,-738],[-428,-713],[-407,-703],[-388,-710]],[[-348,-661],[-342,-664],[-341,-686],[-354,-705],[-366,-681]]]){
       block(G,p,y-2,y+.9,BK,1,1,G,GR2);const cx=p.reduce((a,q)=>a+q[0],0)/p.length,cz=p.reduce((a,q)=>a+q[1],0)/p.length;
       for(let k=0;k<p.length*2;k++){const q=p[k>>1],r=p[((k>>1)+1)%p.length],t=k%2/2,x=q[0]+(r[0]-q[0])*t,z=q[1]+(r[1]-q[1])*t,f=.12+.7*hash2(k,p.length,31);W.treeSpots.push([x+(cx-x)*f,z+(cz-z)*f,5+hash2(k,3,p.length)*5]);}}
     // the lakeside: long low roofs over dark glass, a deck on piles in front
