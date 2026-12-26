@@ -4395,15 +4395,15 @@ function useTex(mat,slot,name,o){o=o||{};getTex(name).then(t0=>texReady(()=>{con
 let NOISET=null;
 // 12-26 (사실감): from the air the grass was a chequerboard - the photo's own blotches every 2 m, the noise again every 22 m. The noise is now read at two sizes that never line up (290 m, and 47 m turned
 // by 37 deg), the second sample of the photo is turned and three times as large, and with distance the photo gives way to its own mean colour g.c, so only the irregular patches are left.
-// g: {m: metres per map tile, c: mean colour (linear), a / b: tint of the lush and the dry patches, k: how much the photo keeps close by, v: strength of the patches}
+// g: {m: metres per map tile, c: mean colour (linear), a / b: tint of the lush and the dry patches, k: how much the photo keeps close by, v: strength of the patches, t: of the small ones among them (~6 m: tufts on a hillside), f: how much of the photo is gone by 65 m}
 const farBump=(s,d)=>s.replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*(1.0-0.92*smoothstep(12.0,65.0,'+d+'));'));   // the bumps give way with distance as well: from the air their 2 m tile showed as a grid
 function antiTile(m,g){const v3=a=>'vec3('+a.map(x=>x.toFixed(3)).join(',')+')';m.onBeforeCompile=sh=>{HDINJ(sh,m);sh.uniforms.tNoise={value:NOISET};sh.fragmentShader='uniform sampler2D tNoise;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
 #ifdef USE_MAP
   vec2 gm=vUv*${g.m.toFixed(3)};vec3 nzA=texture2D(tNoise,gm*0.00345).rgb,nzB=texture2D(tNoise,mat2(0.7986,0.6018,-0.6018,0.7986)*gm*0.0213).rgb;
   vec4 texelColor=mapTexelToLinear(mix(texture2D(map,vUv),texture2D(map,mat2(0.7986,-0.6018,0.6018,0.7986)*vUv*0.31+nzA.rg*4.0),smoothstep(0.35,0.65,nzB.b)*0.75));
   float gd=length(vViewPosition),gr=(nzA.b-0.5)*1.5+(nzB.g-0.5)*0.9;
-  texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-0.9*smoothstep(10.0,65.0,gd)));
-  texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+((nzB.r-0.5)*0.55+(nzA.g-0.5)*0.5)*${(g.v||1).toFixed(2)});
+  texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-${(g.f||.9).toFixed(2)}*smoothstep(10.0,65.0,gd)));
+  texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+((nzB.r-0.5)*${(g.t||.55).toFixed(2)}+(nzA.g-0.5)*0.5)*${(g.v||1).toFixed(2)});
   diffuseColor*=texelColor;
 #endif`).replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float dry=1.0-0.55*roughnessFactor;reflectedLight.indirectSpecular*=dry;reflectedLight.directSpecular*=dry;}');sh.fragmentShader=farBump(sh.fragmentShader,'gd');};m.customProgramCacheKey=()=>'ground'+JSON.stringify(g);m.needsUpdate=true;}
 
@@ -4762,7 +4762,7 @@ function buildWorld(scene,renderer,opt){
    const gm=wetReg(new THREE.MeshStandardMaterial({map:grass,vertexColors:true,roughness:1}),0.6,0.7);
    if(photo){useTex(gm,'map','grass_c.jpg',{srgb:true,rep:[3000,3000]});useTex(gm,'normalMap','grass_n.jpg',{rep:[3000,3000],after:()=>gm.normalScale.set(0.8,0.8)});}
    // (set at once, not when the photo arrives: done late it replaced what bakeGround had added, and grass never got its baked shade - no shadow under trees and stands more than 70 m away)
-   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.65}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.65}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.64,.65,.65],b:NT?[.39,.39,.39]:[.80,.79,.77],k:.8,v:.55});
+   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.75,t:1.7,f:.68}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.65,t:1.2,f:.8}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.64,.65,.65],b:NT?[.39,.39,.39]:[.80,.79,.77],k:.8,v:.55});
    W.ground=add(gg,gm,true);W.groundGS=GS;}
   // ---- procedural cloud layer (coverage/darkness follow the weather) ----
   {const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
