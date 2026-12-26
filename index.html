@@ -4543,8 +4543,9 @@ function buildWorld(scene,renderer,opt){
   // grass verge band color variation handled by ground; gravel in corners, green-painted asphalt runoff elsewhere
   const R2=[0.5,0.5];   // photo textures: 1024 px = 2 m
   const runM=wetReg(std({color:TH==='city'?0xa4a8ae:TH==='desert'?0xe6d6bc:0xc4ccbc,map:asphalt,normalMap:asphN,normalScale:new THREE.Vector2(0.3,0.3),roughness:0.95,polygonOffset:true,polygonOffsetFactor:-1}),0.7,0.3);
-  useTex(runM,'map','asphalt_c.jpg',{srgb:true,rep:R2});useTex(runM,'normalMap','asphalt_n.jpg',{rep:R2});
+  const TAR={m:2,c:[.066,.066,.066],a:[.70,.70,.71],b:[.98,.97,.95],k:.8};antiTile(runM,TAR);useTex(runM,'map','asphalt_c.jpg',{srgb:true,rep:R2});useTex(runM,'normalMap','asphalt_n.jpg',{rep:R2});
   const grvM=wetReg(TH==='city'?std({map:asphalt,roughness:0.9,color:0xb0b0b0,polygonOffset:true,polygonOffsetFactor:-1}):std({map:gravel,normalMap:asphN,normalScale:new THREE.Vector2(0.9,0.9),polygonOffset:true,polygonOffsetFactor:-1}),0.62,0.5);
+  antiTile(grvM,TH==='city'?TAR:{m:2,c:[.302,.254,.197],a:[.70,.70,.71],b:[.98,.95,.90],k:.9});
   if(TH==='city')useTex(grvM,'map','asphalt_c.jpg',{srgb:true,rep:R2});else{useTex(grvM,'map','gravel_c.jpg',{srgb:true,rep:R2});useTex(grvM,'normalMap','gravel_n.jpg',{rep:R2});}
   // 11-11: ESW - where the track's own wall would stand across a straight-on escape road (ESC): no wall, fence or run-off strip there
   const ESW=[new Uint8Array(N),new Uint8Array(N)];for(const e of ESC)for(let k=-6;k<=e.n;k++){const i=wrap(e.i0+k);for(const sd of[1,-1]){const o=sd>0?TR.LP[i]:-TR.LN[i],[u,v]=escUV(e,P[i][0]-T[i][1]*o,P[i][1]+T[i][0]*o);
@@ -4574,7 +4575,7 @@ function buildWorld(scene,renderer,opt){
         const patch=0.9+0.2*fbm(al,(o+HALF)/5,perA,3,71),line=Math.exp(-Math.pow((o-rl)/2.3,2)),edge=smooth((e-0.7)/0.3);
         // Rubber builds up in two wheel paths, especially under braking.
         const tyre=Math.exp(-Math.pow((Math.abs(o-rl)-0.82)/0.54,2));
-        const v=patch*(1-0.24*line-(0.09+0.14*brk)*tyre-0.06*brk*line)*(1+0.10*edge);
+        const v=patch*(1-0.36*line-(0.13+0.16*brk)*tyre-0.07*brk*line)*(1+0.12*edge);
         const wash=NT?1+.14*Math.cos(2*Math.PI*i*Math.round(N/20)/N)*(.45+.55*edge):1;
         col.push(v*.94*wash,v*.97*wash,v*wash);
         // A broken film of water gathers nearer the edge. Reuse the racing-line attribute.
@@ -4584,14 +4585,25 @@ function buildWorld(scene,renderer,opt){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('dl',new THREE.Float32BufferAttribute(dl,1));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g;}
   // Stable aggregate and warm/cool variation per venue, shared by the whole surface.
   const aggregate=Array.from(TRK.id).reduce((h,v)=>(h*31+v.charCodeAt(0))>>>0,17);
-  const grain=.29+.022*(aggregate%7),tone=[0xd6d3d0,0xc9cdd2,0xd2d2d2,0xcdcbca][aggregate%4];
+  const grain=.29+.022*(aggregate%7),tone=[0xb2afac,0xa6aaaf,0xaeaeae,0xaaa8a6][aggregate%4];
   const roadM=wetReg(std({map:asphalt,roughnessMap:asphRough,normalMap:asphN,normalScale:new THREE.Vector2(grain,grain),roughness:1,vertexColors:true,color:tone,polygonOffset:true,polygonOffsetFactor:-2}),0.36,0.255);   // v11: a darker, richer asphalt
   useTex(roadM,'map','asphalt_c.jpg',{srgb:true,rep:R2});useTex(roadM,'normalMap','asphalt_n.jpg',{rep:R2});useTex(roadM,'roughnessMap','asphalt_r.jpg',{rep:R2});
   W.roadMesh=add(roadGeo(),roadM,true);
   // 11-14: the racing line dries first. W.wet makes the road material wet as a whole; the line (dl: its share at each vertex, the rubber line above) gets its own
   // colour and roughness factor on top (W.dryU, set by the weather look each frame - 1,1: as wet as the rest, which it is except while the track dries)
   W.roadWE=W.wet.find(e=>e.m===roadM);W.dryU={value:new THREE.Vector3(1,1,0)};
-  {const prev=roadM.onBeforeCompile;roadM.onBeforeCompile=(sh,r)=>{if(prev)prev.call(roadM,sh,r);sh.uniforms.uDry=W.dryU;
+  // 12-26 (사실감): the same blotches came back every 2 m and the far road went flat grey. The photo now gives way to its mean colour with distance, and what is left is the paver's work: streaks
+  // drawn out along the lap, larger patches, lanes laid 3.1 m wide with a tarred seam between them, and here and there a length that was laid again (darker)
+  {const prev=roadM.onBeforeCompile;roadM.onBeforeCompile=(sh,r)=>{if(prev)prev.call(roadM,sh,r);sh.uniforms.uDry=W.dryU;sh.uniforms.tNoise={value:NOISET};
+    sh.fragmentShader='uniform sampler2D tNoise;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
+#ifdef USE_MAP
+    {vec2 rm=vUv*2.0;float rd=length(vViewPosition);vec3 sA=texture2D(tNoise,vec2(rm.x*0.105,rm.y*0.0067)).rgb,sB=texture2D(tNoise,vec2(rm.x*0.021+0.37,rm.y*0.0113)).rgb;
+     vec4 tc=mapTexelToLinear(texture2D(map,vUv));tc.rgb=mix(vec3(0.066),tc.rgb,0.85*(1.0-0.85*smoothstep(12.0,70.0,rd)))*(1.0+(sA.r-0.5)*0.85+(sB.g-0.5)*0.6);
+     float lx=rm.x/3.1+0.5,ln=floor(lx),fx=lx-ln,sd=min(fx,1.0-fx)*3.1,fw=max(fwidth(rm.x),0.004),h=fract(sin(ln*12.9898+floor(rm.y/31.0+ln*0.37)*78.233)*43.7585);
+     tc.rgb*=1.0-0.15*step(0.86,h)*(1.0-smoothstep(90.0,220.0,rd));
+     tc.rgb*=1.0-0.42*(1.0-smoothstep(0.010,0.010+fw,sd))*min(1.0,0.030/fw)*(0.4+1.2*sB.r);
+     diffuseColor*=tc;}
+#endif`).replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float dry=1.0-0.5*roughnessFactor;reflectedLight.indirectSpecular*=dry;reflectedLight.directSpecular*=dry;}');   // (dry asphalt is too rough to mirror the sky: seen flat it had gone white)
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float dl;varying float vDl;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDl=dl;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uDry;varying float vDl;').replace('#include <color_fragment>','#include <color_fragment>\nfloat pool=max(0.0,-vDl)*uDry.z;diffuseColor.rgb*=mix(1.0,uDry.x,max(0.0,vDl))*(1.0-.28*pool);')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=min(1.0,roughnessFactor*mix(1.0,uDry.y,max(0.0,vDl))*(1.0-.72*pool));');};}
@@ -5152,7 +5164,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
    const paveOut=i=>onExit(i)?outer(i)+.015:pl(i)+ext(i);
    const deck=(i,s)=>onExit(i)?((s===1)===(PS>0) ? .028+pitDv(i):.034):.028+pitDv(i);
    let [o1,o2]=sg(paveIn,paveOut);
-   const plM=wetReg(std({map:asphalt,roughnessMap:asphRough,roughness:1,color:0xd8d8d8,polygonOffset:true,polygonOffsetFactor:-1}),0.55,0.16);add(ribbon(o1,o2,0,both,deck,true),plM,true);
+   const plM=wetReg(std({map:asphalt,roughnessMap:asphRough,roughness:1,color:0xd8d8d8,polygonOffset:true,polygonOffsetFactor:-1}),0.55,0.16);antiTile(plM,TAR);add(ribbon(o1,o2,0,both,deck,true),plM,true);
    useTex(plM,'map','asphalt_c.jpg',{srgb:true,rep:R2});useTex(plM,'roughnessMap','asphalt_r.jpg',{rep:R2});useTex(plM,'normalMap','asphalt_n.jpg',{rep:R2,after:()=>plM.normalScale.set(0.3,0.3)});W.pitLaneM=plM;
    // v13g: the lane's inner line belongs at the lane's inner edge, even where that is inside the
    // track - a street pit exit shares the road, and this solid line is what separates the two.
