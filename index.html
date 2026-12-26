@@ -9912,7 +9912,7 @@ function filmRig(){
         else{if(hB||cut){hB=0;hOff=now+1200}if(!sees)hOff=Math.max(hOff,now+600)}   // hidden: the view from behind, for a moment at least and until the car has been in sight for 0.6 s (no cutting to and fro)
       }
     }
-    if(mode===1&&TRK.id==='shanghai'){if(TVS.s&&Math.abs(fi-tLast)>3&&!tvSees(TVS.s,{x:px,z:pz,idx}))TVS.s=null;tLast=fi;}   // 12-26: after a jump of the seek bar a blocked camera is not held for its 0.15 s (paused, no further frame is drawn: a glass tower stayed in the way)
+    if(mode===1){if(TVS.s&&Math.abs(fi-tLast)>3&&!tvSees(TVS.s,{x:px,z:pz,idx}))TVS.s=null;tLast=fi;}   // 12-26: after a jump of the seek bar a blocked camera is not held for its 0.15 s (paused, no further frame is drawn: a glass tower stayed in the way)
     const tv=mode===1&&!pit?tvPick({x:px,z:pz,idx,pit:null}):null;   // 12-24: the race's own TV cameras (it cut every 64 m, under a second at speed); none sees the car: from behind it
     if(fly){
       rig.position.set(fly.x,fly.y,fly.z);rig.lookAt(px+cs*fly.look,floor+.6,pz+sn*fly.look);rig.near=.5;rig.fov=fly.fov;
