@@ -7867,7 +7867,7 @@ function tailFloor(){const L=[],e=z=>Math.pow(Math.min(1,Math.abs(z)/.5),4);
 // ax: the hinge [X, Z], in the rear half of the flaps; deg: how far they turn in straight mode: + the front of the flaps up. Most lie down about their rear end; two roll right over (ZERENO forwards, ROVANI backwards), two turn about their middle.
 // ep: the endplate [the rounding of its front top corner; Z where the rear edge leaves the upright for the foot; how far that edge bows out (-: in); a tooth at the kink; its creases: depth, number, lean].
 // (The rules leave the endplates 10 to 60 mm of freedom: they are nearly the same shape on every car.) py: the two pylons [Z, front X, rear X], pz: their Y at the foot and at the wing.
-// pod: the actuator's housing over the main plane, side views [half width, colour, outline [X, Z]...]. hr: tabs on the flap's trailing edge [Y, height, length, width]. hg: the hangers between the two flaps [Y...]. gu: a gurney that high.
+// pod: the actuator's housing over the main plane, side views [half width, colour, outline [X, Z]...]. hr: tabs on the flap's trailing edge [Y, height, length, width]. hg: the hangers between the two flaps [Y...].
 const RWX=v=>-1.6-v/1000,RWY=v=>.05+v/1000,RWO=[-2.12,.8,0],RWF=532;   // RWO: what the wing bends about when it is hit; RWF: the flaps move inboard of this Y, outboard they are fixed to the endplate
 const RW=[
 {n:'VELUNE',le:[[0,174,742],[190,173,744],[420,170,781.5],[575,168,803]],e:[[[0,484,748],[190,484,751],[420,478,789.3],[575,472,809]],[[0,546,787],[190,546,790],[420,540,828.3],[575,534,848]],[[0,604,846],[50,627,870],[330,627,877],[575,622,877]]],
@@ -7943,13 +7943,11 @@ const RWG=[];
 function rwGeo(ti){if(RWG[ti])return RWG[ti];const T=RW[ti],E=T.e.length,H=[RWX(T.ax[0]),RWY(T.ax[1])],ang=T.deg*Math.PI/180,tip=y=>rwEdge(T,y)[2]-3,fl=[],J=[rwSkin(T,0,-tip(790),tip(790),6)];
   const box=(w,h,d,x,y,z)=>{const g=new THREE.BoxGeometry(w,h,d).translate(x,y,z);g.clearGroups();return g;};
   for(let e=1;e<E;e++){fl.push(rwSkin(T,e,-RWF+3,RWF-3,5));for(const s of[-1,1])J.push(rwSkin(T,e,s>0?RWF+2:-tip(850),s>0?tip(850):-RWF-2,4,1));}
-  if(T.gu)for(const s of[-1,1]){const N=12,P=[];for(let i=0;i<=N;i++){const y=(RWF-5)*i/N,a=rwRow(T.e[E-1],y);P.push([RWX(a[0]),RWY(a[1]),s*y/1000]);}
-    fl.push(rwDot(skinPanel((u,v)=>{const a=P[Math.round(u*N)];return [a[0]+.0012,a[1]+T.gu/1000*v,a[2]];},N,1,.0001),T.guC||0));}
   for(const y of[60,290,490])for(const s of[-1,1]){const p=rwFoil(T,0,y);J.push(rwDot(box(.026,.02,.003,p[2]+.004,p[3]+.007,s*y/1000),0));}   // the separators in the slot
   if(E>2)for(const y of T.hg||[120,400])for(const s of[-1,1]){const p=rwFoil(T,1,y);fl.push(rwDot(box(.03,.02,.003,p[2]+.006,p[3]+.007,s*y/1000),0));}   // the hangers that hold the two flaps together
-  {const b=T.br||[330,470],N=8,f=rwEdge(T,330)[2]/1000;J.push(rwDot(waveFoil(z=>[RWX(b[0]),RWY(330),RWX(b[1]),RWY(330),.03,0],-f,f,N,3),0));}
+  {const f=rwEdge(T,330)[2]/1000;J.push(rwDot(waveFoil(z=>[RWX(330),RWY(330),RWX(470),RWY(330),.03,0],-f,f,8,3),0));}   // the brace
   for(const [w,c,...P] of T.pod||[])J.push(rwCut(P,w*.002,0,c));
-  for(const [y,h,l,w] of T.hr||[])for(const q of y?[-1,1]:[1]){const p=rwRow(T.e[E-1],Math.min(y,RWF)),x=p[0],z=p[1];fl.push(rwCut([[x-l,z-l*.42],[x-l*.72,z+h*.75],[x-l*.4,z+h],[x+1,z+h],[x+1,z-3]],(w||5)/1000,q*y,0,0));}
+  for(const [y,h,l,w] of T.hr||[])for(const q of y?[-1,1]:[1]){const p=rwRow(T.e[E-1],Math.min(y,RWF)),x=p[0],z=p[1];fl.push(rwCut([[x-l,z-l*.42],[x-l*.72,z+h*.75],[x-l*.4,z+h],[x+1,z+h],[x+1,z-3]],(w||5)/1000,q*y,0,0));}   // the tabs
   const pyl=joinGeos([-1,1].map(s=>{const R=T.py,n=R.length-1,g=skinPanel((u,v)=>{const Z=mixN(R[0][0],R[n][0],v),r=rwRow(R,Z);return [RWX(mixN(r[0],r[1],u)),RWY(Z),s*mixN(T.pz[0],T.pz[1],smooth(v))/1000];},8,8,(u,v)=>.002+.017*Math.pow(Math.max(0,4*u*(1-u)),.55));return rwDot(g,0);}));
   const F=joinGeos(fl.map(g=>g.translate(-H[0],-H[1],0))),far=o=>{const fs=[];for(let e=1;e<E;e++){const g=rwSkin(T,e,-560,560,2,1);if(o)g.translate(-H[0],-H[1],0).rotateZ(ang).translate(H[0],H[1],0);fs.push(g);}return joinGeos([rwSkin(T,0,-560,560,2,1),rwPlates(T,1),pyl,...fs]);};
   const led=mergeGeos([-1,1].map(s=>{const g=new THREE.BoxGeometry(.008,.1,.0135),p=g.attributes.position;for(let i=0;i<p.count;i++){const Z=818+p.getY(i)*1000,r=rwEdge(T,Z);p.setXYZ(i,RWX(r[1])-.002+p.getX(i),RWY(Z),s*r[2]/1000+p.getZ(i));}g.computeVertexNormals();return g;}));
@@ -8364,7 +8362,7 @@ function rwTex(ti,big){const N=big?1024:512,c=mkCanvas(N,N),g=c.getContext('2d')
   const t=texFrom(c);t.anisotropy=8;return t;}
 // its paint: the team's finish where the picture is solid, clear-coated carbon weave where it is not. u: the player's dirt
 const RWW={value:null};
-function rwMat(ti,big,u){const L=LIV[ti],m=new (THREE.MeshPhysicalMaterial||THREE.MeshStandardMaterial)(Object.assign({map:rwTex(ti,big)},LIV_FINISH[L.fin]||LIV_FINISH.gloss));if(u)grimeMat(m,u);const g=m.onBeforeCompile;
+function rwMat(ti,map,u){const L=LIV[ti],m=new (THREE.MeshPhysicalMaterial||THREE.MeshStandardMaterial)(Object.assign({map},LIV_FINISH[L.fin]||LIV_FINISH.gloss));if(u)grimeMat(m,u);const g=m.onBeforeCompile;
   m.onBeforeCompile=(sh,r)=>{if(u)g.call(m,sh,r);sh.uniforms.rwW=RWW;sh.vertexShader='varying vec2 vRw;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRw=(abs(normal.z)>.3?position.xy:position.xz)*14.0;');
     sh.fragmentShader='uniform sampler2D rwW;varying vec2 vRw;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat rwP=smoothstep(0.6,0.9,diffuseColor.a);diffuseColor.a=1.0;{vec3 w=texture2D(rwW,vRw).rgb;diffuseColor.rgb=mix(w*w*vec3(1.5,1.6,1.75)+0.004,diffuseColor.rgb,rwP);}')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*rwP*step(0.781,vUv.y)*0.2;')   // (the back of the flaps: it is in its own shade, and the name has to read from the chase camera)
@@ -8372,10 +8370,10 @@ function rwMat(ti,big,u){const L=LIV[ti],m=new (THREE.MeshPhysicalMaterial||THRE
       .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat=mix(0.7,material.clearcoat,rwP);material.clearcoatRoughness=mix(0.42,material.clearcoatRoughness,rwP);\n#endif')
       .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\n{float k=mix(0.55,0.75,rwP);radiance*=k;\n#ifdef CLEARCOAT\nclearcoatRadiance*=k;\n#endif\n}\n#endif');};
   m.customProgramCacheKey=()=>'rw'+(u?1:0)+quality;return m;}
-function decalAtlas(tm,ti){   // wing decals: [0,0,640,128] rear flap, [640,0,384,128] front endplate, [0,128,512,128] rear endplate
+function decalAtlas(tm,ti){   // front wing decals: [0,0,640,128] its main plane, [640,0,384,128] its endplate (the rear wing has a picture of its own: rwTex)
   // v12j: the free quarter now carries the halo: [512,130,508,58] the band along each side arm, [512,194,348,56] the mark across its front
   const c=mkCanvas(1024,256),g=c.getContext('2d'),sp=TEAM_SP[ti],L=LIV[ti];
-  drawBrand(g,SPONSORS[sp[0]],6,4,628,118,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],70,156,372,74,{col:'#c2cad7'});
+  drawBrand(g,SPONSORS[sp[0]],6,4,628,118,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});
   drawBrand(g,SPONSORS[sp[0]],512,130,508,58,{col:'#ffffff'});   // the halo is black, so its decals are always white
   drawBrand(g,SPONSORS[sp[3]],512,194,348,56,{col:'#ffffff'});
   const t=texFrom(c);t.anisotropy=8;return t;
@@ -8671,7 +8669,7 @@ function teamMats(kit,ti,num,code,g26){
     decal:new THREE.MeshStandardMaterial({map:at,emissiveMap:at,emissive:0x707070,transparent:true,depthWrite:false,/* 12-26: blended, not cut out - from the chase camera the name is a dozen pixels tall and the cut-off ate it */roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
   const second=num===ti*2+3;   // the team's second driver runs the fluorescent T-cam
   const gu={value:new THREE.Vector4()},gw={value:new THREE.Vector4()};   // gw: the front wing's own (the pits fit a clean one: carFx)
-  const m={gu,gw,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rwT:()=>tc.rw||(tc.rw=rwMat(ti)),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
+  const m={gu,gw,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rwT:()=>tc.rw||(tc.rw=rwMat(ti,rwTex(ti))),rwP:()=>rwMat(ti,tc.rwB||(tc.rwB=rwTex(ti,true)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
     tcam:new THREE.MeshStandardMaterial({color:second?0xd6ff00:0x111214,roughness:0.45,emissive:second?0x2a3300:0x000000}),
     second:new Phys({color:lin(tm.s),roughness:0.45,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.15,envMapIntensity:0.7}),
     helmet:new Phys({map:helmetTex(tm,num,ti),roughness:0.25,metalness:0.1,clearcoat:1}),
@@ -8910,7 +8908,7 @@ function carEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.car||null);}
 function paintEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.road||null);}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);
-  const CB=c.isP?M.carb:kit.carbonM,WM=c.isP?M.rw||(M.rw=rwMat(c.team,true,M.gu)):M.rwT(),own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat((k==='carb'?kit.carbonM:M[k]).clone(),M.gw)):k==='carb'?kit.carbonM:M[k],FM=own('flap'),EM=own('endp'),CW=own('carb');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
+  const CB=c.isP?M.carb:kit.carbonM,WM=c.isP?M.rw||(M.rw=M.rwP()):M.rwT(),own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat((k==='carb'?kit.carbonM:M[k]).clone(),M.gw)):k==='carb'?kit.carbonM:M[k],FM=own('flap'),EM=own('endp'),CW=own('carb');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
   const hub=rearHub(kit),tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
