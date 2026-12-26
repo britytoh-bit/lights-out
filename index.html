@@ -5677,7 +5677,7 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       const C6=['#c8452f','#e0a23a','#2c6ca5','#efe3cc','#3f8a86','#b5382c','#d98a3a'].map(lin);[[0,0],[1,0],[0.5,1],[-0.5,1],[-1,0],[-0.5,-1],[0.5,-1]].forEach(([a,b],k)=>prism(Gr,ring(685+a*13.6,-331+b*11.8,7.6,6,Math.PI/6),yh,yh+0.5+k%3*0.3,C6[k],C6[k]));occR(inset(hall,-2));}
      // ---- the harbour: the south quay with its long hall, the outer breakwater, the north mole ----
      {const y=L.WL+2.3,QT=lin('#a39d90'),QS=lin('#857f73');for(const pl of MON_QUAY){block(Gr,pl,L.WL-3,y,QS,1,1,Gr,QT);occR(pl);}
-      box(G,285.8,y,296,0.2784,286,8.5,24,lin('#f7e6c6'),[16,8.5],false);box(Gr,285.8,y+8.5,296,0.2784,288,0.8,26,lin('#d9d3c6'),[1,1]);for(let k=0;k<9;k++)box(Gr,285.8+(k-4)*30*0.9615,y+9.3,296-(k-4)*30*0.2748,0.2784,9,1.6,12,lin('#4c6330'),[1,1]);
+      box(G,315.6,y,287.5,0.2784,224,8.5,24,lin('#f7e6c6'),[16,8.5],false);box(Gr,315.6,y+8.5,287.5,0.2784,226,0.8,26,lin('#d9d3c6'),[1,1]);for(let k=0;k<9;k++)box(Gr,315.6+(k-4)*25*0.9615,y+9.3,287.5-(k-4)*25*0.2748,0.2784,9,1.6,12,lin('#4c6330'),[1,1]);
       {const [x,z]=[861,-135];rev(Gr,x,y,z,[[3,0],[2.2,10],[3,10.4],[3,11],[1.6,11.2],[1.6,13.6],[0,15.4]],10,[lin('#f2efe6'),lin('#f2efe6'),lin('#b5382c')]);}}
      // ---- the rock: cliffs with green ledges, the old town on its flat top, the palace at the west end, the cathedral and the museum over the sea ----
      {const B=MON_ROCK,T2=[[-125,385],[-60,372],[10,378],[75,374],[140,368],[215,352],[300,330],[390,314],[470,300],[515,292],[540,300],[543,338],[518,382],[498,432],[440,505],[402,490],[358,526],[298,586],[236,630],[114,624],[70,622],[62,596],[58,560],[0,546],[-56,580],[-90,555],[-128,500],[-165,460],[-165,405]],yT=x=>L.WL+(x<330?58:58-40*smooth((x-330)/200));
@@ -6128,7 +6128,7 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     const sc=mkCanvas(256,256),sg=sc.getContext('2d'),L=(a,b,w)=>{sg.lineWidth=w;sg.beginPath();sg.moveTo(...a);sg.lineTo(...b);sg.stroke();};sg.strokeStyle='#e4e9ea';sg.lineCap='round';
     {const A=[0,256],B=[128,256],C=[64,0],m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],ab=m(A,B),bc=m(B,C),ca=m(C,A);for(const [p,q] of[[A,B],[B,C],[C,A]])L(p,q,17);
       sg.strokeStyle='#aeb8bc';const o=p=>[p[0]+128,p[1]],c=[64,171];for(const p of[ab,bc,ca])L(o(p),o(c),7);for(const [p,q] of[[A,B],[B,C],[C,A]])L(o(p),o(q),6);}
-    const st=texFrom(sc);lmMesh('sphere',S,std({map:st,alphaTest:0.3,vertexColors:true,roughness:0.6,metalness:0.05,emissiveMap:st,emissive:NT?0x9fc4ff:0xffffff,emissiveIntensity:NT?0.5:SS?0.15:0.32}),false);
+    const st=texFrom(sc);const sm=std({map:st,alphaTest:0.3,vertexColors:true,roughness:0.6,metalness:0.05,emissiveMap:st,emissive:NT?0x9fc4ff:0xffffff,emissiveIntensity:NT?0.5:SS?0.15:0.32});if(!NT){sm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat ka=pow(max(diffuseColor.a,0.1),2.2);diffuseColor.rgb=min(diffuseColor.rgb/ka,vec3(1.0));').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance=min(totalEmissiveRadiance/ka,vec3(1.0));');};sm.customProgramCacheKey=()=>'mtlsphere';}lmMesh('sphere',S,sm,false);
     lmMesh('white',G,std({vertexColors:true,roughness:0.75,side:THREE.FrontSide}));lmMesh('flats',H,std({vertexColors:true,roughness:0.9,side:THREE.FrontSide}),false);lmMesh('gold',C,std({vertexColors:true,roughness:0.12,metalness:0.7,side:THREE.FrontSide,emissive:0xffb040,emissiveIntensity:NT?0.35:SS?0.2:0}));lmMesh('fins',FI,std({vertexColors:true,color:NT?0x6a4a22:0xffffff,roughness:0.6,emissive:0xffa020,emissiveIntensity:NT?0.85:SS?0.25:0}));},
   austin(){
     // the observation tower (76.5 m): a white steel stair tower round its lift shaft, a deck thrown out at the front near the top, and behind it a veil of red tubes that
@@ -6227,16 +6227,16 @@ uniform float uT;float fh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*437
     for(const tri of THREE.ShapeUtils.triangulateShape(points,[])){
       face(surface,tri.map(i=>{const [x,z]=bank[i];return [x,hXZ(x,z)+.19,z];}),[0,0,1,0,0,1],WHT,[0,1,0]);
     }
-    mesh(surface,new THREE.MeshStandardMaterial({color:lin(NT?'#0b2a36':'#2a6470'),roughness:.24,metalness:.2}),false);
+    mesh(surface,new THREE.MeshStandardMaterial({color:lin(NT?'#0b2a36':'#2a6470'),roughness:.24,metalness:.2,envMapIntensity:NT?.25:1}),false);
     // 12-26: the dancing fountains: a long curved row, a second row behind it and two rings, each a tapering spout that rises and falls with the wave running along it
-    {const spout=(x,z,h,w,ph)=>{const y=hXZ(x,z)+.2,o=jets.u.length;for(const [a,b] of[[1,0],[0,1]])face(jets,[[x-a*w,y,z-b*w],[x+a*w,y,z+b*w],[x+a*w*1.9,y+h,z+b*w*1.9],[x-a*w*1.9,y+h,z-b*w*1.9]],[0,0,1,0,1,1,0,1],new THREE.Color(h/50,ph,0));};
+    {const spout=(x,z,h,w,ph)=>{const y=hXZ(x,z)+.2,o=jets.u.length;for(const [a,b] of[[1,0],[0,1]])face(jets,[[x-a*w,y,z-b*w],[x+a*w,y,z+b*w],[x+a*w*.5,y+h,z+b*w*.5],[x-a*w*.5,y+h,z-b*w*.5]],[0,0,1,0,1,1,0,1],new THREE.Color(h/50,ph,0));};
      for(let i=-30;i<=30;i++){const u=i/30;spout(-1040+26*u*u,-430+u*108,i%5?17:42,i%5?.75:1.3,(u+1)*.5);}
      for(let i=-14;i<=14;i++){const u=i/14;spout(-1064+20*u*u,-430+u*74,13,.7,(1-u)*.5);}
      for(const c of[-1,1])for(let k=0;k<12;k++){const a=k/12*6.283;spout(-1082+Math.cos(a)*13,-430+c*46+Math.sin(a)*13,10,.6,k/12);}
-     const cv=mkCanvas(32,128),g=cv.getContext('2d'),im=g.createImageData(32,128);for(let y=0;y<128;y++)for(let x=0;x<32;x++){const v=1-y/128,e=Math.max(0,1-Math.abs(x-15.5)/(5+11*v)),k=(y*32+x)*4;im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=255*Math.min(1,e*1.6)*(1-.75*v*v)*(.72+.28*hash2(x,y>>1,31));}g.putImageData(im,0,0);
-     const uT={value:0},jm=new THREE.MeshBasicMaterial({map:texFrom(cv),color:NT?0xffe6bd:0xf2fbff,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.85});
+     const cv=mkCanvas(32,128),g=cv.getContext('2d'),im=g.createImageData(32,128);for(let y=0;y<128;y++)for(let x=0;x<32;x++){const v=1-y/128,e=Math.max(0,1-Math.abs(x-15.5)/(15-8*v)),k=(y*32+x)*4;im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=255*Math.min(1,e*1.6)*(1-.75*v*v)*(.72+.28*hash2(x,y>>1,31));}g.putImageData(im,0,0);
+     const uT=W.waveClock,jm=new THREE.MeshBasicMaterial({map:texFrom(cv),color:NT?0xffe6bd:0xf2fbff,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.85});
      jm.onBeforeCompile=sh=>{sh.uniforms.uT=uT;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 color;uniform float uT;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fk=0.22+0.78*pow(abs(sin(uT*0.55-color.g*4.7)),1.4);transformed.y-=uv.y*color.r*50.0*(1.0-fk);');};jm.customProgramCacheKey=()=>'spout';
-     (W.anim=W.anim||[]).push(dt=>{uT.value+=dt;});mesh(jets,jm,false);}
+     mesh(jets,jm,false);}
     W.siteWays.push(22971030);
   }
   if(RID==='interlagos'){
