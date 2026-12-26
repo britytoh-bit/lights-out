@@ -2267,12 +2267,6 @@ function buildProfile(g){
 const PROF=buildProfile(0.95);
 // down to 0.2: the AI's share of the grip (race.gam) times a wet tyre's grip goes well under 0.5; other callers keep the 0.5 floor
 const PROFS=[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2].map(g=>({g,p:g===1?PROF:buildProfile(0.95*g)}));
-// v15: the safety car's own speed round the lap. It is a road-going GT, not a racing car: about 1.15 g in the corners (no downforce, so
-// the fast corners are where it is slowest against the race cars), braking at 7.5 m/s^2 into them (it may brake with 8 per step) and at
-// most 69 m/s (~250 km/h) on the straights; never above 70 % of the race cars' own profile, so the queue (held to 80 % of theirs behind
-// it) can always close up. (Was 58 % of the race profile everywhere, capped at 58 m/s.)
-const SCPROF=(()=>{const v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(69,PROF[i]*0.7,Math.sqrt(1.15*9.81/Math.max(TR.K[i],1e-5)));
-  for(let pass=0;pass<2;pass++)for(let i=N-1;i>=0;i--){const nx=v[(i+1)%N];v[i]=Math.min(v[i],Math.sqrt(nx*nx+2*7.5*STEP));}return v;})();
 function profAt(i,g,lo){g=Math.max(lo||0.5,Math.min(1,g));let k=0;while(k<PROFS.length-2&&PROFS[k+1].g>=g)k++;const a=PROFS[k],b=PROFS[k+1],f=Math.max(0,Math.min(1,(a.g-g)/(a.g-b.g)));return a.p[i]+(b.p[i]-a.p[i])*f;}
 // ---------------- racing line (the guide on the road and the AI's line) ----------------
 // K1999 method (R. Coulom's TORCS robot): the path's curvature is smoothed at ever finer steps inside the usable width,
@@ -2328,6 +2322,19 @@ let AL=null;
 function aiLine(diff){const d=AIK[diff]?diff:'normal',C=TR.ALN||(TR.ALN={});if(C[d])return C[d];const K=AIK[d],L=K.dW?lineFor(K.dW):RLA,gs=[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2];return C[d]={lat:L.lat,ks:L.ks,ds:L.ds,kdir:L.kdir,P:gs.map(g=>({g,p:buildProfileRL(0.95*g,L,K.brk)})),PA:gs.map(g=>({g,p:buildProfileRL(0.95*g,L,K.atkBrk)}))};}
 function profOf(Q,i,g){g=Math.max(0.2,Math.min(1,g));let k=0;while(k<Q.length-2&&Q[k+1].g>=g)k++;const a=Q[k],b=Q[k+1],f=Math.max(0,Math.min(1,(a.g-g)/(a.g-b.g)));return a.p[i]+(b.p[i]-a.p[i])*f;}
 const profAtRL=(i,g)=>profOf(AL.P,i,g),profAtk=(i,g)=>profOf(AL.PA,i,g);
+// 12-26 윤택님 「세이프티카가 코너에서 감속을 너무 크게 한다」: the safety car's speed round the lap, for the path it really drives (0.8 of the
+// racing line). It was worked out for the middle of the road, where every bend is far tighter, and never above 70 % of the race cars'
+// speed there. Now: 1.3 g in the corners (a road-going GT driven hard), 7.5 m/s^2 braking into them, 69 m/s (~250 km/h) on the straights, and never
+// above SC_R of what the field does on its line with the grip of the moment (sc.g, so also in the rain) - the queue, held to SC_Q of it (was 80 %), closes up.
+const SC_R=0.82,SC_Q=0.88,SCK=(()=>{const k=new Float32Array(N),h=4,q=i=>{const j=wrap(i),l=0.8*RLA.lat[j];return [P[j][0]-T[j][1]*l,P[j][1]+T[j][0]*l];};
+  for(let i=0;i<N;i++){const a=q(i-h),b=q(i),c=q(i+h),x1=a[0]-b[0],y1=a[1]-b[1],x2=c[0]-b[0],y2=c[1]-b[1],x3=c[0]-a[0],y3=c[1]-a[1];
+    k[i]=Math.abs(2*(x1*y2-x2*y1)/Math.sqrt((x1*x1+y1*y1)*(x2*x2+y2*y2)*(x3*x3+y3*y3)));}return k;})();
+function scV(sc,i){const q=Math.round(Math.max(0.2,Math.min(1,sc.g||0.8))*20),C=AL.sc||(AL.sc={});let v=C[q];
+  if(!v){v=C[q]=new Float32Array(N);for(let j=0;j<N;j++)v[j]=Math.min(69,SC_R*profAtRL(j,q/20),Math.sqrt(1.3*9.81/Math.max(SCK[j],1e-5)));
+    for(let pass=0;pass<2;pass++)for(let j=N-1;j>=0;j--){const nx=v[(j+1)%N];v[j]=Math.min(v[j],Math.sqrt(nx*nx+2*7.5*STEP));}}
+  return v[wrap(i)];}
+// the field's grip now: the leader's (or, with the player leading, the first AI car's), smoothed
+function scGrip(race,sc,L,dt){const g=L&&L.gU||(race.cars.find(c=>c.gU&&!c.dnf&&!c.gone&&!c.pit)||{}).gU||race.gam||1;sc.g=sc.g==null?g:sc.g+(g-sc.g)*Math.min(1,dt*0.4);}
 // model lap (s) of a car that keeps to a speed profile along a path of N samples (ds: sample length, one value or one per sample),
 // limited by the engine out of the corners (the profile already holds the braking)
 function lapModel(v,ds){let s=v[0],t=0;for(let lap=0;lap<2;lap++)for(let i=0;i<N;i++){const d=typeof ds==='number'?ds:ds[i],j=(i+1)%N,a=Math.max(0.3,driveAcc(s,1,0,1)-9.81*TR.G[i]),sn=Math.min(v[j],Math.sqrt(s*s+2*a*d));if(lap)t+=2*d/(s+sn);s=sn;}return t;}
@@ -3280,7 +3287,7 @@ function stepAI(race,c,dt){
     if(dp>0&&dp<14&&(neutral&&!halted||dlp<2.6)&&dp<ld){ld=dp;lead=o;}
     if(o===c.leadP&&c.passO!==o.id&&dp>0&&dp<16&&(neutral&&!halted||dlp<3.0))stickD=dp;}   // v12i: the car it was following stays its lead a little longer (a car 2.6 m across flickered in and out: braking, accelerating)
   if(stickD!=null&&(!lead||(lead!==c.leadP&&stickD<=ld+1))){lead=c.leadP;ld=stickD;}c.leadP=lead;
-  const sc=rc.sc;if(sc&&sc.on&&sc.phase!=='pit'){const dp=sc.prog-c.prog;if(dp>0&&dp<70){const gap=dp*STEP-14;tgt=Math.min(tgt,Math.sqrt(Math.max(0,sc.spd*sc.spd+2*16*Math.max(0,gap))));if(dp<16&&dp<ld){ld=dp;lead=sc;}}}
+  const sc=rc.sc;if(sc&&sc.on&&sc.phase!=='pit'){const dp=sc.prog-c.prog;if(dp>0&&dp<70){const gap=dp*STEP-14;tgt=Math.min(tgt,Math.sqrt(Math.max(0,sc.spd*sc.spd+2*16*Math.max(0,gap))));if(gap<0)tgt=Math.min(tgt,Math.max(0,sc.spd+0.35*gap));/* 12-26: closer than 14 m it drops back */if(dp<16&&dp<ld){ld=dp;lead=sc;}}}
   // lanes are offsets from this car's line, so other cars are measured the same way - from the line where each of them is: a car
   // that pulls out to pass then runs parallel to the other car's path, even where the line swings across the track in a chicane
   const relOf=aiRel,freeAt=aiFree,clearTo=aiClear,pickSide=aiPick;
@@ -3315,11 +3322,11 @@ function stepAI(race,c,dt){
   if(c.pitReq&&!c.fail&&dPE<280)tgt=Math.min(tgt,Math.sqrt(36*36+2*13*Math.max(0,dPE-15)));   // pit approach: ~130 km/h at the entry, gentle braking
   if(rc.flag==='vsc')tgt=Math.min(tgt,vscAim(race,c));   // 11-08: the mini-sector minimum times (vscAim), it was 0.62 x the plan
   if(rc.flag==='sc'){const ph=sc?sc.phase:'out';
-    if(ph==='out')tgt=Math.min(tgt,pa*0.8);
+    if(ph==='out')tgt=Math.min(tgt,pa*SC_Q);
     else if(!rc.go){   // safety-car lights out: the leader holds safety-car speed and, once the car has pitted, picks the moment to go
-      if(rc.leaderId===c.id){tgt=Math.min(tgt,SCPROF[wrap(c.idx+3)]);   // 11-08 윤택님 「비 올 때 세이프티카 앞차가 말도 안 되게 느림」: safety-car speed (SCPROF, never above its own pace tgt). It was min(58 m/s, 0.58 x its own pace) - in the rain 0.58 x a wet pace, rain counted twice: 27-39 km/h through Spa's last chicane, the queue 100 m behind the safety car on its last lap
+      if(rc.leaderId===c.id){tgt=Math.min(tgt,scV(sc,c.idx+3));   // 11-08 윤택님 「비 올 때 세이프티카 앞차가 말도 안 되게 느림」: safety-car speed (scV, never above its own pace tgt). It was min(58 m/s, 0.58 x its own pace) - in the rain 0.58 x a wet pace, rain counted twice: 27-39 km/h through Spa's last chicane, the queue 100 m behind the safety car on its last lap
         if(ph==='pit'&&wrap(-c.idx)*STEP<(rc.goM||250)){rc.go=true;race.EV.push({type:'scGo',code:c.code,name:c.name});}}
-      else tgt=Math.min(tgt,pa*0.8);}}
+      else tgt=Math.min(tgt,pa*SC_Q);}}
   if(rc.flag==='red')tgt=Math.min(tgt,pa*RED_F);   // red flag: slowly to the pit lane
   {const mul=(yl?(yl>1?0.84:0.93):1)*(c.blue?(race.sess?0.85:0.96):1)*(c.giveBack?0.85:1);if(mul<1)soft=Math.min(soft,tgt*mul);}   // yellow, blue flag, giving a place back (v12h): ease off - soft too
   {const rl=startPh||c.ybA?Math.max(8,1.1*driveAcc(c.spd,Math.min(1,tg.trc),0,1,carSpec)):8;if(c.softP!=null&&c.softP<1e8&&soft>c.softP+rl*dt)soft=c.softP+rl*dt;}c.softP=soft;   // v12i: a traffic limit lets go gradually
@@ -3670,7 +3677,7 @@ function raceControl(race,dt){
         const q=race.cars.filter(c=>!c.pit&&!c.dnf&&!c.gone&&!c.fail&&c.fin==null).sort((a,b)=>b.prog-a.prog);let mg=0;for(let i=1;i<q.length;i++)mg=Math.max(mg,(q[i-1].prog-q[i].prog)*STEP);
         if(mg<70||race.t>sc.clear+45){sc.phase='in';sc.lights=false;clearIncident(race);race.EV.push({type:'scIn'});}}
       const r=zoneR(sc.idx);if(sc.phase==='in'&&r>=0&&r<8){sc.phase='pit';rc.restartLap=L?Math.floor(L.prog/N):0;rc.go=false;rc.goM=120+Math.random()*330;race.EV.push({type:'restart'});}
-      let tgt=sc.phase==='pit'?PIT.LIMIT:SCPROF[wrap(sc.idx+3)];
+      scGrip(race,sc,L,dt);let tgt=sc.phase==='pit'?PIT.LIMIT:scV(sc,sc.idx+3);
       if(sc.phase==='out'&&L&&sc.prog-L.prog>40)tgt*=0.8;
       sc.spd+=Math.max(-8*dt,Math.min(5*dt,tgt-sc.spd));sc.prog+=sc.spd*dt/STEP;
       sc.onLane=sc.phase==='pit';if(sc.phase==='pit'){const rr=zoneR(wrap(Math.floor(sc.prog)));scLat(sc,dt,PIT.side*(rr>=0?pitLatR(rr):HALF));
@@ -3680,7 +3687,7 @@ function raceControl(race,dt){
       if(sc.phase!=='pit'&&sc.on)for(const c of race.cars){if(c.pit||c.gone||c.fin!=null)continue;const dx=c.x-sc.x,dz=c.z-sc.z,d=Math.hypot(dx,dz);   // nobody drives through the SC
         if(d<3.2){const k=(3.2-d)/Math.max(d,0.01);c.x+=dx*k;c.z+=dz*k;c.jx=(c.jx||0)+dx*k;c.jz=(c.jz||0)+dz*k;if(c.prog<sc.prog)c.spd=Math.min(c.spd,sc.spd*0.9);}}
       // the player leading: the restart is his call once the safety car has pitted
-      if(!rc.go&&sc.phase==='pit'&&L===p&&!p.pit&&p.spd>SCPROF[wrap(p.idx+2)]+4){rc.go=true;race.EV.push({type:'scGo',code:p.code,name:p.name,me:true});}
+      if(!rc.go&&sc.phase==='pit'&&L===p&&!p.pit&&p.spd>scV(sc,p.idx+2)+4){rc.go=true;race.EV.push({type:'scGo',code:p.code,name:p.name,me:true});}
       if(p.fin==null&&!p.pit&&sc.phase!=='pit'&&sc.on){
         const rel=sc.prog-p.prog;   // v12i: one penalty per pass - ahead from 3 m past the safety car, behind again from 3 m back (alongside it fired almost every step: 8 x 5 s)
         if(rel>1.5)sc.pAh=false;else if(rel<-1.5&&rel>-20&&sc.pAh===false){sc.pAh=true;addPen(race,p,5,'scPass');}}
@@ -3800,7 +3807,7 @@ function scCapV(race,c){const sc=race.rc.sc,F=race.form;if(!F||F.kind!=='red'||!
 function redSC(race,dt){const sc=race.rc.sc,F=race.form;if(!sc||!sc.on)return;
   const rr=zoneR(wrap(Math.floor(sc.prog)));
   if(sc.phase==='lead'){if(rr<0)sc.left=true;if(sc.left&&rr>=0&&rr<8)sc.phase='pit';}
-  let tgt=sc.phase==='pit'||(!sc.left&&rr>=0)?PIT.LIMIT:SCPROF[wrap(sc.idx+3)];
+  scGrip(race,sc,race.cars[F.order[0]],dt);let tgt=sc.phase==='pit'||(!sc.left&&rr>=0)?PIT.LIMIT:scV(sc,sc.idx+3);
   const L=race.cars[F.order[0]];if(L&&sc.phase==='lead'&&!L.pit&&(sc.prog-L.prog)*STEP>70)tgt*=0.7;   // wait for the field
   sc.spd+=Math.max(-8*dt,Math.min(5*dt,tgt-sc.spd));sc.prog+=sc.spd*dt/STEP;
   const r2=zoneR(wrap(Math.floor(sc.prog)));
