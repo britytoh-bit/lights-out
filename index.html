@@ -7863,52 +7863,59 @@ function tailFloor(){const L=[],e=z=>Math.pow(Math.min(1,Math.abs(z)/.5),4);
 // One table, a row per team, in the rules' own millimetres: X behind the rear axle, Z above the reference plane, Y out from the middle (RWX, RWY: the model's metres).
 // The box every wing lives in is 1150 wide (Y 575: flush with the inside of the rear tyres), X 165..630, Z 725..880, its floor climbing from Z 725 at Y 150 to 785 at the tip.
 // le: the main plane's leading edge [Y, X, Z] over the half span; e: each element's trailing edge the same way (the main plane, then the flaps that move as one piece);
-// t, k: thickness and camber per element. A flap's leading edge is not in the table: it hangs 10 mm over the trailing edge ahead (the rules: 8 to 12), so the slot is even across the wing, and starts ov (11) before it.
-// ax: the hinge [X, Z], in the rear half of the flaps; deg: how far they turn in straight mode: + the front of the flaps up. Most lie down about their rear end; two roll right over (ZERENO forwards, ROVANI backwards), two turn about their middle.
+// t, k: thickness and camber per element. A flap's leading edge is not in the table: it starts 10 mm behind and over the trailing edge ahead (the rules: 8 to 12), so the slot is even across the wing.
+// ax: the hinge [X, Z] (just over the flaps, at their rear or middle; at the drawn height, see RWUP); deg: how far they turn in straight mode: + the front of the flaps up. Most lie down about their rear end, edge-on to the chase camera, the road showing under them;
+// two roll right over (ZERENO forwards, ROVANI backwards, ending over the endplates), two turn about their middle. tm: how long that takes, s (measured off the 50 fps on-board film of Miami 2026: 0.1 the plain ones, 0.14 to 0.2 and 0.26 to 0.28 the two that roll).
 // ep: the endplate [the rounding of its front top corner; Z where the rear edge leaves the upright for the foot; how far that edge bows out (-: in); a tooth at the kink; its creases: depth, number, lean].
 // (The rules leave the endplates 10 to 60 mm of freedom: they are nearly the same shape on every car.) py: the two pylons [Z, front X, rear X], pz: their Y at the foot and at the wing.
 // pod: the actuator's housing over the main plane, side views [half width, colour, outline [X, Z]...]. hr: tabs on the flap's trailing edge [Y, height, length, width]. hg: the hangers between the two flaps [Y...].
 const RWX=v=>-1.6-v/1000,RWY=v=>.05+v/1000,RWO=[-2.12,.8,0],RWF=532;   // RWO: what the wing bends about when it is hit; RWF: the flaps move inboard of this Y, outboard they are fixed to the endplate
 const RW=[
 {n:'VELUNE',le:[[0,174,742],[190,173,744],[420,170,781.5],[575,168,803]],e:[[[0,484,748],[190,484,751],[420,478,789.3],[575,472,809]],[[0,546,787],[190,546,790],[420,540,828.3],[575,534,848]],[[0,604,846],[50,627,870],[330,627,877],[575,622,877]]],
- t:[34,16,13],k:[9,6,11],ax:[560,806],deg:35,ep:[15,680,-4,0,1.5,1,0.2],py:[[330,60,270],[540,140,320],[740,262,420]],pz:[99,72],
- pod:[[20,0,[236,744],[246,900],[178,915],[176,978],[230,994],[440,996],[452,938],[352,908],[330,852],[332,744]]],hr:[[505,16,34]]},
+ t:[34,16,13],k:[9,6,11],ax:[590,1000],deg:48,tm:.12,ep:[15,680,-4,0,1.5,1,0.2],py:[[330,60,270],[540,140,320],[740,262,420]],pz:[99,72],
+ pod:[[20,0,[236,744],[246,900],[178,915],[176,978],[230,994],[440,996],[452,938],[330,908],[304,852],[306,744]]],hr:[[505,16,34]]},
 {n:'ORVEX',le:[[0,170,752],[260,170,757],[450,170,777],[575,168,796]],e:[[[0,478,759],[260,478,764],[450,476,784],[575,474,802]],[[0,536,797],[260,536,802],[450,534,822],[575,532,840]],[[0,626,868],[70,626,872],[420,628,879],[575,625,879]]],
- t:[27,14,12],k:[8,6,12],ax:[608,864],deg:38,ep:[30,714,2,0,3,1,0.2],py:[[330,56,210],[540,132,262],[746,226,350]],pz:[99,88],
+ t:[27,14,12],k:[8,6,12],ax:[626,1000],deg:48,tm:.12,ep:[30,714,2,0,3,1,0.2],py:[[330,56,210],[540,132,262],[746,226,350]],pz:[99,88],
  pod:[[17,0,[196,750],[205,930],[262,992],[385,999],[486,968],[512,902],[478,896],[448,938],[375,958],[298,946],[262,900],[262,750]]],hr:[[0,34,30],[88,24,40],[470,12,28]]},
 {n:'NIMORA',le:[[0,168,755],[240,168,757],[430,168,777],[575,167,797]],e:[[[0,472,762],[240,472,764],[430,472,784],[575,471,803]],[[0,576,812],[240,576,814],[430,576,834],[575,575,853]],[[0,612,860],[50,628,876],[420,628,877],[575,626,877]]],
- t:[26,14,12],k:[7,8,8],ax:[606,862],deg:37,ep:[20,720,0,0,4,1.2,0.15],py:[[330,86,190],[540,146,232],[748,214,296]],pz:[99,80],
- pod:[[23,0,[174,748],[180,812],[222,874],[290,898],[352,890],[362,836],[330,790],[322,748]]],hr:[]},
+ t:[26,14,12],k:[7,8,8],ax:[626,1000],deg:48,tm:.12,ep:[20,720,0,0,4,1.2,0.15],py:[[330,86,190],[540,146,232],[748,214,296]],pz:[99,80],
+ pod:[[23,0,[174,748],[180,812],[222,874],[290,898],[322,890],[332,836],[312,790],[306,748]]],hr:[]},
 {n:'KAVIRO',le:[[0,170,747],[230,170,750.5],[400,169,771.5],[575,168,800]],e:[[[0,486,754],[230,486,757.5],[400,486,779.5],[575,486,806]],[[0,540,791],[230,540,794.5],[400,540,816.5],[575,540,843]],[[0,596,846],[50,627,874],[420,627,878],[575,624,878]]],
- t:[30,15,13],k:[9,6,11],ax:[608,864],deg:38,ep:[15,750,-14,0,1.5,1,0],py:[[330,50,214],[440,84,226],[540,140,268],[745,206,360]],pz:[99,84],
+ t:[30,15,13],k:[9,6,11],ax:[626,1000],deg:48,tm:.12,ep:[15,750,-14,0,1.5,1,0],py:[[330,50,214],[440,84,226],[540,140,268],[745,206,360]],pz:[99,84],
  pod:[[21,0,[170,745],[174,900],[204,982],[280,999],[616,1000],[622,934],[430,905],[345,868],[296,800],[288,745]]],hr:[[508,12,30]]},
 {n:'SOLVIA',le:[[0,172,738],[130,172,739],[360,170,772],[575,168,799]],e:[[[0,470,745],[130,470,746],[360,472,779],[575,474,805.1]],[[0,534,787],[130,534,788],[360,536,821],[575,538,847.1]],[[0,590,840],[50,626,869],[360,628,877],[575,624,875]]],
- t:[30,14,12],k:[10,6,12],ax:[606,860],deg:39,ep:[16,680,-8,0,7,1.1,0.75],py:[[330,72,226],[540,132,264],[736,208,332]],pz:[99,76],
+ t:[30,14,12],k:[10,6,12],ax:[626,1000],deg:48,tm:.12,ep:[16,680,-8,0,7,1.1,0.75],py:[[330,72,226],[540,132,264],[736,208,332]],pz:[99,76],
  pod:[[24,1,[196,740],[206,850],[182,892],[186,950],[250,972],[390,966],[404,918],[318,880],[286,740]]],hr:[[490,12,28]]},
 {n:'ZERENO',le:[[0,167,748],[190,167,751],[420,167,775],[575,167,797]],e:[[[0,494,754],[190,494,757],[420,494,781],[575,492,803]],[[0,546,789],[190,546,792],[420,546,816],[575,544,838]],[[0,627,871],[300,628,874],[575,626,876]]],
- t:[31,13,11],k:[9,6,9],ax:[570,846],deg:225,ep:[8,720,0,0,2.5,1,0.1],py:[[330,30,214],[540,92,246],[744,186,338]],pz:[99,90],hr:[[0,40,30],[520,10,26]],hg:[90,230,370,505]},
+ t:[31,13,11],k:[9,6,9],ax:[565,955],deg:225,tm:.28,ep:[8,720,0,0,2.5,1,0.1],py:[[330,30,214],[540,92,246],[744,186,338]],pz:[99,90],hr:[[0,40,30],[520,10,26]],hg:[90,230,370,505]},
 {n:'DRAELO',le:[[0,170,740],[190,170,746.5],[340,169,762.5],[440,169,776.5],[540,168,796],[575,168,801]],e:[[[0,466,747],[190,466,753.5],[340,467,769.5],[440,468,783.5],[540,470,802.2],[575,470,807.2]],[[0,536,790],[190,536,796.5],[340,537,812.5],[440,538,826.5],[540,540,845.2],[575,540,850.2]],[[0,604,852],[50,628,873],[280,629,879],[575,622,872]]],
- t:[29,14,12],k:[9,6,12],ax:[609,864],deg:38,ep:[7,695,8,0,0,1,0],py:[[330,66,222],[540,150,286],[737,236,356]],pz:[99,60],
+ t:[29,14,12],k:[9,6,12],ax:[626,1005],deg:46,tm:.1,ep:[7,695,8,0,0,1,0],py:[[330,66,222],[540,150,286],[737,236,356]],pz:[99,60],
  pod:[[17,0,[222,742],[226,900],[246,968],[300,990],[402,990],[424,952],[338,926],[300,880],[292,742]]],hr:[[0,28,44,110],[492,30,52,46]]},
 {n:'TALVON',le:[[0,172,736],[100,172,738],[330,172,764],[575,170,797]],e:[[[0,482,743],[100,482,745],[330,480,771],[575,478,803.3]],[[0,542,783],[100,542,785],[330,540,811],[575,538,843.3]],[[0,606,850],[60,627,868],[340,627,876],[575,624,878]]],
- t:[33,15,12],k:[9,6,11],ax:[562,834],deg:34,ep:[50,720,0,0,0,1,0],py:[[330,46,214],[540,118,260],[734,214,346]],pz:[99,70],
- pod:[[24,0,[182,916],[186,944],[250,958],[430,956],[440,918],[330,902],[230,900]],[12,0,[240,738],[252,910],[318,910],[326,738]]],hr:[[45,34,40],[505,30,36]]},
+ t:[33,15,12],k:[9,6,11],ax:[590,1010],deg:48,tm:.14,ep:[50,720,0,0,0,1,0],py:[[330,46,214],[540,118,260],[734,214,346]],pz:[99,70],
+ pod:[[24,0,[182,916],[186,944],[250,958],[430,956],[440,918],[330,902],[230,900]],[12,0,[214,738],[226,910],[282,910],[290,738]]],hr:[[45,34,40],[505,30,36]]},
 {n:'ELYRA',le:[[0,169,750],[180,169,751],[400,168,773],[575,168,798]],e:[[[0,468,756],[180,468,757],[400,468,779],[575,468,803]],[[0,524,793],[180,524,794],[400,524,816],[575,524,840]],[[0,628,879],[420,628,879],[575,627,879]]],
- t:[25,14,14],k:[7,6,11],ax:[610,866],deg:37,ep:[25,725,10,0,8,1.5,0.35],py:[[330,60,250],[540,112,272],[748,196,340]],pz:[99,94],
+ t:[25,14,14],k:[7,6,11],ax:[626,1000],deg:48,tm:.12,ep:[25,725,10,0,8,1.5,0.35],py:[[330,60,250],[540,112,272],[748,196,340]],pz:[99,94],
  pod:[[22,0,[172,906],[182,934],[230,954],[330,952],[392,926],[394,908],[330,888],[230,884]],[8,4,[214,752],[216,900],[234,900],[236,752]],[8,4,[288,752],[290,900],[308,900],[310,752]]],hr:[]},
 {n:'ROVANI',le:[[0,166,744],[150,167,746],[360,172,772],[500,186,795.7],[575,200,805]],e:[[[0,498,750],[150,498,753],[360,496,779],[500,492,801.7],[575,488,809.5]],[[0,548,785],[150,548,788],[360,546,814],[500,542,836.7],[575,538,844.5]],[[0,600,846],[60,626,870],[380,627,878],[575,622,876]]],
- t:[36,15,12],k:[10,6,11],ax:[618,879],deg:-160,ov:-5,ep:[62,715,0,9,3,1,0.1],py:[[330,50,286],[540,124,286],[738,196,344]],pz:[99,66],
+ t:[36,15,12],k:[10,6,11],ax:[616,982],deg:-155,tm:.18,ep:[62,715,0,9,3,1,0.1],py:[[330,50,286],[540,124,286],[738,196,344]],pz:[99,66],
  pod:[[25,0,[196,744],[208,860],[244,926],[330,948],[552,950],[584,922],[566,898],[430,892],[372,850],[362,744]]],hr:[[66,44,50],[380,22,30]]},
 {n:'IVORIN',le:[[0,171,737],[80,171,738],[280,170,763],[575,167,798]],e:[[[0,480,743],[80,480,744],[280,478,769],[575,474,804]],[[0,560,781],[80,560,782],[280,558,807],[575,554,842]],[[0,615,848],[55,625,866],[300,627,877],[575,622,874]]],
- t:[31,15,13],k:[10,8,8],ax:[606,860],deg:39,ep:[26,710,-22,0,5,1.6,0.2],py:[[330,74,244],[540,150,282],[732,232,350]],pz:[99,78],
+ t:[31,15,13],k:[10,8,8],ax:[624,1000],deg:48,tm:.12,ep:[26,710,-19,0,5,1.6,0.2],py:[[330,74,244],[540,150,282],[732,232,350]],pz:[99,78],
  pod:[[18,0,[167,738],[168,862],[206,924],[330,974],[474,990],[480,948],[346,918],[268,868],[254,738]]],hr:[[30,38,44],[500,22,34]]}];
+// 12-26 윤택님 「달리는 추격 화면에서 잘 보이게」: the wing stands RWUP mm taller than the rules' 155 (the table keeps the real cars' sizes; 0 gives them back). The flaps are stretched upwards from the main plane's trailing edge,
+// so they stand steeper and show their back to the chase camera; the housing's arms and the endplates' top and kink go with them. Width and length stay the rules' own. (ax and deg are for this height.)
+const RWUP=95,RWT=879+RWUP;
+for(const T of RW){const M=T.e[0],top=T.e[T.e.length-1],up=(y,z)=>{const m=rwRow(M,y)[1],t=rwRow(top,y)[1];return m+(z-m)*(t+RWUP-m)/(t-m);};
+  T.e=T.e.map((K,e)=>e?K.map(r=>[r[0],r[1],up(r[0],r[2])]):K);T.ep=T.ep.map((v,i)=>i===1?v+RWUP*.5:v);
+  if(T.pod)T.pod=T.pod.map(([w,c,...P])=>[w,c,...P.map(p=>[p[0],p[1]+RWUP*Math.max(0,Math.min(1,(p[1]-770)/90))])]);}
 // rows [x, ...values] read at x: smooth, no overshoot, flat at the middle of the car so both halves meet cleanly
 function rwRow(K,x){const n=K.length-1;if(x<=K[0][0])return K[0].slice(1);if(x>=K[n][0])return K[n].slice(1);let i=0;while(x>K[i+1][0])i++;const h=K[i+1][0]-K[i][0],u=(x-K[i][0])/h,u2=u*u,u3=u2*u,o=[],
   d=(q,c)=>(K[q+1][c]-K[q][c])/(K[q+1][0]-K[q][0]),m=(q,c)=>{if(!q)return 0;if(q===n)return d(n-1,c);const a=d(q-1,c),b=d(q,c);return a*b<=0?0:2*a*b/(a+b);};
   for(let c=1;c<K[0].length;c++)o.push(K[i][c]*(2*u3-3*u2+1)+h*m(i,c)*(u3-2*u2+u)+K[i+1][c]*(3*u2-2*u3)+h*m(i+1,c)*(u3-u2));return o;}
 // element e's section at Y (mm), as foilPt reads it
 function rwFoil(T,e,y){const E=rwRow(T.e[e],y),tx=RWX(E[0]),ty=RWY(E[1]),t=T.t[e]/1000,k=T.k[e]/1000;if(!e){const L=rwRow(T.le,y);return [RWX(L[0]),RWY(L[1]),tx,ty,t,k];}
-  const P=rwRow(T.e[e-1],y),px=RWX(P[0]),py=RWY(P[1]),l=Math.hypot(tx-px,ty-py),ux=(tx-px)/l,uy=(ty-py)/l,ov=(T.ov==null?11:T.ov)/1000,q=Math.max(0,ov/l),dn=k*4*q*(1-q)+t*.35*Math.sqrt(q)*(1-q)+(ov<0?Math.sqrt(1.05e-4-ov*ov):.0127);
+  const P=rwRow(T.e[e-1],y),px=RWX(P[0]),py=RWY(P[1]),l=Math.hypot(tx-px,ty-py),ux=(tx-px)/l,uy=(ty-py)/l,ov=-.005,dn=.0092;
   return [px-ux*ov+uy*dn,py-uy*ov-ux*dn,tx,ty,t,k];}
 // The wing's picture (rwTex), 1024 units square: the flaps from behind and from the front, the main plane from above and below, four endplate faces, a row of plain colours
 const RWC={fb:[0,0,1024,224],ft:[0,224,1024,192],mt:[0,416,1024,160],mb:[0,576,1024,80],oR:[0,672,256,352],oL:[256,672,256,352],iR:[512,672,256,352],iL:[768,672,256,352]},
@@ -7927,13 +7934,13 @@ function rwSkin(T,e,z0,z1,n,few){const sp=rwSplit(T),q0=rwFoil(T,e,250),cr=Math.
     for(let i=0;i<n;i++){const a=o+2*i;for(const t of i?[[a,a+2,a+3],[a,a+3,a+1]]:[[a,a+2,a+3]])s>0?ix.push(t[0],t[2],t[1]):ix.push(...t);}}
   const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));r.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));r.setIndex(ix);return r;}
 // the endplate at height Z: front X, rear X, Y
-const rwYs=[[262,360],[375,361],[430,381],[525,446],[620,512],[680,551],[725,565],[770,568],[880,568]];
-function rwEdge(T,Z){const [c,zk,bow,tooth]=T.ep,top=879,t=Math.max(0,(Z-(top-c))/c),lin=(a,b)=>a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(Z-a[0])/(b[0]-a[0])));
+const RWEH=640+RWUP,rwYs=[[262,360],[375,361],[430,381],[525,446],[620,512],[680,551],[725,565],[770,568],[1000,568]];
+function rwEdge(T,Z){const [c,zk,bow,tooth]=T.ep,top=RWT,t=Math.max(0,(Z-(top-c))/c),lin=(a,b)=>a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(Z-a[0])/(b[0]-a[0])));
   return [(Z<700?lin([262,371],[700,163]):162)+(t>0?c*(1-Math.sqrt(Math.max(0,1-t*t))):0),Z<300?lin([262,492],[300,636]):Z<zk?lin([300,636],[zk,744])+bow*Math.sin(Math.PI*(Z-300)/(zk-300)):746-tooth*Math.max(0,1-(Z-zk)/22),rwRow(rwYs,Z)[0]];}
 // both endplates: upright beside the wing, bent in under it to a narrow foot
-function rwPlates(T,few){const [cz,zk,,,cd,cn,cl]=T.ep,zs=(few?[262,300,430,zk,879-cz,879]:[262,280,300,350,400,450,500,550,600,640,680,720,770,zk-14,zk,zk+10,879-cz,879-cz*.6,879-cz*.32,879-cz*.12,879-cz*.03,879]).sort((a,b)=>a-b).filter((z,i,A)=>!i||z-A[i-1]>1.5),nv=zs.length-1,nu=few?2:12;
+function rwPlates(T,few){const [cz,zk,,,cd,cn,cl]=T.ep,zs=(few?[262,300,430,zk,RWT-cz,RWT]:[262,280,300,350,400,450,500,550,600,640,680,720,770,zk-14,zk,zk+10,RWT-cz,RWT-cz*.6,RWT-cz*.32,RWT-cz*.12,RWT-cz*.03,RWT]).sort((a,b)=>a-b).filter((z,i,A)=>!i||z-A[i-1]>1.5),nv=zs.length-1,nu=few?2:12;
   return joinGeos([-1,1].map(s=>{const g=skinPanel((u,v)=>{const Z=zs[Math.round(v*nv)],r=rwEdge(T,Z),w=few?u:.5-.5*Math.cos(Math.PI*u);return [RWX(mixN(r[0],r[1],w)),RWY(Z),s*(r[2]+cd*Math.sin(Math.PI*2*cn*(Z/600+cl*w))*smooth((770-Z)/90)*smooth((Z-290)/80)*Math.min(1,5*w*(1-w)))/1000];},nu,nv,(u,v)=>.003+.008*Math.sqrt(Math.min(1,6*u*(1-u))));
-    const p=g.attributes.position,q=g.attributes.uv,F=(nu+1)*(nv+1);for(let i=0;i<p.count;i++){if(i>=2*F){q.setXY(i,32/1024,1-664/1024);continue;}const out=(i<F)===(s>0),a=(RWX(150)-p.getX(i))/.6,b=(p.getY(i)-RWY(250))/.64;q.setXY(i,...rwUV((out?'o':'i')+(s>0?'R':'L'),(out===(s>0))?1-a:a,b));}return g;}));}
+    const p=g.attributes.position,q=g.attributes.uv,F=(nu+1)*(nv+1);for(let i=0;i<p.count;i++){if(i>=2*F){q.setXY(i,32/1024,1-664/1024);continue;}const out=(i<F)===(s>0),a=(RWX(150)-p.getX(i))/.6,b=(p.getY(i)-RWY(250))/RWEH*1000;q.setXY(i,...rwUV((out?'o':'i')+(s>0?'R':'L'),(out===(s>0))?1-a:a,b));}return g;}));}
 // a part cut from a side view [X, Z] (corners rounded, edges bevelled), w thick, standing at Y
 function rwCut(P,w,y,dot,k){for(let n=k==null?2:k;n--;)P=P.flatMap((a,i)=>{const b=P[(i+1)%P.length];return [[a[0]*.78+b[0]*.22,a[1]*.78+b[1]*.22],[a[0]*.22+b[0]*.78,a[1]*.22+b[1]*.78]];});
   const e=Math.min(.004,w*.3),g=new THREE.ExtrudeGeometry(new THREE.Shape(P.map(p=>new THREE.Vector2(RWX(p[0]),RWY(p[1])))),{depth:w-2*e,bevelEnabled:true,bevelThickness:e,bevelSize:e,bevelOffset:-e,bevelSegments:1,curveSegments:1}).translate(0,0,y/1000-w/2+e);g.clearGroups();return rwDot(g,dot);}
@@ -7950,8 +7957,8 @@ function rwGeo(ti){if(RWG[ti])return RWG[ti];const T=RW[ti],E=T.e.length,H=[RWX(
   for(const [y,h,l,w] of T.hr||[])for(const q of y?[-1,1]:[1]){const p=rwRow(T.e[E-1],Math.min(y,RWF)),x=p[0],z=p[1];fl.push(rwCut([[x-l,z-l*.42],[x-l*.72,z+h*.75],[x-l*.4,z+h],[x+1,z+h],[x+1,z-3]],(w||5)/1000,q*y,0,0));}   // the tabs
   const pyl=joinGeos([-1,1].map(s=>{const R=T.py,n=R.length-1,g=skinPanel((u,v)=>{const Z=mixN(R[0][0],R[n][0],v),r=rwRow(R,Z);return [RWX(mixN(r[0],r[1],u)),RWY(Z),s*mixN(T.pz[0],T.pz[1],smooth(v))/1000];},8,8,(u,v)=>.002+.017*Math.pow(Math.max(0,4*u*(1-u)),.55));return rwDot(g,0);}));
   const F=joinGeos(fl.map(g=>g.translate(-H[0],-H[1],0))),far=o=>{const fs=[];for(let e=1;e<E;e++){const g=rwSkin(T,e,-560,560,2,1);if(o)g.translate(-H[0],-H[1],0).rotateZ(ang).translate(H[0],H[1],0);fs.push(g);}return joinGeos([rwSkin(T,0,-560,560,2,1),rwPlates(T,1),pyl,...(T.pod||[]).map(([w,c,...P])=>rwCut(P,w*.002,0,c,1)),...fs]);};
-  const led=mergeGeos([-1,1].map(s=>{const g=new THREE.BoxGeometry(.008,.1,.0135),p=g.attributes.position;for(let i=0;i<p.count;i++){const Z=818+p.getY(i)*1000,r=rwEdge(T,Z);p.setXYZ(i,RWX(r[1])-.002+p.getX(i),RWY(Z),s*r[2]/1000+p.getZ(i));}g.computeVertexNormals();return g;}));
-  J.push(rwPlates(T));return RWG[ti]={J:joinGeos(J),F,py:pyl,far:far(0),farO:far(1),led,h:H,ang};}
+  const led=mergeGeos([-1,1].map(s=>{const g=new THREE.BoxGeometry(.008,.1,.0135),p=g.attributes.position;for(let i=0;i<p.count;i++){const Z=RWT-61+p.getY(i)*1000,r=rwEdge(T,Z);p.setXYZ(i,RWX(r[1])-.002+p.getX(i),RWY(Z),s*r[2]/1000+p.getZ(i));}g.computeVertexNormals();return g;}));
+  J.push(rwPlates(T));return RWG[ti]={J:joinGeos(J),F,py:pyl,far:far(0),farO:far(1),led,h:H,ang,tm:T.tm};}
 // the endplate: x along it (2.27..2.86), its top edge climbing backwards in one sweep to a rounded end, the panel bowed outwards and its foot turned out
 const EPX=[2.27,2.86],epTop=(x,v)=>{const t=Math.max(0,Math.min(1,(EPX[1]-x)/.59));return .1+(.215+.034*v)*smooth(t*1.18-.03)-.09*Math.pow(Math.max(0,(t-.86)/.14),2.4);},
   epZ=(x,y)=>{const t=(EPX[1]-x)/.59;return FWZ-.004+.016*Math.sin(Math.PI*Math.min(1,t*.62+.08))+.03*Math.pow(1-ramp(y,.03,.115),2)+.016*ramp(y,.2,.31);};
@@ -8335,7 +8342,7 @@ function rearFinish(L){
   return L.W&&L.wt!=='none'?L.rflap:'#111622';
 }
 // The rear wing's picture: every face a slot of its own, laid out as the 2026 cars carry it (which face has the big name, what is painted and what is bare carbon), the names and colours this game's.
-// b: a face's ground; s: strips [face, from, to, low, high, colour, lean] (0..1; endplates: from the front edge back); 'm': where the lower flap ends, 'u': on the upper one, towards its trailing edge (the part that stands up: the rest is edge-on from the chase camera). n: names [face, sponsor of the team, where across, where up, height in mm, colour, widest in mm].
+// b: a face's ground; s: strips [face, from, to, low, high, colour, lean] (0..1; endplates: from the front edge back); 'm': where the lower flap ends, 'u': the middle of the upper one. n: names [face, sponsor of the team, where across, where up, height in mm, colour, widest in mm].
 // Faces: fb the flaps from behind, ft from the front, mt / mb the main plane from above / below, o / i the endplates outside / inside. Colours: c bare carbon, D W K A the livery's, C its light second colour, R its rear flap's, # as it is.
 // (three teams' real wings are white or body-coloured from behind as well: there, KAVIRO, SOLVIA and IVORIN have it on black, or the wing is lost against the body from the chase camera)
 const RWP=[
@@ -8344,19 +8351,19 @@ const RWP=[
  {b:{fb:'K',ft:'K',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',0,1,.17,.62,'A'],['o',0,1,.6,.965,'D'],['fb',0,.05,0,1,'D'],['fb',.95,1,0,1,'D']],n:[['fb',0,.5,.5,136,'#ffffff',820],['ft',0,.5,.5,150,'#ffffff'],['o',1,.5,.79,125,'#ffffff',540],['o',2,.53,.42,81,'K',390],['i',0,.5,.76,60,'#ffffff',380]]},
  {b:{fb:'K',ft:'C',mt:'c',mb:'c',o:'C',i:'c'},s:[['mt',.04,.96,.2,.7,'D'],...[.02,.1,.18,.76,.84,.92].flatMap(x=>[['ft',x,x+.04,0,1,'D',.05]]),['fb',.01,.11,'m',.95,'D'],['fb',.89,.99,'m',.95,'D'],['ft',0,1,0,.05,'c'],['o',0,1,.955,1,'c'],['o',0,1,0,.045,'c'],['o',.95,1,0,1,'c']],n:[['fb',0,.5,'u',93,'C',760],['ft',0,.5,.5,176,'D',620],['o',1,.5,.8,109,'D',500],['o',2,.54,.5,78,'K',364],['i',1,.5,.42,44,'#ffffff',260]]},
  {b:{fb:'K',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['mt',.03,.97,.2,.72,'D'],['o',0,1,.43,.965,'D'],['i',0,1,.6,.965,'D'],['fb',.01,.11,'m',.95,'D'],['fb',.89,.99,'m',.95,'D'],['ft',0,1,0,.05,'K']],n:[['fb',0,.5,'u',88,'A',760],['ft',0,.5,.5,172,'K'],['mt',3,.25,.62,56,'K',260],['mt',3,.75,.62,56,'K',260],['o',1,.5,.72,104,'#ffffff',500],['o',2,.6,.29,60,'#ffffff',299]]},
- {b:{fb:'A',ft:'c',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.03,.34,.925,.97,'A'],['o',.34,.66,.925,.97,'C'],['o',.66,.97,.925,.97,'A'],['fb',0,1,0,'m','c'],['fb',0,1,.94,1,'c']],n:[['fb',0,.5,'u',89,'#ffffff',800],['ft',0,.22,.62,84,'#ffffff',330],['ft',0,.78,.62,84,'#ffffff',330],['o',1,.5,.8,104,'#ffffff',507],['o',2,.54,.6,78,'#c9ccd0',429],['o',3,.56,.45,48,'#c9ccd0',260]]},
+ {b:{fb:'c',ft:'c',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.03,.34,.925,.97,'A'],['o',.34,.66,.925,.97,'C'],['o',.66,.97,.925,.97,'A'],['fb',.2,.8,.04,.96,'A']],n:[['fb',0,.5,'u',89,'#ffffff',620],['ft',0,.22,.62,84,'#ffffff',330],['ft',0,.78,.62,84,'#ffffff',330],['o',1,.5,.8,104,'#ffffff',507],['o',2,.54,.6,78,'#c9ccd0',429],['o',3,.56,.45,48,'#c9ccd0',260]]},
  {b:{fb:'K',ft:'K',mt:'K',mb:'c',o:'K',i:'c'},s:[['ft',.02,.09,0,1,'D'],['ft',.91,.98,0,1,'D'],['fb',.02,.09,'m',1,'D'],['fb',.91,.98,'m',1,'D'],['o',0,1,0,.12,'c']],n:[['fb',0,.5,'u',95,'#ffffff',900],['ft',0,.5,.5,186,'#ffffff',900],['o',1,.53,.86,104,'#ffffff',531],['o',2,.62,.2,55,'#ffffff',286],['i',2,.5,.62,84,'D',300]]},
  {b:{fb:'K',ft:'c',mt:'c',mb:'c',o:'K',i:'c'},s:[['fb',0,1,.95,1,'A']],n:[['fb',0,.5,'u',89,'#ffffff',700],['ft',0,.5,.5,176,'A',560],['i',1,.5,.76,66,'#ffffff',400]]},
  {b:{fb:'A',ft:'A',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.02,.98,.4,.955,'D'],['fb',0,1,0,'m','K'],['fb',0,1,.95,1,'K']],n:[['fb',0,.5,'u',91,'K',900],['ft',0,.5,.5,190,'K',1000],['o',1,.5,.82,114,'#ffffff',540],['o',2,.5,.62,75,'#ffffff',494]]},
  {b:{fb:'K',ft:'K',mt:'K',mb:'c',o:'c',i:'c'},s:[['o',0,1,.62,.97,'D'],['i',.5,1,.2,.6,'D'],['fb',0,1,.94,1,'A']],n:[['fb',0,.5,'u',91,'#ffffff',900],['ft',0,.5,.5,184,'#ffffff',900],['o',1,.5,.82,122,'#ffffff',540],['o',2,.58,.46,75,'#ffffff',364],['o',3,.6,.34,34,'#ffffff',160]]},
  {b:{fb:'K',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.02,.98,.44,.965,'D'],['fb',0,1,.95,1,'A'],['ft',0,1,0,.06,'K']],n:[['fb',0,.5,.54,128,'D',900],['ft',0,.5,.5,150,'K',980],['o',1,.5,.77,130,'K',507],['i',2,.5,.76,56,'#ffffff',320]]}];
 function rwTex(ti,big){const N=big?1024:512,c=mkCanvas(N,N),g=c.getContext('2d'),L=LIV[ti],P=RWP[ti],sp=TEAM_SP[ti],T=RW[ti],col=k=>k[0]==='#'?k:k==='R'?rearFinish(L):k==='C'?L.cap||L.W||'#f1eee8':L[k]||L.D,k1=N/1024;g.setTransform(k1,0,0,k1,0,0);
-  const chord=e=>{const q=rwFoil(T,e,250);return Math.hypot(q[2]-q[0],q[3]-q[1])*1000;},m=rwSplit(T),stack=chord(1)/m,Y=v=>v==='m'?m:v==='u'?m+(1-m)*.6:v,MM={fb:[1150,stack],ft:[1150,stack],mt:[1150,chord(0)],mb:[1150,chord(0)],o:[600,640],i:[600,640]};
+  const chord=e=>{const q=rwFoil(T,e,250);return Math.hypot(q[2]-q[0],q[3]-q[1])*1000;},m=rwSplit(T),stack=chord(1)/m,Y=v=>v==='m'?m:v==='u'?m+(1-m)*.52:v,MM={fb:[1150,stack],ft:[1150,stack],mt:[1150,chord(0)],mb:[1150,chord(0)],o:[600,RWEH],i:[600,RWEH]};
   g.fillStyle='#0c0e12';g.fillRect(0,0,1024,1024);g.globalCompositeOperation='destination-out';g.globalAlpha=.5;g.fillRect(0,0,1024,1024);g.globalCompositeOperation='source-over';g.globalAlpha=1;   // half see-through = bare carbon (rwMat puts the weave there)
   const cells=f=>f==='o'||f==='i'?[[f+'R',f==='o'],[f+'L',f==='i']]:[[f,false]],bg={},fill=(f,x0,x1,y0,y1,k,sk=0)=>{y0=Y(y0);y1=Y(y1);for(const [q,fl] of cells(f)){const [X,Y0,W,H]=RWC[q],a=fl?1-x1:x0,b=fl?1-x0:x1,yt=Y0+H*(1-y1),yb=Y0+H*(1-y0),q2=W*sk,bar=()=>{g.beginPath();g.moveTo(X+W*a+q2,yt);g.lineTo(X+W*b+q2,yt);g.lineTo(X+W*b,yb);g.lineTo(X+W*a,yb);g.fill();};if(k==='c'){g.globalCompositeOperation='destination-out';g.globalAlpha=1;bar();g.globalCompositeOperation='source-over';g.globalAlpha=.5;g.fillStyle='#0c0e12';}else g.fillStyle=col(k);bar();g.globalAlpha=1;}};
   for(const f in P.b){const k=P.b[f];bg[f]=k;if(k!=='c')fill(f,0,1,0,1,k);}
   for(const q of P.s||[])fill(...q);
-  for(const [f,i,x,y,h,k,wm] of P.n||[])for(const [q,fl] of cells(f)){const [X,Y0,W,H]=RWC[q],mm=MM[f],sx=W/mm[0],sy=H/mm[1],w=wm||mm[0]*.8;g.save();g.beginPath();g.rect(X,Y0,W,H);g.clip();g.translate(X+W*(fl?1-x:x),Y0+H*(1-Y(y)));g.scale(sx,sy);
+  for(const [f,i,x,y,h,k,wm] of P.n||[])for(const [q,fl] of cells(f)){const [X,Y0,W,H]=RWC[q],mm=MM[f],sx=W/mm[0],sy=H/mm[1],w=wm||mm[0]*.8;g.save();g.beginPath();g.rect(X,Y0,W,H);g.clip();g.translate(X+W*(fl?1-x:x),Y0+H*(1-Y(y)));g.scale(sx,sy*(f==='fb'?1.35:1));   // (the back of the flaps leans away from the chase camera: its lettering stands a third taller)
     drawBrand(g,SPONSORS[sp[i]],-w/2,-h*.75,w,h*1.5,{col:k?col(k):bg[f]==='c'||!bg[f]?'#ffffff':inkOn(col(bg[f]))});g.restore();}
   ['c','D','A','K','#b4bac3'].forEach((k,i)=>{if(k!=='c'){g.fillStyle=col(k);g.fillRect(64*i,656,64,16);}});
   const t=texFrom(c);t.anisotropy=8;return t;}
@@ -8954,7 +8961,7 @@ function buildCar(kit,scene,c){
     g.sd=s;g.ep=ep;fw.push(g);}
   // the rear wing (rwGeo): what stands still, the flaps about their one hinge, and for a car further off the whole wing in few triangles (px.re; it shows the mode by itself)
   const wg=style.wing,rw=new THREE.Group();rw.position.set(...RWO);body.add(rw);const ro=rw.position.clone().negate(),rwJ=add(wg.J,WM,rw,true);rwJ.position.copy(ro);
-  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,wg.F,WM,wg.h[0],wg.h[1],0,wg.ang);
+  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,wg.F,WM,wg.h[0],wg.h[1],0,wg.ang).userData.tm=wg.tm;
   let rwE=null;if(!c.isP){rwE=add(wg.far,WM,rw);rwE.position.copy(ro);rwE.visible=false;rwE.userData.wg=wg;}
   const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.256,0.283,0);add(wg.led,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
   /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
@@ -13507,8 +13514,8 @@ function initMirror(){if(MIR)return;
   const on=loadLS('lightsout3d-mirror');MIR={rt,cam,mat,hs,hc,far0:cam.far,frame:0,on:on==null?(!isTouch&&quality!=='low'):on==='1',rect:'',faces:[]};}
 // beyond the first detail step: the carbon parts and tyres as one stand-in each, and the model's light body (v15)
 function lodSet(m,lv){for(const o of m.lod1)o.visible=lv<1;for(const o of m.lod2)o.visible=lv<2;if(m.lod3)for(const o of m.lod3)o.visible=lv<3;if(m.px)pxFar(m,lv>=1,lv>=3);}
-// the rear flaps between their two places in 0.36 s (the rules: within 0.4), starting and stopping softly: two teams' roll right over. A car further off shows its stand-in in that mode
-function rwTurn(m,open,dt){for(const pv of m.drs.children){const u=pv.userData;u.t=Math.max(0,Math.min(1,(u.t||0)+(open?dt:-dt)/.36));pv.rotation.z=u.c+(u.o-u.c)*smooth(u.t);}
+// the rear flaps between their two places (tm: the rules allow 0.4 s), starting and stopping softly: two teams' roll right over. A car further off shows its stand-in in that mode
+function rwTurn(m,open,dt){for(const pv of m.drs.children){const u=pv.userData;u.t=Math.max(0,Math.min(1,(u.t||0)+(open?dt:-dt)/u.tm));pv.rotation.z=u.c+(u.o-u.c)*smooth(u.t);}
   const e=m.px&&m.px.re;if(e){const g=open?e.userData.wg.farO:e.userData.wg.far;if(e.geometry!==g)e.geometry=g;}}
 function pxFar(m,far,lv3){m.px.pc.visible=far&&!lv3;if(m.px.re)m.px.re.visible=far&&!lv3;m.px.pt.visible=far;for(const o of m.pxHide)o.visible=!far;if(m.px.bf)for(const o of m.px.bf)o.visible=far;}
 function addMirrorFaces(m){if(!MIR)return;MIR.faces=[];if(quality==='low')return;   // the player's two wing mirrors show the left / right halves of the (flipped) rear view
