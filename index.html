@@ -2267,12 +2267,6 @@ function buildProfile(g){
 const PROF=buildProfile(0.95);
 // down to 0.2: the AI's share of the grip (race.gam) times a wet tyre's grip goes well under 0.5; other callers keep the 0.5 floor
 const PROFS=[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2].map(g=>({g,p:g===1?PROF:buildProfile(0.95*g)}));
-// v15: the safety car's own speed round the lap. It is a road-going GT, not a racing car: about 1.15 g in the corners (no downforce, so
-// the fast corners are where it is slowest against the race cars), braking at 7.5 m/s^2 into them (it may brake with 8 per step) and at
-// most 69 m/s (~250 km/h) on the straights; never above 70 % of the race cars' own profile, so the queue (held to 80 % of theirs behind
-// it) can always close up. (Was 58 % of the race profile everywhere, capped at 58 m/s.)
-const SCPROF=(()=>{const v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=Math.min(69,PROF[i]*0.7,Math.sqrt(1.15*9.81/Math.max(TR.K[i],1e-5)));
-  for(let pass=0;pass<2;pass++)for(let i=N-1;i>=0;i--){const nx=v[(i+1)%N];v[i]=Math.min(v[i],Math.sqrt(nx*nx+2*7.5*STEP));}return v;})();
 function profAt(i,g,lo){g=Math.max(lo||0.5,Math.min(1,g));let k=0;while(k<PROFS.length-2&&PROFS[k+1].g>=g)k++;const a=PROFS[k],b=PROFS[k+1],f=Math.max(0,Math.min(1,(a.g-g)/(a.g-b.g)));return a.p[i]+(b.p[i]-a.p[i])*f;}
 // ---------------- racing line (the guide on the road and the AI's line) ----------------
 // K1999 method (R. Coulom's TORCS robot): the path's curvature is smoothed at ever finer steps inside the usable width,
@@ -2328,6 +2322,19 @@ let AL=null;
 function aiLine(diff){const d=AIK[diff]?diff:'normal',C=TR.ALN||(TR.ALN={});if(C[d])return C[d];const K=AIK[d],L=K.dW?lineFor(K.dW):RLA,gs=[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2];return C[d]={lat:L.lat,ks:L.ks,ds:L.ds,kdir:L.kdir,P:gs.map(g=>({g,p:buildProfileRL(0.95*g,L,K.brk)})),PA:gs.map(g=>({g,p:buildProfileRL(0.95*g,L,K.atkBrk)}))};}
 function profOf(Q,i,g){g=Math.max(0.2,Math.min(1,g));let k=0;while(k<Q.length-2&&Q[k+1].g>=g)k++;const a=Q[k],b=Q[k+1],f=Math.max(0,Math.min(1,(a.g-g)/(a.g-b.g)));return a.p[i]+(b.p[i]-a.p[i])*f;}
 const profAtRL=(i,g)=>profOf(AL.P,i,g),profAtk=(i,g)=>profOf(AL.PA,i,g);
+// 12-26 윤택님 「세이프티카가 코너에서 감속을 너무 크게 한다」: the safety car's speed round the lap, for the path it really drives (0.8 of the
+// racing line). It was worked out for the middle of the road, where every bend is far tighter, and never above 70 % of the race cars'
+// speed there. Now: 1.3 g in the corners (a road-going GT driven hard), 7.5 m/s^2 braking into them, 69 m/s (~250 km/h) on the straights, and never
+// above SC_R of what the field does on its line with the grip of the moment (sc.g, so also in the rain) - the queue, held to SC_Q of it (was 80 %), closes up.
+const SC_R=0.82,SC_Q=0.88,SCK=(()=>{const k=new Float32Array(N),h=4,q=i=>{const j=wrap(i),l=0.8*RLA.lat[j];return [P[j][0]-T[j][1]*l,P[j][1]+T[j][0]*l];};
+  for(let i=0;i<N;i++){const a=q(i-h),b=q(i),c=q(i+h),x1=a[0]-b[0],y1=a[1]-b[1],x2=c[0]-b[0],y2=c[1]-b[1],x3=c[0]-a[0],y3=c[1]-a[1];
+    k[i]=Math.abs(2*(x1*y2-x2*y1)/Math.sqrt((x1*x1+y1*y1)*(x2*x2+y2*y2)*(x3*x3+y3*y3)));}return k;})();
+function scV(sc,i){const q=Math.round(Math.max(0.2,Math.min(1,sc.g||0.8))*20),C=AL.sc||(AL.sc={});let v=C[q];
+  if(!v){v=C[q]=new Float32Array(N);for(let j=0;j<N;j++)v[j]=Math.min(69,SC_R*profAtRL(j,q/20),Math.sqrt(1.3*9.81/Math.max(SCK[j],1e-5)));
+    for(let pass=0;pass<2;pass++)for(let j=N-1;j>=0;j--){const nx=v[(j+1)%N];v[j]=Math.min(v[j],Math.sqrt(nx*nx+2*7.5*STEP));}}
+  return v[wrap(i)];}
+// the field's grip now: the leader's (or, with the player leading, the first AI car's), smoothed
+function scGrip(race,sc,L,dt){const g=L&&L.gU||(race.cars.find(c=>c.gU&&!c.dnf&&!c.gone&&!c.pit)||{}).gU||race.gam||1;sc.g=sc.g==null?g:sc.g+(g-sc.g)*Math.min(1,dt*0.4);}
 // model lap (s) of a car that keeps to a speed profile along a path of N samples (ds: sample length, one value or one per sample),
 // limited by the engine out of the corners (the profile already holds the braking)
 function lapModel(v,ds){let s=v[0],t=0;for(let lap=0;lap<2;lap++)for(let i=0;i<N;i++){const d=typeof ds==='number'?ds:ds[i],j=(i+1)%N,a=Math.max(0.3,driveAcc(s,1,0,1)-9.81*TR.G[i]),sn=Math.min(v[j],Math.sqrt(s*s+2*a*d));if(lap)t+=2*d/(s+sn);s=sn;}return t;}
@@ -3280,7 +3287,7 @@ function stepAI(race,c,dt){
     if(dp>0&&dp<14&&(neutral&&!halted||dlp<2.6)&&dp<ld){ld=dp;lead=o;}
     if(o===c.leadP&&c.passO!==o.id&&dp>0&&dp<16&&(neutral&&!halted||dlp<3.0))stickD=dp;}   // v12i: the car it was following stays its lead a little longer (a car 2.6 m across flickered in and out: braking, accelerating)
   if(stickD!=null&&(!lead||(lead!==c.leadP&&stickD<=ld+1))){lead=c.leadP;ld=stickD;}c.leadP=lead;
-  const sc=rc.sc;if(sc&&sc.on&&sc.phase!=='pit'){const dp=sc.prog-c.prog;if(dp>0&&dp<70){const gap=dp*STEP-14;tgt=Math.min(tgt,Math.sqrt(Math.max(0,sc.spd*sc.spd+2*16*Math.max(0,gap))));if(dp<16&&dp<ld){ld=dp;lead=sc;}}}
+  const sc=rc.sc;if(sc&&sc.on&&sc.phase!=='pit'){const dp=sc.prog-c.prog;if(dp>0&&dp<70){const gap=dp*STEP-14;tgt=Math.min(tgt,Math.sqrt(Math.max(0,sc.spd*sc.spd+2*16*Math.max(0,gap))));if(gap<0)tgt=Math.min(tgt,Math.max(0,sc.spd+0.35*gap));/* 12-26: closer than 14 m it drops back */if(dp<16&&dp<ld){ld=dp;lead=sc;}}}
   // lanes are offsets from this car's line, so other cars are measured the same way - from the line where each of them is: a car
   // that pulls out to pass then runs parallel to the other car's path, even where the line swings across the track in a chicane
   const relOf=aiRel,freeAt=aiFree,clearTo=aiClear,pickSide=aiPick;
@@ -3315,11 +3322,11 @@ function stepAI(race,c,dt){
   if(c.pitReq&&!c.fail&&dPE<280)tgt=Math.min(tgt,Math.sqrt(36*36+2*13*Math.max(0,dPE-15)));   // pit approach: ~130 km/h at the entry, gentle braking
   if(rc.flag==='vsc')tgt=Math.min(tgt,vscAim(race,c));   // 11-08: the mini-sector minimum times (vscAim), it was 0.62 x the plan
   if(rc.flag==='sc'){const ph=sc?sc.phase:'out';
-    if(ph==='out')tgt=Math.min(tgt,pa*0.8);
+    if(ph==='out')tgt=Math.min(tgt,pa*SC_Q);
     else if(!rc.go){   // safety-car lights out: the leader holds safety-car speed and, once the car has pitted, picks the moment to go
-      if(rc.leaderId===c.id){tgt=Math.min(tgt,SCPROF[wrap(c.idx+3)]);   // 11-08 윤택님 「비 올 때 세이프티카 앞차가 말도 안 되게 느림」: safety-car speed (SCPROF, never above its own pace tgt). It was min(58 m/s, 0.58 x its own pace) - in the rain 0.58 x a wet pace, rain counted twice: 27-39 km/h through Spa's last chicane, the queue 100 m behind the safety car on its last lap
+      if(rc.leaderId===c.id){tgt=Math.min(tgt,scV(sc,c.idx+3));   // 11-08 윤택님 「비 올 때 세이프티카 앞차가 말도 안 되게 느림」: safety-car speed (scV, never above its own pace tgt). It was min(58 m/s, 0.58 x its own pace) - in the rain 0.58 x a wet pace, rain counted twice: 27-39 km/h through Spa's last chicane, the queue 100 m behind the safety car on its last lap
         if(ph==='pit'&&wrap(-c.idx)*STEP<(rc.goM||250)){rc.go=true;race.EV.push({type:'scGo',code:c.code,name:c.name});}}
-      else tgt=Math.min(tgt,pa*0.8);}}
+      else tgt=Math.min(tgt,pa*SC_Q);}}
   if(rc.flag==='red')tgt=Math.min(tgt,pa*RED_F);   // red flag: slowly to the pit lane
   {const mul=(yl?(yl>1?0.84:0.93):1)*(c.blue?(race.sess?0.85:0.96):1)*(c.giveBack?0.85:1);if(mul<1)soft=Math.min(soft,tgt*mul);}   // yellow, blue flag, giving a place back (v12h): ease off - soft too
   {const rl=startPh||c.ybA?Math.max(8,1.1*driveAcc(c.spd,Math.min(1,tg.trc),0,1,carSpec)):8;if(c.softP!=null&&c.softP<1e8&&soft>c.softP+rl*dt)soft=c.softP+rl*dt;}c.softP=soft;   // v12i: a traffic limit lets go gradually
@@ -3670,7 +3677,7 @@ function raceControl(race,dt){
         const q=race.cars.filter(c=>!c.pit&&!c.dnf&&!c.gone&&!c.fail&&c.fin==null).sort((a,b)=>b.prog-a.prog);let mg=0;for(let i=1;i<q.length;i++)mg=Math.max(mg,(q[i-1].prog-q[i].prog)*STEP);
         if(mg<70||race.t>sc.clear+45){sc.phase='in';sc.lights=false;clearIncident(race);race.EV.push({type:'scIn'});}}
       const r=zoneR(sc.idx);if(sc.phase==='in'&&r>=0&&r<8){sc.phase='pit';rc.restartLap=L?Math.floor(L.prog/N):0;rc.go=false;rc.goM=120+Math.random()*330;race.EV.push({type:'restart'});}
-      let tgt=sc.phase==='pit'?PIT.LIMIT:SCPROF[wrap(sc.idx+3)];
+      scGrip(race,sc,L,dt);let tgt=sc.phase==='pit'?PIT.LIMIT:scV(sc,sc.idx+3);
       if(sc.phase==='out'&&L&&sc.prog-L.prog>40)tgt*=0.8;
       sc.spd+=Math.max(-8*dt,Math.min(5*dt,tgt-sc.spd));sc.prog+=sc.spd*dt/STEP;
       sc.onLane=sc.phase==='pit';if(sc.phase==='pit'){const rr=zoneR(wrap(Math.floor(sc.prog)));scLat(sc,dt,PIT.side*(rr>=0?pitLatR(rr):HALF));
@@ -3680,7 +3687,7 @@ function raceControl(race,dt){
       if(sc.phase!=='pit'&&sc.on)for(const c of race.cars){if(c.pit||c.gone||c.fin!=null)continue;const dx=c.x-sc.x,dz=c.z-sc.z,d=Math.hypot(dx,dz);   // nobody drives through the SC
         if(d<3.2){const k=(3.2-d)/Math.max(d,0.01);c.x+=dx*k;c.z+=dz*k;c.jx=(c.jx||0)+dx*k;c.jz=(c.jz||0)+dz*k;if(c.prog<sc.prog)c.spd=Math.min(c.spd,sc.spd*0.9);}}
       // the player leading: the restart is his call once the safety car has pitted
-      if(!rc.go&&sc.phase==='pit'&&L===p&&!p.pit&&p.spd>SCPROF[wrap(p.idx+2)]+4){rc.go=true;race.EV.push({type:'scGo',code:p.code,name:p.name,me:true});}
+      if(!rc.go&&sc.phase==='pit'&&L===p&&!p.pit&&p.spd>scV(sc,p.idx+2)+4){rc.go=true;race.EV.push({type:'scGo',code:p.code,name:p.name,me:true});}
       if(p.fin==null&&!p.pit&&sc.phase!=='pit'&&sc.on){
         const rel=sc.prog-p.prog;   // v12i: one penalty per pass - ahead from 3 m past the safety car, behind again from 3 m back (alongside it fired almost every step: 8 x 5 s)
         if(rel>1.5)sc.pAh=false;else if(rel<-1.5&&rel>-20&&sc.pAh===false){sc.pAh=true;addPen(race,p,5,'scPass');}}
@@ -3800,7 +3807,7 @@ function scCapV(race,c){const sc=race.rc.sc,F=race.form;if(!F||F.kind!=='red'||!
 function redSC(race,dt){const sc=race.rc.sc,F=race.form;if(!sc||!sc.on)return;
   const rr=zoneR(wrap(Math.floor(sc.prog)));
   if(sc.phase==='lead'){if(rr<0)sc.left=true;if(sc.left&&rr>=0&&rr<8)sc.phase='pit';}
-  let tgt=sc.phase==='pit'||(!sc.left&&rr>=0)?PIT.LIMIT:SCPROF[wrap(sc.idx+3)];
+  scGrip(race,sc,race.cars[F.order[0]],dt);let tgt=sc.phase==='pit'||(!sc.left&&rr>=0)?PIT.LIMIT:scV(sc,sc.idx+3);
   const L=race.cars[F.order[0]];if(L&&sc.phase==='lead'&&!L.pit&&(sc.prog-L.prog)*STEP>70)tgt*=0.7;   // wait for the field
   sc.spd+=Math.max(-8*dt,Math.min(5*dt,tgt-sc.spd));sc.prog+=sc.spd*dt/STEP;
   const r2=zoneR(wrap(Math.floor(sc.prog)));
@@ -7881,8 +7888,8 @@ function waveFoil(f,z0,z1,N,n){const pos=[],uv=[],ix=[],W=2*n+1,st=[],put=(a,z)=
   for(let k=0;k<N;k++)for(let i=0;i<W-1;i++){const a=k*W+i,b=a+W;tri(a,b,a+1);tri(b,b+1,a+1);}
   for(const e of[0,N]){const o=pos.length/3,[r,z]=st[e];for(const a of r)put(a,z);for(let i=1;i<n;i++){const a=o+n-i,b=o+n-i+1,c=o+n+i-1,d=o+n+i;if(e){tri(a,d,b);if(i>1)tri(b,d,c);}else{tri(a,b,d);if(i>1)tri(b,c,d);}}tri(...(e?[o,o+2*n-1,o+1]:[o,o+1,o+2*n-1]));}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;}
-// a thin curved panel: P(u,v) its middle face, th its thickness across z; both faces smooth, the rim closed
-function skinPanel(P,NU,NV,th){const pos=[],uv=[],ix=[],W=NU+1,H=NV+1,at=(u,v,s)=>{const a=P(u,v);pos.push(a[0],a[1],a[2]+s*th/2);uv.push(a[0],a[1]);};
+// a thin curved panel: P(u,v) its middle face, th its thickness across z (a number, or th(u,v)); both faces smooth, the rim closed
+function skinPanel(P,NU,NV,th){const pos=[],uv=[],ix=[],W=NU+1,H=NV+1,at=(u,v,s)=>{const a=P(u,v);pos.push(a[0],a[1],a[2]+s*(th.call?th(u,v):th)/2);uv.push(a[0],a[1]);};
   for(const s of[1,-1])for(let j=0;j<H;j++)for(let i=0;i<W;i++)at(i/NU,j/NV,s);
   for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1,o=W*H;ix.push(a,c,b,b,c,d,o+a,o+b,o+c,o+b,o+d,o+c);}   // (u runs back, v up: this way round the faces look outwards)
   const rim=[];for(let i=0;i<NU;i++)rim.push([i/NU,0]);for(let j=0;j<NV;j++)rim.push([1,j/NV]);for(let i=NU;i>0;i--)rim.push([i/NU,1]);for(let j=NV;j>0;j--)rim.push([0,j/NV]);
@@ -7895,7 +7902,6 @@ function fwFoil(e,z){const u=z/FWZ,sw=Math.pow(u,1.7),hm=smooth(u/.52)*(1-.95*sm
   const m=[mixN(2.93,2.8,sw),.062+.066*hm+.03*smooth((u-.9)/.1),mixN(2.665,2.56,sw),.1+.056*hm+.03*smooth((u-.9)/.1),.03,.014];if(!e)return m;
   const a=[m[2]+.03,.113+hf,mixN(2.515,2.43,sw),.173+hf,.018,.014];if(e===1)return a;
   return [a[2]+.024,.187+hf,mixN(2.375,2.31,sw),.256+hf*.95,.016,.015];}
-// The rear wing: 0 the main plane (its middle hangs low, the ends climb), 1 the flap that moves. RWE: the endplate from its foot up [y, front x, rear x, |z|]
 // The car's tail end in carbon: the diffuser (a roof that climbs to a thick lip, turned up at its ends, a row of pointed strakes under it) and the light's housing
 function tailFloor(){const L=[],e=z=>Math.pow(Math.min(1,Math.abs(z)/.5),4);
   L.push(waveFoil(z=>[-1.98+.03*e(z),.176+.02*e(z),-2.165+.075*e(z),.205+.022*e(z),.042,0],-.5,.5,14,4));
@@ -7904,9 +7910,106 @@ function tailFloor(){const L=[],e=z=>Math.pow(Math.min(1,Math.abs(z)/.5),4);
   for(const s of[-1,1])for(const z of[.14,.32,.49])L.push(plate([[-1.5,.05],[-1.5,.09],[-1.98,.18],[-2.05,.185],[-2.04,.12],[-1.75,.055]],.007).translate(0,0,s*z));
   {const g=new THREE.BoxGeometry(.07,.178,.132);L.push(g.translate(-2.2185,.283,0));}
   return mergeGeos(L);}
-const RWZ=.47,RWH=[-2.54,1.045],rwFoil=(e,z)=>{const q=Math.pow(z/RWZ,2),s=q*(1.3-.3*q);return e?[-2.392,.858+.06*s,RWH[0],RWH[1]+.03*s,.022,.013]:[-1.985,.7+.1*s,-2.375,.832+.066*s,.042,.05];},
-  RWE=[[.25,-2.005,-2.14,.325],[.33,-1.99,-2.155,.345],[.42,-1.975,-2.185,.38],[.51,-1.965,-2.25,.42],[.6,-1.96,-2.37,.452],[.68,-1.965,-2.5,.468],[.76,-1.975,-2.563,.474],[.9,-1.985,-2.57,.475],[1.06,-2.0,-2.572,.475],[1.095,-2.015,-2.562,.475],[1.11,-2.05,-2.535,.475]],
-  rwPost=s=>wingRod([-1.9,.45,s*.112],[-2.075,.725,s*.122],.052,.013);   // the two posts either side of the exhaust
+// ---- the rear wing, 2026 (FIA technical regulations C3.11, issue 21) ----
+// One table, a row per team, in the rules' own millimetres: X behind the rear axle, Z above the reference plane, Y out from the middle (RWX, RWY: the model's metres).
+// The box every wing lives in is 1150 wide (Y 575: flush with the inside of the rear tyres), X 165..630, Z 725..880, its floor climbing from Z 725 at Y 150 to 785 at the tip.
+// le: the main plane's leading edge [Y, X, Z] over the half span; e: each element's trailing edge the same way (the main plane, then the flaps that move as one piece);
+// t, k: thickness and camber per element. A flap's leading edge is not in the table: it starts 10 mm behind and over the trailing edge ahead (the rules: 8 to 12), so the slot is even across the wing.
+// ax: the hinge [X, Z] (just over the flaps, at their rear or middle; at the drawn height, see RWUP); deg: how far they turn in straight mode: + the front of the flaps up. Most lie down about their rear end, edge-on to the chase camera, the road showing under them;
+// two roll right over (ZERENO forwards, ROVANI backwards, ending over the endplates), two turn about their middle. tm: how long that takes, s (measured off the 50 fps on-board film of Miami 2026: 0.1 the plain ones, 0.14 to 0.2 and 0.26 to 0.28 the two that roll).
+// ep: the endplate [the rounding of its front top corner; Z where the rear edge leaves the upright for the foot; how far that edge bows out (-: in); a tooth at the kink; its creases: depth, number, lean].
+// (The rules leave the endplates 10 to 60 mm of freedom: they are nearly the same shape on every car.) py: the two pylons [Z, front X, rear X], pz: their Y at the foot and at the wing.
+// pod: the actuator's housing over the main plane, side views [half width, colour, outline [X, Z]...]. hr: tabs on the flap's trailing edge [Y, height, length, width]. hg: the hangers between the two flaps [Y...].
+const RWX=v=>-1.6-v/1000,RWY=v=>.05+v/1000,RWO=[-2.12,.8,0],RWF=532;   // RWO: what the wing bends about when it is hit; RWF: the flaps move inboard of this Y, outboard they are fixed to the endplate
+const RW=[
+{n:'VELUNE',le:[[0,174,742],[190,173,744],[420,170,781.5],[575,168,803]],e:[[[0,484,748],[190,484,751],[420,478,789.3],[575,472,809]],[[0,546,787],[190,546,790],[420,540,828.3],[575,534,848]],[[0,604,846],[50,627,870],[330,627,877],[575,622,877]]],
+ t:[34,16,13],k:[9,6,11],ax:[590,1000],deg:48,tm:.12,ep:[15,680,-4,0,1.5,1,0.2],py:[[330,60,270],[540,140,320],[740,262,420]],pz:[99,72],
+ pod:[[20,0,[236,744],[246,900],[178,915],[176,978],[230,994],[440,996],[452,938],[330,908],[304,852],[306,744]]],hr:[[505,16,34]]},
+{n:'ORVEX',le:[[0,170,752],[260,170,757],[450,170,777],[575,168,796]],e:[[[0,478,759],[260,478,764],[450,476,784],[575,474,802]],[[0,536,797],[260,536,802],[450,534,822],[575,532,840]],[[0,626,868],[70,626,872],[420,628,879],[575,625,879]]],
+ t:[27,14,12],k:[8,6,12],ax:[626,1000],deg:48,tm:.12,ep:[30,714,2,0,3,1,0.2],py:[[330,56,210],[540,132,262],[746,226,350]],pz:[99,88],
+ pod:[[17,0,[196,750],[205,930],[262,992],[385,999],[486,968],[512,902],[478,896],[448,938],[375,958],[298,946],[262,900],[262,750]]],hr:[[0,34,30],[88,24,40],[470,12,28]]},
+{n:'NIMORA',le:[[0,168,755],[240,168,757],[430,168,777],[575,167,797]],e:[[[0,472,762],[240,472,764],[430,472,784],[575,471,803]],[[0,576,812],[240,576,814],[430,576,834],[575,575,853]],[[0,612,860],[50,628,876],[420,628,877],[575,626,877]]],
+ t:[26,14,12],k:[7,8,8],ax:[626,1000],deg:48,tm:.12,ep:[20,720,0,0,4,1.2,0.15],py:[[330,86,190],[540,146,232],[748,214,296]],pz:[99,80],
+ pod:[[23,0,[174,748],[180,812],[222,874],[290,898],[322,890],[332,836],[312,790],[306,748]]],hr:[]},
+{n:'KAVIRO',le:[[0,170,747],[230,170,750.5],[400,169,771.5],[575,168,800]],e:[[[0,486,754],[230,486,757.5],[400,486,779.5],[575,486,806]],[[0,540,791],[230,540,794.5],[400,540,816.5],[575,540,843]],[[0,596,846],[50,627,874],[420,627,878],[575,624,878]]],
+ t:[30,15,13],k:[9,6,11],ax:[626,1000],deg:48,tm:.12,ep:[15,750,-14,0,1.5,1,0],py:[[330,50,214],[440,84,226],[540,140,268],[745,206,360]],pz:[99,84],
+ pod:[[21,0,[170,745],[174,900],[204,982],[280,999],[616,1000],[622,934],[430,905],[345,868],[296,800],[288,745]]],hr:[[508,12,30]]},
+{n:'SOLVIA',le:[[0,172,738],[130,172,739],[360,170,772],[575,168,799]],e:[[[0,470,745],[130,470,746],[360,472,779],[575,474,805.1]],[[0,534,787],[130,534,788],[360,536,821],[575,538,847.1]],[[0,590,840],[50,626,869],[360,628,877],[575,624,875]]],
+ t:[30,14,12],k:[10,6,12],ax:[626,1000],deg:48,tm:.12,ep:[16,680,-8,0,7,1.1,0.75],py:[[330,72,226],[540,132,264],[736,208,332]],pz:[99,76],
+ pod:[[24,1,[196,740],[206,850],[182,892],[186,950],[250,972],[390,966],[404,918],[318,880],[286,740]]],hr:[[490,12,28]]},
+{n:'ZERENO',le:[[0,167,748],[190,167,751],[420,167,775],[575,167,797]],e:[[[0,494,754],[190,494,757],[420,494,781],[575,492,803]],[[0,546,789],[190,546,792],[420,546,816],[575,544,838]],[[0,627,871],[300,628,874],[575,626,876]]],
+ t:[31,13,11],k:[9,6,9],ax:[565,955],deg:225,tm:.28,ep:[8,720,0,0,2.5,1,0.1],py:[[330,30,214],[540,92,246],[744,186,338]],pz:[99,90],hr:[[0,40,30],[520,10,26]],hg:[90,230,370,505]},
+{n:'DRAELO',le:[[0,170,740],[190,170,746.5],[340,169,762.5],[440,169,776.5],[540,168,796],[575,168,801]],e:[[[0,466,747],[190,466,753.5],[340,467,769.5],[440,468,783.5],[540,470,802.2],[575,470,807.2]],[[0,536,790],[190,536,796.5],[340,537,812.5],[440,538,826.5],[540,540,845.2],[575,540,850.2]],[[0,604,852],[50,628,873],[280,629,879],[575,622,872]]],
+ t:[29,14,12],k:[9,6,12],ax:[626,1005],deg:46,tm:.1,ep:[7,695,8,0,0,1,0],py:[[330,66,222],[540,150,286],[737,236,356]],pz:[99,60],
+ pod:[[17,0,[222,742],[226,900],[246,968],[300,990],[402,990],[424,952],[338,926],[300,880],[292,742]]],hr:[[0,28,44,110],[492,30,52,46]]},
+{n:'TALVON',le:[[0,172,736],[100,172,738],[330,172,764],[575,170,797]],e:[[[0,482,743],[100,482,745],[330,480,771],[575,478,803.3]],[[0,542,783],[100,542,785],[330,540,811],[575,538,843.3]],[[0,606,850],[60,627,868],[340,627,876],[575,624,878]]],
+ t:[33,15,12],k:[9,6,11],ax:[590,1010],deg:48,tm:.14,ep:[50,720,0,0,0,1,0],py:[[330,46,214],[540,118,260],[734,214,346]],pz:[99,70],
+ pod:[[24,0,[182,916],[186,944],[250,958],[430,956],[440,918],[330,902],[230,900]],[12,0,[214,738],[226,910],[282,910],[290,738]]],hr:[[45,34,40],[505,30,36]]},
+{n:'ELYRA',le:[[0,169,750],[180,169,751],[400,168,773],[575,168,798]],e:[[[0,468,756],[180,468,757],[400,468,779],[575,468,803]],[[0,524,793],[180,524,794],[400,524,816],[575,524,840]],[[0,628,879],[420,628,879],[575,627,879]]],
+ t:[25,14,14],k:[7,6,11],ax:[626,1000],deg:48,tm:.12,ep:[25,725,10,0,8,1.5,0.35],py:[[330,60,250],[540,112,272],[748,196,340]],pz:[99,94],
+ pod:[[22,0,[172,906],[182,934],[230,954],[330,952],[392,926],[394,908],[330,888],[230,884]],[8,4,[214,752],[216,900],[234,900],[236,752]],[8,4,[288,752],[290,900],[308,900],[310,752]]],hr:[]},
+{n:'ROVANI',le:[[0,166,744],[150,167,746],[360,172,772],[500,186,795.7],[575,200,805]],e:[[[0,498,750],[150,498,753],[360,496,779],[500,492,801.7],[575,488,809.5]],[[0,548,785],[150,548,788],[360,546,814],[500,542,836.7],[575,538,844.5]],[[0,600,846],[60,626,870],[380,627,878],[575,622,876]]],
+ t:[36,15,12],k:[10,6,11],ax:[616,982],deg:-155,tm:.18,ep:[62,715,0,9,3,1,0.1],py:[[330,50,286],[540,124,286],[738,196,344]],pz:[99,66],
+ pod:[[25,0,[196,744],[208,860],[244,926],[330,948],[552,950],[584,922],[566,898],[430,892],[372,850],[362,744]]],hr:[[66,44,50],[380,22,30]]},
+{n:'IVORIN',le:[[0,171,737],[80,171,738],[280,170,763],[575,167,798]],e:[[[0,480,743],[80,480,744],[280,478,769],[575,474,804]],[[0,560,781],[80,560,782],[280,558,807],[575,554,842]],[[0,615,848],[55,625,866],[300,627,877],[575,622,874]]],
+ t:[31,15,13],k:[10,8,8],ax:[624,1000],deg:48,tm:.12,ep:[26,710,-19,0,5,1.6,0.2],py:[[330,74,244],[540,150,282],[732,232,350]],pz:[99,78],
+ pod:[[18,0,[167,738],[168,862],[206,924],[330,974],[474,990],[480,948],[346,918],[268,868],[254,738]]],hr:[[30,38,44],[500,22,34]]}];
+// 12-26 윤택님 「달리는 추격 화면에서 잘 보이게」: the wing stands RWUP mm taller than the rules' 155 (the table keeps the real cars' sizes; 0 gives them back). The flaps are stretched upwards from the main plane's trailing edge,
+// so they stand steeper and show their back to the chase camera; the housing's arms and the endplates' top and kink go with them. Width and length stay the rules' own. (ax and deg are for this height.)
+const RWUP=95,RWT=879+RWUP;
+for(const T of RW){const M=T.e[0],top=T.e[T.e.length-1],up=(y,z)=>{const m=rwRow(M,y)[1],t=rwRow(top,y)[1];return m+(z-m)*(t+RWUP-m)/(t-m);};
+  T.e=T.e.map((K,e)=>e?K.map(r=>[r[0],r[1],up(r[0],r[2])]):K);T.ep=T.ep.map((v,i)=>i===1?v+RWUP*.5:v);
+  if(T.pod)T.pod=T.pod.map(([w,c,...P])=>[w,c,...P.map(p=>[p[0],p[1]+RWUP*Math.max(0,Math.min(1,(p[1]-770)/90))])]);}
+// rows [x, ...values] read at x: smooth, no overshoot, flat at the middle of the car so both halves meet cleanly
+function rwRow(K,x){const n=K.length-1;if(x<=K[0][0])return K[0].slice(1);if(x>=K[n][0])return K[n].slice(1);let i=0;while(x>K[i+1][0])i++;const h=K[i+1][0]-K[i][0],u=(x-K[i][0])/h,u2=u*u,u3=u2*u,o=[],
+  d=(q,c)=>(K[q+1][c]-K[q][c])/(K[q+1][0]-K[q][0]),m=(q,c)=>{if(!q)return 0;if(q===n)return d(n-1,c);const a=d(q-1,c),b=d(q,c);return a*b<=0?0:2*a*b/(a+b);};
+  for(let c=1;c<K[0].length;c++)o.push(K[i][c]*(2*u3-3*u2+1)+h*m(i,c)*(u3-2*u2+u)+K[i+1][c]*(3*u2-2*u3)+h*m(i+1,c)*(u3-u2));return o;}
+// element e's section at Y (mm), as foilPt reads it
+function rwFoil(T,e,y){const E=rwRow(T.e[e],y),tx=RWX(E[0]),ty=RWY(E[1]),t=T.t[e]/1000,k=T.k[e]/1000;if(!e){const L=rwRow(T.le,y);return [RWX(L[0]),RWY(L[1]),tx,ty,t,k];}
+  const P=rwRow(T.e[e-1],y),px=RWX(P[0]),py=RWY(P[1]),l=Math.hypot(tx-px,ty-py),ux=(tx-px)/l,uy=(ty-py)/l,ov=-.005,dn=.0092;
+  return [px-ux*ov+uy*dn,py-uy*ov-ux*dn,tx,ty,t,k];}
+// The wing's picture (rwTex), 1024 units square: the flaps from behind and from the front, the main plane from above and below, four endplate faces, a row of plain colours
+const RWC={fb:[0,0,1024,224],ft:[0,224,1024,192],mt:[0,416,1024,160],mb:[0,576,1024,80],oR:[0,672,256,352],oL:[256,672,256,352],iR:[512,672,256,352],iL:[768,672,256,352]},
+  rwUV=(c,a,b)=>{const q=RWC[c];return [(q[0]+q[2]*a)/1024,1-(q[1]+q[3]*(1-b))/1024];},rwDot=(g,i)=>{const a=g.attributes.uv.array;for(let k=0;k<a.length;k+=2){a[k]=(32+64*i)/1024;a[k+1]=1-664/1024;}return g;};   // the dots: 0 bare carbon, 1 the team's colour, 2 its accent, 3 its black, 4 bare metal
+// where the lower of two flaps ends in the cell they share (their chords' ratio)
+function rwSplit(T){if(T.e.length<3)return 1;const c=e=>{const q=rwFoil(T,e,250);return Math.hypot(q[2]-q[0],q[3]-q[1]);},a=c(1);return a/(a+c(2));}
+// one element from z0 to z1 (its upper and lower face have their own place in the picture, laid on by length: a notch or a narrower end cuts it, it does not squeeze it)
+function rwSkin(T,e,z0,z1,n,few){const sp=rwSplit(T),q0=rwFoil(T,e,250),cr=Math.hypot(q0[2]-q0[0],q0[3]-q0[1]),pos=[],uv=[],ix=[],zs=[],S=new Set([z0,z1]);{const st=few?9:22;for(let i=1;i<st;i++)S.add(z0+(z1-z0)*i/st);for(const r of T.e[e])for(const s of[-1,1]){const z=s*r[0];if(z>z0+4&&z<z1-4)S.add(z);}}
+  for(const z of[...S].sort((a,b)=>a-b))if(!zs.length||z-zs[zs.length-1]>(few?20:5)||z===z1)zs.push(z);
+  const W=2*n+2,A=[],face=(up,z,t)=>{const a=.5+(up?-1:1)*z/1150;return e?rwUV(up?'ft':'fb',a,e===1?sp*t:sp+(1-sp)*t):rwUV(up?'mt':'mb',a,t);};
+  for(const z of zs){const q=rwFoil(T,e,Math.abs(z)),r=[],kc=e?Math.hypot(q[2]-q[0],q[3]-q[1])/cr:1;for(let c=0;c<W;c++){const up=c<=n,u=(up?n-c:c-n-1)/n,p=foilPt(q,u*u,up);r.push(p);pos.push(p[0],p[1],z/1000);uv.push(...face(up,z,Math.min(1,u*u*kc)));}A.push(r);}
+  for(let k=0;k<zs.length-1;k++)for(let c=0;c<W-1;c++){if(c===n)continue;const a=k*W+c,b=a+W;ix.push(a,b,a+1,b,b+1,a+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();
+  const N=Array.from(g.attributes.normal.array);for(let k=0;k<zs.length;k++){const a=(k*W+n)*3,v=[0,1,2].map(i=>N[a+i]+N[a+3+i]),l=Math.hypot(...v)||1;for(let i=0;i<3;i++)N[a+i]=N[a+3+i]=v[i]/l;}   // the two faces share the light on the leading edge
+  for(const k of[0,zs.length-1]){const o=pos.length/3,s=k?1:-1;for(let i=0;i<=n;i++)for(const c of[n-i,n+1+i]){const p=A[k][c];pos.push(p[0],p[1],zs[k]/1000);N.push(0,0,s);uv.push(32/1024,1-664/1024);}
+    for(let i=0;i<n;i++){const a=o+2*i;for(const t of i?[[a,a+2,a+3],[a,a+3,a+1]]:[[a,a+2,a+3]])s>0?ix.push(t[0],t[2],t[1]):ix.push(...t);}}
+  const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));r.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));r.setIndex(ix);return r;}
+// the endplate at height Z: front X, rear X, Y
+const RWEH=640+RWUP,rwYs=[[262,360],[375,361],[430,381],[525,446],[620,512],[680,551],[725,565],[770,568],[1000,568]];
+function rwEdge(T,Z){const [c,zk,bow,tooth]=T.ep,top=RWT,t=Math.max(0,(Z-(top-c))/c),lin=(a,b)=>a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(Z-a[0])/(b[0]-a[0])));
+  return [(Z<700?lin([262,371],[700,163]):162)+(t>0?c*(1-Math.sqrt(Math.max(0,1-t*t))):0),Z<300?lin([262,492],[300,636]):Z<zk?lin([300,636],[zk,744])+bow*Math.sin(Math.PI*(Z-300)/(zk-300)):746-tooth*Math.max(0,1-(Z-zk)/22),rwRow(rwYs,Z)[0]];}
+// both endplates: upright beside the wing, bent in under it to a narrow foot
+function rwPlates(T,few){const [cz,zk,,,cd,cn,cl]=T.ep,zs=(few?[262,300,430,zk,RWT-cz,RWT]:[262,280,300,350,400,450,500,550,600,640,680,720,770,zk-14,zk,zk+10,RWT-cz,RWT-cz*.6,RWT-cz*.32,RWT-cz*.12,RWT-cz*.03,RWT]).sort((a,b)=>a-b).filter((z,i,A)=>!i||z-A[i-1]>1.5),nv=zs.length-1,nu=few?2:12;
+  return joinGeos([-1,1].map(s=>{const g=skinPanel((u,v)=>{const Z=zs[Math.round(v*nv)],r=rwEdge(T,Z),w=few?u:.5-.5*Math.cos(Math.PI*u);return [RWX(mixN(r[0],r[1],w)),RWY(Z),s*(r[2]+cd*Math.sin(Math.PI*2*cn*(Z/600+cl*w))*smooth((770-Z)/90)*smooth((Z-290)/80)*Math.min(1,5*w*(1-w)))/1000];},nu,nv,(u,v)=>.003+.008*Math.sqrt(Math.min(1,6*u*(1-u))));
+    const p=g.attributes.position,q=g.attributes.uv,F=(nu+1)*(nv+1);for(let i=0;i<p.count;i++){if(i>=2*F){q.setXY(i,32/1024,1-664/1024);continue;}const out=(i<F)===(s>0),a=(RWX(150)-p.getX(i))/.6,b=(p.getY(i)-RWY(250))/RWEH*1000;q.setXY(i,...rwUV((out?'o':'i')+(s>0?'R':'L'),(out===(s>0))?1-a:a,b));}return g;}));}
+// a part cut from a side view [X, Z] (corners rounded, edges bevelled), w thick, standing at Y
+function rwCut(P,w,y,dot,k){for(let n=k==null?2:k;n--;)P=P.flatMap((a,i)=>{const b=P[(i+1)%P.length];return [[a[0]*.78+b[0]*.22,a[1]*.78+b[1]*.22],[a[0]*.22+b[0]*.78,a[1]*.22+b[1]*.78]];});
+  const e=Math.min(.004,w*.3),g=new THREE.ExtrudeGeometry(new THREE.Shape(P.map(p=>new THREE.Vector2(RWX(p[0]),RWY(p[1])))),{depth:w-2*e,bevelEnabled:true,bevelThickness:e,bevelSize:e,bevelOffset:-e,bevelSegments:1,curveSegments:1}).translate(0,0,y/1000-w/2+e);g.clearGroups();return rwDot(g,dot);}
+// everything of one team's rear wing. J: what stands still (main plane, the flaps' fixed ends, endplates, the brace between their feet, the actuator), F: the flaps about their hinge,
+// py: the pylons (they stay on the car), far / farO: the whole wing in few triangles, corner and straight mode, led: the strips of the endplates' rear edge
+const RWG=[];
+function rwGeo(ti){if(RWG[ti])return RWG[ti];const T=RW[ti],E=T.e.length,H=[RWX(T.ax[0]),RWY(T.ax[1])],ang=T.deg*Math.PI/180,tip=y=>rwEdge(T,y)[2]-3,fl=[],J=[rwSkin(T,0,-tip(790),tip(790),6)];
+  const box=(w,h,d,x,y,z)=>{const g=new THREE.BoxGeometry(w,h,d).translate(x,y,z);g.clearGroups();return g;};
+  for(let e=1;e<E;e++){fl.push(rwSkin(T,e,-RWF+3,RWF-3,5));for(const s of[-1,1])J.push(rwSkin(T,e,s>0?RWF+2:-tip(850),s>0?tip(850):-RWF-2,4,1));}
+  for(const y of[60,290,490])for(const s of[-1,1]){const p=rwFoil(T,0,y);J.push(rwDot(box(.026,.02,.003,p[2]+.004,p[3]+.007,s*y/1000),0));}   // the separators in the slot
+  if(E>2)for(const y of T.hg||[120,400])for(const s of[-1,1]){const p=rwFoil(T,1,y);fl.push(rwDot(box(.03,.02,.003,p[2]+.006,p[3]+.007,s*y/1000),0));}   // the hangers that hold the two flaps together
+  {const f=rwEdge(T,330)[2]/1000;J.push(rwDot(waveFoil(z=>[RWX(330),RWY(330),RWX(470),RWY(330),.03,0],-f,f,8,3),0));}   // the brace
+  for(const [w,c,...P] of T.pod||[])J.push(rwCut(P,w*.002,0,c));
+  for(const [y,h,l,w] of T.hr||[])for(const q of y?[-1,1]:[1]){const p=rwRow(T.e[E-1],Math.min(y,RWF)),x=p[0],z=p[1];fl.push(rwCut([[x-l,z-l*.42],[x-l*.72,z+h*.75],[x-l*.4,z+h],[x+1,z+h],[x+1,z-3]],(w||5)/1000,q*y,0,0));}   // the tabs
+  const pyl=joinGeos([-1,1].map(s=>{const R=T.py,n=R.length-1,g=skinPanel((u,v)=>{const Z=mixN(R[0][0],R[n][0],v),r=rwRow(R,Z);return [RWX(mixN(r[0],r[1],u)),RWY(Z),s*mixN(T.pz[0],T.pz[1],smooth(v))/1000];},8,8,(u,v)=>.002+.017*Math.pow(Math.max(0,4*u*(1-u)),.55));return rwDot(g,0);}));
+  const F=joinGeos(fl.map(g=>g.translate(-H[0],-H[1],0))),far=o=>{const fs=[];for(let e=1;e<E;e++){const g=rwSkin(T,e,-560,560,2,1);if(o)g.translate(-H[0],-H[1],0).rotateZ(ang).translate(H[0],H[1],0);fs.push(g);}return joinGeos([rwSkin(T,0,-560,560,2,1),rwPlates(T,1),pyl,...(T.pod||[]).map(([w,c,...P])=>rwCut(P,w*.002,0,c,1)),...fs]);};
+  const led=mergeGeos([-1,1].map(s=>{const g=new THREE.BoxGeometry(.008,.1,.0135),p=g.attributes.position;for(let i=0;i<p.count;i++){const Z=RWT-61+p.getY(i)*1000,r=rwEdge(T,Z);p.setXYZ(i,RWX(r[1])-.002+p.getX(i),RWY(Z),s*r[2]/1000+p.getZ(i));}g.computeVertexNormals();return g;}));
+  J.push(rwPlates(T));return RWG[ti]={J:joinGeos(J),F,py:pyl,far:far(0),farO:far(1),led,h:H,ang,tm:T.tm};}
 // the endplate: x along it (2.27..2.86), its top edge climbing backwards in one sweep to a rounded end, the panel bowed outwards and its foot turned out
 const EPX=[2.27,2.86],epTop=(x,v)=>{const t=Math.max(0,Math.min(1,(EPX[1]-x)/.59));return .1+(.215+.034*v)*smooth(t*1.18-.03)-.09*Math.pow(Math.max(0,(t-.86)/.14),2.4);},
   epZ=(x,y)=>{const t=(EPX[1]-x)/.59;return FWZ-.004+.016*Math.sin(Math.PI*Math.min(1,t*.62+.08))+.03*Math.pow(1-ramp(y,.03,.115),2)+.016*ramp(y,.2,.31);};
@@ -7952,11 +8055,7 @@ function buildCarGeometry(){
     fwing['a'+k]=sp(1,.08,FWS-.003,12,6);fwing['b'+k]=sp(2,.088,FWS-.003,12,6);
     fwing['o'+k]=joinGeos([sp(1,FWS+.003,FWZ-.002,6,6),sp(2,FWS+.003,FWZ-.002,6,6)]);
   }
-  // Three upper elements; the two flaps share the race aero state.
-  // 12-26: a deep main plane that dips in the middle, one tall flap over it, and endplates that sweep in under the wing down to the diffuser
-  const rwingC=waveFoil(z=>rwFoil(0,z),-RWZ,RWZ,18,7);
-  const rwingS=joinGeos([-1,1].map(s=>skinPanel((u,v)=>{const k=Math.min(RWE.length-1.001,v*(RWE.length-1)),i=k|0,f=smooth(k-i)*.35+(k-i)*.65,a=RWE[i],b=RWE[i+1];return [mixN(mixN(a[1],b[1],f),mixN(a[2],b[2],f),u),mixN(a[0],b[0],f),s*mixN(a[3],b[3],f)];},4,18,.015)));
-  for(const s of[-1,1])carbon.push(rwPost(s));carbon.push(tailFloor());
+  carbon.push(tailFloor());
   const fin=(()=>{const g=plate([[-0.66,1.0],[-1.98,0.84],[-2.04,0.5],[-1.9,0.47],[-1.45,0.63],[-1.02,0.84],[-0.7,0.97]],0.014),pa=g.attributes.position,uv=g.attributes.uv;   // 2026: the shark fin is back
     for(let i=0;i<pa.count;i++){const u=(pa.getX(i)+2.04)/1.38,v=(pa.getY(i)-0.47)/0.53;uv.setXY(i,pa.getZ(i)>=0?u:1-u,v);}return g;})();
   // halo (titanium, carbon fairing) + central strut
@@ -8011,19 +8110,15 @@ function buildCarGeometry(){
   for(const s of[-1,1]){const g=new THREE.CylinderGeometry(0.2,0.2,0.1,18);g.rotateX(Math.PI/2);g.translate(WHL.xr,0.36,s*(WHL.zr-0.2));dark.push(g);}   // rear uprights (the fronts steer, see buildCar)
   // T-cam pod on the airbox
   const tcam=new THREE.BoxGeometry(0.1,0.05,0.14).translate(-0.5,1.03,0);
-  // wing decals (planes just proud of the endplates), uv mapped into the team decal atlas
-  const dq=(w,h,x,y,z,s,u0,v0,u1,v1)=>{const g=new THREE.PlaneGeometry(w,h);if(s<0)g.rotateY(Math.PI);g.translate(x,y,z);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i);uv.setXY(i,u0+(u1-u0)*u,v0+(v1-v0)*v);}return g;};
-  const rwingD=mergeGeos([-1,1].map(s=>dq(0.3864,0.168,-2.29,0.85,s*0.4855,s,.02,.04,.48,.46)));
   // 11-04: lettering on the front wing's main plane as well (the game's own sponsors, read from the front), following its climb and sweep
   const mainD=s=>{const z0=0.338,z1=0.582,n=6,pos=[],uv=[],idx=[];for(let i=0;i<=n;i++){const q=i/n,z=s>0?z1+(z0-z1)*q:z0+(z1-z0)*q,F=fwFoil(0,z),a=foilPt(F,.206,true),b=foilPt(F,.444,true);
       pos.push(a[0],a[1]+.0022,s*z,b[0],b[1]+.0022,s*z);uv.push(q*0.625,0.5,q*0.625,1);if(i<n){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;};
   // 11-04: the far-car stand-ins get a few-sided copy of the wings (their triangles went up 45 % with the extra front element, now they are down instead)
   for(const s of[-1,1])fwing['x'+(s>0?'P':'N')]=joinGeos([0,1,2].map(e=>waveFoil(z=>fwFoil(e,z),e?s*.045:0,s*FWZ,7,2)));   // (12-26: with the flaps - they are what is seen of the wing)
-  fwing.rx=joinGeos([0,1].map(e=>waveFoil(z=>rwFoil(e,z),-RWZ,RWZ,8,2)));
   for(const s of[-1,1]){const e=new THREE.PlaneGeometry(.27,.0675,6,2);if(s<0)e.rotateY(Math.PI);e.translate(2.47,.135,0);const p=e.attributes.position,uv=e.attributes.uv;
     for(let i=0;i<p.count;i++){p.setZ(i,s*(epZ(p.getX(i),p.getY(i))+.0092));uv.setXY(i,.625+.375*uv.getX(i),.5+.5*uv.getY(i));}const k=s>0?'P':'N',L=[mainD(s),e].map(g=>(g.computeVertexNormals(),g));fwing['m'+k]=L[0];fwing['n'+k]=L[1];fwing['d'+k]=joinGeos(L);}   // on the endplate, and on the main plane
-  return {paint:mergeGeos(paint),podL:pods[0],podR:pods[1],pods:mergeGeos(pods),fin,tcam,carbon:mergeGeos(carbon),carbonP:mergeGeos(carbon.filter(g=>g!==strut)),strut,strutG,dark:mergeGeos(dark),second:mergeGeos(second),metal:mergeGeos(metal),fw:fwing,rwC:rwingC,rwS:rwingS,rwD:rwingD,haloD};
+  return {paint:mergeGeos(paint),podL:pods[0],podR:pods[1],pods:mergeGeos(pods),fin,tcam,carbon:mergeGeos(carbon),carbonP:mergeGeos(carbon.filter(g=>g!==strut)),strut,strutG,dark:mergeGeos(dark),second:mergeGeos(second),metal:mergeGeos(metal),fw:fwing,haloD};
 }
 // ---------- fictional sponsors (invented names and marks; no real brands) ----------
 // 11-08: eight renamed after a web check for real marks (VELTRAX ~ VOLTRAX/VELTRIX marks, SOLVIQ / QUBRIX / VOLTARA / NIMBORA / TEMPORIS existing
@@ -8297,10 +8392,46 @@ function matMap(L,W,H){const M=MAT_CLASS[L.fin];if(!M||quality==='low')return nu
 function rearFinish(L){
   return L.W&&L.wt!=='none'?L.rflap:'#111622';
 }
-function decalAtlas(tm,ti){   // wing decals: [0,0,640,128] rear flap, [640,0,384,128] front endplate, [0,128,512,128] rear endplate
+// The rear wing's picture: every face a slot of its own, laid out as the 2026 cars carry it (which face has the big name, what is painted and what is bare carbon), the names and colours this game's.
+// b: a face's ground; s: strips [face, from, to, low, high, colour, lean] (0..1; endplates: from the front edge back); 'm': where the lower flap ends, 'u': the middle of the upper one. n: names [face, sponsor of the team, where across, where up, height in mm, colour, widest in mm].
+// Faces: fb the flaps from behind, ft from the front, mt / mb the main plane from above / below, o / i the endplates outside / inside. Colours: c bare carbon, D W K A the livery's, C its light second colour, R its rear flap's, # as it is.
+// (three teams' real wings are white or body-coloured from behind as well: there, KAVIRO, SOLVIA and IVORIN have it on black, or the wing is lost against the body from the chase camera)
+const RWP=[
+ {b:{fb:'K',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.02,.97,.5,.955,'D'],['fb',0,.06,0,1,'D'],['fb',.94,1,0,1,'D']],n:[['fb',0,.5,'u',89,'#ffffff',760],['ft',0,.5,.5,180,'#ffffff',900],['o',1,.5,.74,120,'#ffffff',507],['o',2,.62,.4,52,'#ffffff',338],['i',1,.5,.78,84,'#ffffff',420],['i',2,.55,.6,48,'#ffffff',280]]},
+ {b:{fb:'D',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['fb',0,1,0,'m','K'],['fb',0,1,.95,1,'K'],['ft',0,1,0,.06,'K'],['fb',0,.06,0,1,'K'],['fb',.94,1,0,1,'K'],['o',0,1,.93,.97,'D']],n:[['fb',0,.5,'u',84,'K',760],['ft',0,.5,.52,160,'K'],['o',1,.5,.8,104,'#ffffff',500],['o',2,.5,.62,78,'#ffffff',429],['o',3,.52,.42,44,'#ffffff',260],['i',1,.5,.76,60,'#ffffff',360]]},
+ {b:{fb:'K',ft:'K',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',0,1,.17,.62,'A'],['o',0,1,.6,.965,'D'],['fb',0,.05,0,1,'D'],['fb',.95,1,0,1,'D']],n:[['fb',0,.5,.5,136,'#ffffff',820],['ft',0,.5,.5,150,'#ffffff'],['o',1,.5,.79,125,'#ffffff',540],['o',2,.53,.42,81,'K',390],['i',0,.5,.76,60,'#ffffff',380]]},
+ {b:{fb:'K',ft:'C',mt:'c',mb:'c',o:'C',i:'c'},s:[['mt',.04,.96,.2,.7,'D'],...[.02,.1,.18,.76,.84,.92].flatMap(x=>[['ft',x,x+.04,0,1,'D',.05]]),['fb',.01,.11,'m',.95,'D'],['fb',.89,.99,'m',.95,'D'],['ft',0,1,0,.05,'c'],['o',0,1,.955,1,'c'],['o',0,1,0,.045,'c'],['o',.95,1,0,1,'c']],n:[['fb',0,.5,'u',93,'C',760],['ft',0,.5,.5,176,'D',620],['o',1,.5,.8,109,'D',500],['o',2,.54,.5,78,'K',364],['i',1,.5,.42,44,'#ffffff',260]]},
+ {b:{fb:'K',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['mt',.03,.97,.2,.72,'D'],['o',0,1,.43,.965,'D'],['i',0,1,.6,.965,'D'],['fb',.01,.11,'m',.95,'D'],['fb',.89,.99,'m',.95,'D'],['ft',0,1,0,.05,'K']],n:[['fb',0,.5,'u',88,'A',760],['ft',0,.5,.5,172,'K'],['mt',3,.25,.62,56,'K',260],['mt',3,.75,.62,56,'K',260],['o',1,.5,.72,104,'#ffffff',500],['o',2,.6,.29,60,'#ffffff',299]]},
+ {b:{fb:'c',ft:'c',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.03,.34,.925,.97,'A'],['o',.34,.66,.925,.97,'C'],['o',.66,.97,.925,.97,'A'],['fb',.2,.8,.04,.96,'A']],n:[['fb',0,.5,'u',89,'#ffffff',620],['ft',0,.22,.62,84,'#ffffff',330],['ft',0,.78,.62,84,'#ffffff',330],['o',1,.5,.8,104,'#ffffff',507],['o',2,.54,.6,78,'#c9ccd0',429],['o',3,.56,.45,48,'#c9ccd0',260]]},
+ {b:{fb:'K',ft:'K',mt:'K',mb:'c',o:'K',i:'c'},s:[['ft',.02,.09,0,1,'D'],['ft',.91,.98,0,1,'D'],['fb',.02,.09,'m',1,'D'],['fb',.91,.98,'m',1,'D'],['o',0,1,0,.12,'c']],n:[['fb',0,.5,'u',95,'#ffffff',900],['ft',0,.5,.5,186,'#ffffff',900],['o',1,.53,.86,104,'#ffffff',531],['o',2,.62,.2,55,'#ffffff',286],['i',2,.5,.62,84,'D',300]]},
+ {b:{fb:'K',ft:'c',mt:'c',mb:'c',o:'K',i:'c'},s:[['fb',0,1,.95,1,'A']],n:[['fb',0,.5,'u',89,'#ffffff',700],['ft',0,.5,.5,176,'A',560],['i',1,.5,.76,66,'#ffffff',400]]},
+ {b:{fb:'A',ft:'A',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.02,.98,.4,.955,'D'],['fb',0,1,0,'m','K'],['fb',0,1,.95,1,'K']],n:[['fb',0,.5,'u',91,'K',900],['ft',0,.5,.5,190,'K',1000],['o',1,.5,.82,114,'#ffffff',540],['o',2,.5,.62,75,'#ffffff',494]]},
+ {b:{fb:'K',ft:'K',mt:'K',mb:'c',o:'c',i:'c'},s:[['o',0,1,.62,.97,'D'],['i',.5,1,.2,.6,'D'],['fb',0,1,.94,1,'A']],n:[['fb',0,.5,'u',91,'#ffffff',900],['ft',0,.5,.5,184,'#ffffff',900],['o',1,.5,.82,122,'#ffffff',540],['o',2,.58,.46,75,'#ffffff',364],['o',3,.6,.34,34,'#ffffff',160]]},
+ {b:{fb:'K',ft:'D',mt:'c',mb:'c',o:'c',i:'c'},s:[['o',.02,.98,.44,.965,'D'],['fb',0,1,.95,1,'A'],['ft',0,1,0,.06,'K']],n:[['fb',0,.5,.54,128,'D',900],['ft',0,.5,.5,150,'K',980],['o',1,.5,.77,130,'K',507],['i',2,.5,.76,56,'#ffffff',320]]}];
+function rwTex(ti,big){const N=big?1024:512,c=mkCanvas(N,N),g=c.getContext('2d'),L=LIV[ti],P=RWP[ti],sp=TEAM_SP[ti],T=RW[ti],col=k=>k[0]==='#'?k:k==='R'?rearFinish(L):k==='C'?L.cap||L.W||'#f1eee8':L[k]||L.D,k1=N/1024;g.setTransform(k1,0,0,k1,0,0);
+  const chord=e=>{const q=rwFoil(T,e,250);return Math.hypot(q[2]-q[0],q[3]-q[1])*1000;},m=rwSplit(T),stack=chord(1)/m,Y=v=>v==='m'?m:v==='u'?m+(1-m)*.52:v,MM={fb:[1150,stack],ft:[1150,stack],mt:[1150,chord(0)],mb:[1150,chord(0)],o:[600,RWEH],i:[600,RWEH]};
+  g.fillStyle='#0c0e12';g.fillRect(0,0,1024,1024);g.globalCompositeOperation='destination-out';g.globalAlpha=.5;g.fillRect(0,0,1024,1024);g.globalCompositeOperation='source-over';g.globalAlpha=1;   // half see-through = bare carbon (rwMat puts the weave there)
+  const cells=f=>f==='o'||f==='i'?[[f+'R',f==='o'],[f+'L',f==='i']]:[[f,false]],bg={},fill=(f,x0,x1,y0,y1,k,sk=0)=>{y0=Y(y0);y1=Y(y1);for(const [q,fl] of cells(f)){const [X,Y0,W,H]=RWC[q],a=fl?1-x1:x0,b=fl?1-x0:x1,yt=Y0+H*(1-y1),yb=Y0+H*(1-y0),q2=W*sk,bar=()=>{g.beginPath();g.moveTo(X+W*a+q2,yt);g.lineTo(X+W*b+q2,yt);g.lineTo(X+W*b,yb);g.lineTo(X+W*a,yb);g.fill();};if(k==='c'){g.globalCompositeOperation='destination-out';g.globalAlpha=1;bar();g.globalCompositeOperation='source-over';g.globalAlpha=.5;g.fillStyle='#0c0e12';}else g.fillStyle=col(k);bar();g.globalAlpha=1;}};
+  for(const f in P.b){const k=P.b[f];bg[f]=k;if(k!=='c')fill(f,0,1,0,1,k);}
+  for(const q of P.s||[])fill(...q);
+  for(const [f,i,x,y,h,k,wm] of P.n||[])for(const [q,fl] of cells(f)){const [X,Y0,W,H]=RWC[q],mm=MM[f],sx=W/mm[0],sy=H/mm[1],w=wm||mm[0]*.8;g.save();g.beginPath();g.rect(X,Y0,W,H);g.clip();g.translate(X+W*(fl?1-x:x),Y0+H*(1-Y(y)));g.scale(sx,sy*(f==='fb'?1.35:1));   // (the back of the flaps leans away from the chase camera: its lettering stands a third taller)
+    drawBrand(g,SPONSORS[sp[i]],-w/2,-h*.75,w,h*1.5,{col:k?col(k):bg[f]==='c'||!bg[f]?'#ffffff':inkOn(col(bg[f]))});g.restore();}
+  ['c','D','A','K','#b4bac3'].forEach((k,i)=>{if(k!=='c'){g.fillStyle=col(k);g.fillRect(64*i,656,64,16);}});
+  const t=texFrom(c);t.anisotropy=8;return t;}
+// its paint: the team's finish where the picture is solid, clear-coated carbon weave where it is not. u: the player's dirt
+const RWW={value:null};
+function rwMat(ti,map,u){const L=LIV[ti],m=new (THREE.MeshPhysicalMaterial||THREE.MeshStandardMaterial)(Object.assign({map},LIV_FINISH[L.fin]||LIV_FINISH.gloss));if(u)grimeMat(m,u);const g=m.onBeforeCompile;
+  m.onBeforeCompile=(sh,r)=>{if(u)g.call(m,sh,r);sh.uniforms.rwW=RWW;sh.vertexShader='varying vec2 vRw;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRw=(abs(normal.z)>.3?position.xy:position.xz)*14.0;');
+    sh.fragmentShader='uniform sampler2D rwW;varying vec2 vRw;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat rwP=smoothstep(0.6,0.9,diffuseColor.a);diffuseColor.a=1.0;{vec3 w=texture2D(rwW,vRw).rgb;diffuseColor.rgb=mix(w*w*vec3(1.5,1.6,1.75)+0.004,diffuseColor.rgb,rwP);}')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*rwP*step(0.781,vUv.y)*0.2;')   // (the back of the flaps: it is in its own shade, and the name has to read from the chase camera)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(0.5,roughnessFactor,rwP);').replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=mix(0.35,0.8,rwP);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(0.12,metalnessFactor,rwP);')
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat=mix(0.7,material.clearcoat,rwP);material.clearcoatRoughness=mix(0.42,material.clearcoatRoughness,rwP);\n#endif')
+      .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\n{float k=mix(0.55,0.75,rwP);radiance*=k;\n#ifdef CLEARCOAT\nclearcoatRadiance*=k;\n#endif\n}\n#endif');};
+  m.customProgramCacheKey=()=>'rw'+(u?1:0)+quality;return m;}
+function decalAtlas(tm,ti){   // front wing decals: [0,0,640,128] its main plane, [640,0,384,128] its endplate (the rear wing has a picture of its own: rwTex)
   // v12j: the free quarter now carries the halo: [512,130,508,58] the band along each side arm, [512,194,348,56] the mark across its front
   const c=mkCanvas(1024,256),g=c.getContext('2d'),sp=TEAM_SP[ti],L=LIV[ti];
-  drawBrand(g,SPONSORS[sp[0]],6,4,628,118,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});drawBrand(g,SPONSORS[sp[1]],70,156,372,74,{col:'#c2cad7'});
+  drawBrand(g,SPONSORS[sp[0]],6,4,628,118,{col:inkOn(rearFinish(L))});drawBrand(g,SPONSORS[sp[2]],648,20,368,88,{col:inkOn(L.endp)});
   drawBrand(g,SPONSORS[sp[0]],512,130,508,58,{col:'#ffffff'});   // the halo is black, so its decals are always white
   drawBrand(g,SPONSORS[sp[3]],512,194,348,56,{col:'#ffffff'});
   const t=texFrom(c);t.anisotropy=8;return t;
@@ -8364,7 +8495,7 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
     const c3=b=>[(b.mn[0]+b.mx[0])/2,(b.mn[1]+b.mx[1])/2,(b.mn[2]+b.mx[2])/2];
     Q.ck={x:0.70,y:-0.07,ex:-0.05,ey:-0.01,fov:54,ly:-1.4,tx:ex.tcam?c3(ex.tcam)[0]+0.5:0.41,ty:ex.tcam?ex.tcam.mx[1]-1.055:0.075};   // 10-29 (onboard reference): the eye sits lower under the hoop with a narrower view - the blurred hoop frames the top, the wheel is bigger   // 10-30 윤택님 (the road was hard to see): the eye 9 cm higher and looking a little down (ly: look height 30 m ahead) - the horizon sits at about a third from the top, the road fills the middle
     Q.mir=[ex.mirrorL,ex.mirrorR].map(b=>b?[b.mn[0]-0.003,(b.mn[1]+b.mx[1])/2,(b.mn[2]+b.mx[2])/2,(b.mx[2]-b.mn[2])/2*0.92,(b.mx[1]-b.mn[1])/2*0.9]:null);
-    Q.pylon=mergeGeos([-1,1].map(rwPost).concat(tailFloor()));
+    Q.pylon=mergeGeos([tailFloor()]);
     // 11-04 (photo references): what the 2022 body lacks along the floor: a board ahead of the sidepod, a lip along the floor's edge, strakes before the rear tyre. In the pylon's mesh: no draw call more
     // 11-04: two flat side plates of the 3D model's own wing mount (z +-0.04, x -1.92 to -1.63) were in its 'chrome' group: a mirror finish on a flat plate showed the sky map as a pale green patterned patch by the rear tyre. They go in carbon with the pylon
     {const L=[Q.pylon],pa0=Q.chrome.attributes.position,ix=Q.chrome.index.array,keep=[],pts=[];for(let i=0;i<ix.length;i+=3){const a=ix[i],b=ix[i+1],c=ix[i+2];if(pa0.getX(a)<-1.5&&pa0.getX(b)<-1.5&&pa0.getX(c)<-1.5){for(const q of[a,b,c])pts.push(pa0.getX(q),pa0.getY(q),pa0.getZ(q));}else keep.push(a,b,c);}
@@ -8413,7 +8544,7 @@ function loadCarModel(kit,n=0){if(!THREE.GLTFLoader)return;KIT_L=kit;
       geo.computeBoundingBox();geo.computeBoundingSphere();
     };
     for(const key of ['paint','carbon','black','generic','chrome','far_paint','far_dark'])sculpt(Q[key]);
-    kit.pxCg=mergeGeos([kit.geo.fw.xP,kit.geo.fw.xN,kit.geo.fw.rx,Q.pylon,Q.tcam,new THREE.CylinderGeometry(.086,.086,.5,10).rotateZ(Math.PI/2).translate(-2.03,.545,0),new THREE.BoxGeometry(.62,.2,.18).translate(-1.9,.33,0)]);
+    kit.pxCg=mergeGeos([kit.geo.fw.xP,kit.geo.fw.xN,Q.pylon,Q.tcam,new THREE.CylinderGeometry(.086,.086,.5,10).rotateZ(Math.PI/2).translate(-2.03,.545,0),new THREE.BoxGeometry(.62,.2,.18).translate(-1.9,.33,0)]);
     kit.shapes=[];kit.glb=Q;window.__CARGLB={ok:true,t:Math.round(performance.now()),n};{const d=$('glbWarn');if(d&&(typeof state==='undefined'||state==='menu'))d.remove();}
     if(typeof state!=='undefined'&&state==='menu'&&KIT===kit)setupRace();   // the menu's cars at once; a race in progress keeps its cars
   }catch(e){console.warn('car model',e);carFail(String(e).slice(0,60),n);}},undefined,e=>carFail('load'+(e&&e.target&&e.target.status?' '+e.target.status:''),n));}
@@ -8504,16 +8635,11 @@ function buildCarKit(){
     // v12h: lighter wheels for what is never seen close: the far-car stand-ins and (below the top setting) the pit crews' loose wheels
     tyreFlo:tyreProfile(WHL.hwf,24),tyreRlo:tyreProfile(WHL.hwr,24),ringLo:new THREE.RingGeometry(0.245,0.345,24),coverLo:new THREE.CircleGeometry(0.24,16),tyrePit:tyreProfile(WHL.hwr,12,1),tyreRw:tyreProfile(WHL.hwr,48,1),tyreRwLo:tyreProfile(WHL.hwr,24,1),ringPit:new THREE.RingGeometry(0.245,0.345,12),coverPit:new THREE.CircleGeometry(0.24,10),
     // v12h (2026 cars): red LED strips on the rear-wing endplates (they flash with the rear light) and amber lateral lights on the mirror tips
-    epLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.012,0.29,0.019).translate(-2.576,0.92,s*0.475))),latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:(()=>{const g=new THREE.CylinderGeometry(0.2,0.2,0.1,18),uv=g.attributes.uv;for(let i=0;i<38;i++)uv.setXY(i,.5,.95);return g.rotateX(Math.PI/2);})(),/* (its rim reads the edge of upTex) */cover:new THREE.CircleGeometry(0.24,40),
+    latLight:mergeGeos([-1,1].map(s=>new THREE.BoxGeometry(0.07,0.022,0.014).translate(0.29,0.705,s*0.633))),upright:(()=>{const g=new THREE.CylinderGeometry(0.2,0.2,0.1,18),uv=g.attributes.uv;for(let i=0;i<38;i++)uv.setXY(i,.5,.95);return g.rotateX(Math.PI/2);})(),/* (its rim reads the edge of upTex) */cover:new THREE.CircleGeometry(0.24,40),
     helmet:(()=>{const g=new THREE.SphereGeometry(0.135,24,16);g.scale(1.12,1,0.95);return g;})(),
     visor:(()=>{const g=new THREE.SphereGeometry(0.137,24,8,-0.9,1.8,1.2,0.42);g.scale(1.12,1,0.95);g.rotateY(Math.PI);return g;})(),   // 12-24: it faced the right-hand side (a quarter turn short) - from the T-cam a dark flap beside the helmet
 
-    drs:waveFoil(z=>rwFoil(1,z),-RWZ+.006,RWZ-.006,16,6).translate(-RWH[0],-RWH[1],0),
-    flapDecal:(()=>{const out=[];   // the name on both faces of the flap: read from the front on the upper one, from behind on the lower
-      for(const top of[true,false]){const g=new THREE.PlaneGeometry(.8,.2,16,6),pa=g.attributes.position,uv=g.attributes.uv;
-        for(let i=0;i<pa.count;i++){const z=pa.getX(i)*(top?-1:1),t=.93-(pa.getY(i)+.1)/.2*.84,a=foilPt(rwFoil(1,Math.abs(z)),1-(t<0?0:t),top);pa.setXYZ(i,a[0]-RWH[0]+(top?.0012:-.0012),a[1]-RWH[1]+(top?.0012:-.0012),z);
-          uv.setXY(i,.0625+uv.getX(i)*.5,.55+uv.getY(i)*.4);}
-        g.computeVertexNormals();out.push(g);}return mergeGeos(out);})(),light:mergeGeos(Array.from({length:35},(_,i)=>new THREE.CircleGeometry(.0095,8).rotateY(-Math.PI/2).translate(0,(Math.floor(i/5)-3)*.0212,(i%5-2)*.0212))),   // 12-26: a tall block of LEDs, 5 x 7
+    light:mergeGeos(Array.from({length:35},(_,i)=>new THREE.CircleGeometry(.0095,8).rotateY(-Math.PI/2).translate(0,(Math.floor(i/5)-3)*.0212,(i%5-2)*.0212))),   // 12-26: a tall block of LEDs, 5 x 7
     carbonM:new Phys({color:0x101218,roughness:.4,metalness:.12,clearcoat:.9,clearcoatRoughness:.12,envMapIntensity:.62}),   // 12-24: lacquered carbon: it catches the sky (it was the same dead black as the tyres). Dark until the weave is here (carbLit): the weave's own tint is over 1, white without it
     darkM:new THREE.MeshStandardMaterial({color:0x070708,roughness:0.9}),
     mirrorM:new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.03,metalness:1}),
@@ -8521,7 +8647,7 @@ function buildCarKit(){
     visorM:new THREE.MeshStandardMaterial({color:0x0c1016,roughness:0.04,metalness:0.95}),
     teams:TEAMS.map(()=>null),decal:{}};
   kit.ring2=hw=>{const k=hw===WHL.hwf?'ring2F':'ring2R';return kit[k]||(kit[k]=mergeGeos([new THREE.RingGeometry(0.245,0.345,64).translate(0,0,hw+0.003),new THREE.RingGeometry(0.245,0.345,64).rotateY(Math.PI).translate(0,0,-(hw+0.003))]));};   // 11-07 윤택님: the compound colour on the inner sidewall as well (seen from the T-cam), same draw call and material
-  if(typeof useTex==='function'){const carbLit=()=>{const a=kit.carbonM;if(a.map)a.color.setRGB(1.5,1.6,1.75);for(const k in kit.cache)for(const b of[kit.cache[k].carb,kit.cache[k].carbG]){if(!b)continue;b.map=a.map;b.normalMap=a.normalMap;b.normalScale.copy(a.normalScale);b.color.copy(a.color);b.needsUpdate=true;}};   // the cars built before it came have their own copy
+  if(typeof useTex==='function'){const carbLit=()=>{const a=kit.carbonM;if(a.map){a.color.setRGB(1.5,1.6,1.75);RWW.value=a.map;}for(const k in kit.cache)for(const b of[kit.cache[k].carb,kit.cache[k].carbG]){if(!b)continue;b.map=a.map;b.normalMap=a.normalMap;b.normalScale.copy(a.normalScale);b.color.copy(a.color);b.needsUpdate=true;}};   // the cars built before it came have their own copy
     useTex(kit.carbonM,'map','carbon_c.jpg',{srgb:true,rep:[14,14],after:carbLit});useTex(kit.carbonM,'normalMap','carbon_n.jpg',{rep:[14,14],after:()=>{kit.carbonM.normalScale.set(0.35,0.35);carbLit();}});}
   kit.decalBlur={};
   for(const [k,c,l] of[['S','#e10600','SOFT'],['M','#f5c518','MEDIUM'],['H','#f2f2f2','HARD'],['I','#3ddc84','INTERMEDIATE'],['W','#3b82f6','WET']]){const tx=decalTex(c,l);kit.decal[k]=new THREE.MeshStandardMaterial({map:tx,emissiveMap:tx,emissive:0xffffff,emissiveIntensity:0.15,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2});
@@ -8597,11 +8723,11 @@ function teamMats(kit,ti,num,code,g26){
   const pm=t=>new Phys(Object.assign({map:t},fp,{envMapIntensity:(fp.envMapIntensity||1)*1.12},t.rm?{roughnessMap:t.rm,metalnessMap:t.rm,clearcoatMap:t.rm,roughness:1,metalness:1,clearcoat:1}:{}));   // with the finish map when there is one
   if(!tc){const at=decalAtlas(tm,ti),pod=pm(podTex(tm,ti));
     tc=kit.teamCache[ti]={podR:pod,podL:pod,
-    flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),rflap:new Phys(Object.assign({color:lin(rearFinish(L))},fp)),
+    flap:new Phys(Object.assign({color:lin(L.flap)},fp)),gur:new Phys(Object.assign({color:lin(gurCol(L))},fp)),endp:new Phys(Object.assign({color:lin(L.endp)},fp)),
     decal:new THREE.MeshStandardMaterial({map:at,emissiveMap:at,emissive:0x707070,transparent:true,depthWrite:false,/* 12-26: blended, not cut out - from the chase camera the name is a dozen pixels tall and the cut-off ate it */roughness:0.4,metalness:0.1,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.FrontSide})};}
   const second=num===ti*2+3;   // the team's second driver runs the fluorescent T-cam
   const gu={value:new THREE.Vector4()},gw={value:new THREE.Vector4()};   // gw: the front wing's own (the pits fit a clean one: carFx)
-  const m={gu,gw,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rflapT:tc.rflap,rflap:grimeMat(new Phys(Object.assign({color:lin(rearFinish(L))},fp)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
+  const m={gu,gw,carb:grimeMat(kit.carbonM.clone(),gu),up:Object.assign(kit.darkM.clone(),{emissiveMap:upTex()}),podR:tc.podR,podL:tc.podL,decal:tc.decal,flap:tc.flap,gur:tc.gur,endp:tc.endp,rwT:()=>tc.rw||(tc.rw=rwMat(ti,rwTex(ti))),rwP:()=>rwMat(ti,tc.rwB||(tc.rwB=rwTex(ti,true)),gu),paint:grimeMat(pm(liveryTex(tm,num,ti,code,g26)),gu),fin:pm(finTex(tm,num,ti)),
     tcam:new THREE.MeshStandardMaterial({color:second?0xd6ff00:0x111214,roughness:0.45,emissive:second?0x2a3300:0x000000}),
     second:new Phys({color:lin(tm.s),roughness:0.45,metalness:0.05,clearcoat:0.35,clearcoatRoughness:0.15,envMapIntensity:0.7}),
     helmet:new Phys({map:helmetTex(tm,num,ti),roughness:0.25,metalness:0.1,clearcoat:1}),
@@ -8719,20 +8845,20 @@ function rearAssembly(kit){
   return kit.tail={geo:mergeGeosC(parts),mat:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.62,side:THREE.DoubleSide})};
 }
 // Geometry only. Values are visual choices in model metres, not simulation data.
-// Team, nose width/length/lift, front sweep/tip rise/vane, rear depth,
-// side recess, shoulder width, tail drop, endplate rake, wing width/height, spoon.
+// Team, nose width/length/lift, front sweep/tip rise/vane,
+// side recess, shoulder width, tail drop. (The rear wing has a table of its own: RW)
 const BODY_PROFILES=[
-  ["VELUNE",0.79,-0.106,0.056,0.039,0.018,0.23,0.84,-0.052,0.064,0.014,-0.08,0.96,0.92,0.028],
-  ["ORVEX",0.92,0.056,0.004,-0.073,0.039,0.94,0.98,0.008,0.041,0.063,0.045,1.05,1.04,0.045],
-  ["NIMORA",0.76,-0.066,0.034,0.068,-0.022,0.62,0.91,-0.106,0.092,0.036,0.085,0.95,1.09,0.015],
-  ["KAVIRO",1.12,0.013,-0.016,-0.038,-0.017,0.55,1.04,0.015,0.099,0.081,-0.03,1.09,0.97,-0.015],
-  ["SOLVIA",1.21,-0.024,-0.027,0.044,0.035,0.78,1.08,0.029,0.036,-0.021,-0.115,1.04,1.08,0.059],
-  ["ZERENO",1.29,-0.042,-0.023,0.012,0.029,1,0.97,0.052,0.014,0.045,0.127,1.07,1.01,-0.021],
-  ["DRAELO",0.86,-0.097,0.042,-0.016,0.053,0.46,1.05,-0.036,0.028,0.002,0.068,0.92,0.96,0.008],
-  ["TALVON",0.97,-0.015,0.026,0.076,0.014,0.98,0.95,-0.128,0.048,0.092,-0.07,1.08,1.1,0.034],
-  ["ELYRA",1.03,-0.076,-0.012,-0.06,-0.032,0.86,0.93,-0.013,0.121,0.024,0.011,0.98,0.94,-0.029],
-  ["ROVANI",0.83,0.035,0.019,0.025,-0.026,0.29,1.02,0.022,0.075,0.115,-0.126,1.02,1.06,0.051],
-  ["IVORIN",1.16,-0.049,0.011,-0.048,0.024,0.9,0.89,0.039,0.019,0.054,0.11,0.94,1.03,-0.009]
+  ["VELUNE",0.79,-0.106,0.056,0.039,0.018,0.23,-0.052,0.064,0.014],
+  ["ORVEX",0.92,0.056,0.004,-0.073,0.039,0.94,0.008,0.041,0.063],
+  ["NIMORA",0.76,-0.066,0.034,0.068,-0.022,0.62,-0.106,0.092,0.036],
+  ["KAVIRO",1.12,0.013,-0.016,-0.038,-0.017,0.55,0.015,0.099,0.081],
+  ["SOLVIA",1.21,-0.024,-0.027,0.044,0.035,0.78,0.029,0.036,-0.021],
+  ["ZERENO",1.29,-0.042,-0.023,0.012,0.029,1,0.052,0.014,0.045],
+  ["DRAELO",0.86,-0.097,0.042,-0.016,0.053,0.46,-0.036,0.028,0.002],
+  ["TALVON",0.97,-0.015,0.026,0.076,0.014,0.98,-0.128,0.048,0.092],
+  ["ELYRA",1.03,-0.076,-0.012,-0.06,-0.032,0.86,-0.013,0.121,0.024],
+  ["ROVANI",0.83,0.035,0.019,0.025,-0.026,0.29,0.022,0.075,0.115],
+  ["IVORIN",1.16,-0.049,0.011,-0.048,0.024,0.9,0.039,0.019,0.054]
 ];
 function noseSec(geo,X){const p=geo.attributes.position,ix=geo.index;let y0=9,y1=-9,w=0;   // the skin cut across at X: lowest, highest, half width
   for(let i=0;i<ix.count;i++){const a=ix.getX(i),b=ix.getX(i%3===2?i-2:i+1),xa=p.getX(a),xb=p.getX(b);if((xa-X)*(xb-X)>0||xa===xb)continue;const f=(X-xa)/(xb-xa),y=p.getY(a)+(p.getY(b)-p.getY(a))*f,z=Math.abs(p.getZ(a)+(p.getZ(b)-p.getZ(a))*f);if(z>.3)continue;y0=Math.min(y0,y);y1=Math.max(y1,y);w=Math.max(w,z);}
@@ -8740,9 +8866,9 @@ function noseSec(geo,X){const p=geo.attributes.position,ix=geo.index;let y0=9,y1
 function teamShape(kit,ti){
   const src=kit.glb,cache=kit.shapes||(kit.shapes=[]);
   if(cache[ti]&&cache[ti].source===src)return cache[ti];
-  let [,width,length,lift,sweep,rise,vane,chord,recess,shoulder,drop,rake,span,height,spoon]=BODY_PROFILES[ti];
-  spoon*=.6;const G={...kit.geo,fw:{...kit.geo.fw}},Q=src?{...src}:null;
-  const shape={source:src,G,Q,chord,span,height};
+  const [,width,length,lift,sweep,rise,vane,recess,shoulder,drop]=BODY_PROFILES[ti],wing=rwGeo(ti);
+  const G={...kit.geo,fw:{...kit.geo.fw}},Q=src?{...src}:null;
+  const shape={source:src,G,Q,wing};
   // Each team shares its geometry across both drivers. Keep the UVs and
   // index buffers read-only, so projected markings follow the new skin.
   const form=(geo,fn)=>{
@@ -8810,8 +8936,8 @@ function teamShape(kit,ti){
        for(let i=0;i<=4;i++){const z=z0+L*i/4,xa=x0-.055*i/4,a=top(xa,z),b=top(xa-.014,z);if(!(a>0&&b>0))break;q.push([xa,a+.005,s*z],[xa-.014,b+.005,s*z]);}
        for(let i=0;i+3<q.length;i+=2){const [a,b,c,d]=q.slice(i,i+4);P.push(...(s>0?[...a,...b,...c,...b,...d,...c]:[...a,...c,...b,...b,...c,...d]));}}
      if(P.length)ducts.push(triangles(P));}
-    Q.pylon=mergeGeos([...ducts,triangles(rim)]);
-  }else for(const key of ['paint','pods','podL','podR'])G[key]=form(G[key],shell);
+    ducts.push(wing.py);Q.pylon=mergeGeos([...ducts,triangles(rim)]);
+  }else{for(const key of ['paint','pods','podL','podR'])G[key]=form(G[key],shell);for(const key of ['carbon','carbonP'])G[key]=mergeGeos([G[key],wing.py]);}
   const front=(p,i,x,y,z)=>{
     const t=ramp(Math.abs(z),.54,.82);
     p.setXYZ(i,x-sweep*.5*t,y+rise*t*ramp(y,.018,.17),z);
@@ -8831,12 +8957,6 @@ function teamShape(kit,ti){
     for(let i=0;i<=15;i++){const a=i<11?ep((6+i)/16,1):ep(1,(17-i)/7),u=i<10?1:i===10?.7:0,r=1-u;E.push([-1,1].map(d=>[a[0]-.0018*(r>0?r+.3*(r<1):0),a[1]+.0018*u,a[2]+d*side*.0092]));}
     G.fw['h'+k]=tip(.09,FWS,9);G.fw['e'+k]=joinGeos([tip(FWS,FWZ-.005,4),line(E,-.3,.8,side*.5)]);G.fw['g'+k]=joinGeos([G.fw['h'+k],G.fw['e'+k]]);
   }
-  // Keep the movable flaps, their decals and the endplate light on the
-  // same wing carrier. The dish is deepest at the centre of the plane.
-  G.rwC=form(G.rwC,(p,i,x,y,z)=>p.setY(i,y+spoon*ramp(Math.abs(z),.12,.47)));
-  G.rwS=form(G.rwS,(p,i,x,y,z)=>{const lo=1-ramp(y,.3,.72);p.setXYZ(i,x+rake*.4*(1-ramp(y,.55,.86)),mixN(y+spoon*ramp(y,.79,1.02),.8+(y-.8)/height,lo),z*mixN(1,1/span,lo));});   // (the wing is scaled per team: the foot stays on the diffuser)
-  const wing=(p,i,x,y,z)=>p.setY(i,y+spoon*ramp(Math.abs(z),.12,.47));
-  for(const k of ['drs','flapDecal'])shape[k]=form(kit[k],wing);
   return cache[ti]=shape;
 }
 // the reflections of a car's black and metal parts: the road under it, not the meadow of the photo (W.roadEnv). Set as the mesh is drawn, so it follows the rain, the tunnel and the replay by itself
@@ -8846,7 +8966,7 @@ function carEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.car||null);}
 function paintEnv(r,s,c,g,m){setEnv(m,s.environment&&s.environment.road||null);}
 function buildCar(kit,scene,c){
   const M=teamMats(kit,c.team,c.num,c.isP?null:c.code,!!kit.glb),root=new THREE.Group(),body=new THREE.Group(),style=teamShape(kit,c.team),G=style.G;root.add(body);
-  const CB=c.isP?M.carb:kit.carbonM,RF=c.isP?M.rflap:M.rflapT,own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat((k==='carb'?kit.carbonM:M[k]).clone(),M.gw)):k==='carb'?kit.carbonM:M[k],FM=own('flap'),EM=own('endp'),CW=own('carb');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
+  const CB=c.isP?M.carb:kit.carbonM,WM=c.isP?M.rw||(M.rw=M.rwP()):M.rwT(),own=k=>c.isP?M[k+'G']||(M[k+'G']=grimeMat((k==='carb'?kit.carbonM:M[k]).clone(),M.gw)):k==='carb'?kit.carbonM:M[k],FM=own('flap'),EM=own('endp'),CW=own('carb');   // the wings' own dirt on the player's car only: 21 more sets of materials cost ~1 ms a frame on a slow phone at the start; the others show it on the body, the floor and the tyres
   const add=(g,m,par,cast)=>{const me=new THREE.Mesh(g,m);me.castShadow=!!cast;me.receiveShadow=true;(par||body).add(me);return me;};
   const hub=rearHub(kit),tail=rearAssembly(kit);add(tail.geo,tail.mat,body);
   const Q=style.Q,ck=Q?Q.ck:{x:0,y:0,tx:0,ty:0},bodyN=[],bodyF=[];let tcPod,strut=null,halo=null;
@@ -8890,14 +9010,11 @@ function buildCar(kit,scene,c){
     // the accent line and the lettering hang on the wing, whole (one draw each); when the endplate alone snaps off (dmgVis) they change to the wing's part, and the endplate's part (el: never drawn on the car) goes with the plate
     g.on=[['g','h','e',M.gur],['d','m','n',M.decal]].map(([a,b,e,m])=>{const q=add(G.fw[a+k],m,g);q.position.copy(o);q.gG=[G.fw[a+k],G.fw[b+k]];const l=add(G.fw[e+k],m,ep);l.visible=false;l.userData.spare=true;q.el=l;return q;});
     g.sd=s;g.ep=ep;fw.push(g);}
-  const rw=new THREE.Group();rw.position.set(-2.12,0.8,0);rw.scale.set(style.chord,style.height,style.span);body.add(rw);const ro=rw.position.clone().negate();
-  // 12-24: the rear wing's main plane and endplates as one mesh; a car further off has its main plane in the carbon stand-in (px.pc) and shows the endplates alone (rwE)
-  if(G.rwJ===undefined)G.rwJ=joinGeos([G.rwC,G.rwS]);let rwE=null;
-  if(G.rwJ){add(G.rwJ,CB,rw,true).position.copy(ro);if(!c.isP){rwE=add(G.rwS,CB,rw);rwE.position.copy(ro);rwE.visible=false;}}
-  else{add(G.rwC,CB,rw,true).position.copy(ro);add(G.rwS,CB,rw,true).position.copy(ro);}
-  add(G.rwD,M.decal,rw).position.copy(ro);
-  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);  const rf=flap(drs,style.drs,RF,RWH[0],RWH[1],0,.2);add(style.flapDecal,M.decal,rf);
-  const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.256,0.283,0);add(kit.epLight,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
+  // the rear wing (rwGeo): what stands still, the flaps about their one hinge, and for a car further off the whole wing in few triangles (px.re; it shows the mode by itself)
+  const wg=style.wing,rw=new THREE.Group();rw.position.set(...RWO);body.add(rw);const ro=rw.position.clone().negate(),rwJ=add(wg.J,WM,rw,true);rwJ.position.copy(ro);
+  const drs=new THREE.Group();drs.position.copy(ro);rw.add(drs);flap(drs,wg.F,WM,wg.h[0],wg.h[1],0,wg.ang).userData.tm=wg.tm;
+  let rwE=null;if(!c.isP){rwE=add(wg.far,WM,rw);rwE.position.copy(ro);rwE.visible=false;rwE.userData.wg=wg;}
+  const rlM=new THREE.MeshBasicMaterial({color:0x220000,toneMapped:false});const wingLED=rlM.clone();add(kit.light,rlM).position.set(-2.256,0.283,0);add(wg.led,wingLED,rw).position.copy(ro);   // (the endplate strips go with the rear wing if it breaks off)
   /* 12-02 윤택님 「비 오는 날 앞차 불빛 더 강하게, 물튀김 때문에 하나도 안 보임」: a red glow round the rain light, wet only - no fog, drawn after the spray (renderOrder 6 > 5), additive, so it shows through the spray as a real rain light does. One sprite per car, shared material */
   if(!RLG_MAT){const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.18,'rgba(255,220,210,.9)');gr.addColorStop(0.45,'rgba(255,80,60,.35)');gr.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
     RLG_MAT=new THREE.SpriteMaterial({map:texFrom(c),color:0xb02010,transparent:true,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,fog:false,toneMapped:false});}   /* 12-02 윤택님 「후미등에 점점점점」: with the depth test on, the glow's lower half cut into the wet road and its dithered surface punched dots through it - no depth test, and it no longer reaches the road */
@@ -8908,21 +9025,21 @@ function buildCar(kit,scene,c){
     hot=new THREE.Mesh(kit.hotG,new THREE.MeshBasicMaterial({map:RLG_MAT.map,color:0,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false}));hot.visible=false;hot.renderOrder=4;root.add(hot);}
   scene.add(root);
   // level of detail: small parts drop out on distant cars (fewer draw calls with the whole field in view)
-  const L1=new Set([M.cover,M.helmet,kit.visorM,M.decal,M.tcam,kit.mirrorM,kit.darkM,M.up,kit.spM]),L2=new Set([M.flap,M.gur,RF,M.fin,M.second,M.endp]),lod1=[],lod2=[],lod3=[],casters=[];
-  const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS,G.rwJ,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
-  const L1G=new Set([hub.geometry,tail.geo,G.fw.aP,G.fw.aN,G.fw.bP,G.fw.bN,G.fw.oP,G.fw.oN,G.fw.gP,G.fw.gN,style.drs]);   // v12c: the thin flaps go with the small details (>30 m)
-  root.traverse(o=>{if(!o.isMesh||o.userData.spare)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===kit.epLight||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
+  const L1=new Set([M.cover,M.helmet,kit.visorM,M.decal,M.tcam,kit.mirrorM,kit.darkM,M.up,kit.spM]),L2=new Set([M.flap,M.gur,M.fin,M.second,M.endp]),lod1=[],lod2=[],lod3=[],casters=[];
+  const L3=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,wg.J,kit.light]);   // v12c: far away (>140 m) only the body, pods, floor and tyres are drawn
+  const L1G=new Set([hub.geometry,tail.geo,G.fw.aP,G.fw.aN,G.fw.bP,G.fw.bN,G.fw.oP,G.fw.oN,G.fw.gP,G.fw.gN]);   // v12c: the thin flaps go with the small details (>30 m)
+  root.traverse(o=>{if(!o.isMesh||o.userData.spare)return;if(o.castShadow)casters.push(o);if(L1G.has(o.geometry)||L1.has(o.material)||rings.includes(o))lod1.push(o);else if(L2.has(o.material)||o.geometry===wg.led||o.geometry===kit.latLight||(Q&&o.geometry===Q.latLight))lod2.push(o);else if(L3.has(o.geometry))lod3.push(o);});
   // v12c: beyond 30 m the four carbon parts and the four tyres are drawn as two shared stand-in meshes (8 draw calls -> 2)
-  let px=null,pxHide=null;if(!c.isP){if(!kit.pxC){kit.pxC=mergeGeos([G.carbon,G.fw.xP,G.fw.xN,G.fw.rx]);const tg=[];for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const g=(front?kit.tyreFlo:kit.tyreRlo).clone();g.translate(x,0.36,s*(front?WHL.zf:WHL.zr));tg.push(g);}kit.pxT=mergeGeos(tg);}
+  let px=null,pxHide=null;if(!c.isP){if(!kit.pxC){kit.pxC=mergeGeos([kit.geo.carbon,G.fw.xP,G.fw.xN]);const tg=[];for(const [x,front] of[[WHL.xf,true],[WHL.xr,false]])for(const s of[-1,1]){const g=(front?kit.tyreFlo:kit.tyreRlo).clone();g.translate(x,0.36,s*(front?WHL.zf:WHL.zr));tg.push(g);}kit.pxT=mergeGeos(tg);}
     const pc=new THREE.Mesh(Q?kit.pxCg:kit.pxC,kit.carbonM),pt=new THREE.Mesh(kit.pxT,kit.tyreM);pc.visible=pt.visible=false;pc.receiveShadow=pt.receiveShadow=true;body.add(pc);root.add(pt);px={pc,pt,bf:Q?bodyF:null,re:rwE};
-    pxHide=[];root.traverse(o=>{if(o.isMesh&&o!==pc&&o!==pt&&(o.geometry===G.carbon||o.geometry===G.fw.cP||o.geometry===G.fw.cN||o.geometry===G.rwC||o.geometry===G.rwJ||o.geometry===kit.tyreF||o.geometry===kit.tyreR||(Q&&o.geometry===Q.pylon)))pxHide.push(o);});if(Q)pxHide.push(...bodyN);
+    pxHide=[];root.traverse(o=>{if(o.isMesh&&o!==pc&&o!==pt&&(o.geometry===G.carbon||o.geometry===G.fw.cP||o.geometry===G.fw.cN||o.geometry===wg.J||o.geometry===wg.F||o.geometry===kit.tyreF||o.geometry===kit.tyreR||(Q&&o.geometry===Q.pylon)))pxHide.push(o);});if(Q)pxHide.push(...bodyN);
     // 10-30: an AI car's shadow is drawn from one stand-in (the model's light body + the four tyres, ~16k triangles, 1 draw call) that
     // only the sun's shadow camera sees (layer 1) - it was ~29 draw calls and ~55k triangles per car close by. At 7 cm shadow texels
     // the outline is the same. The wing main planes and endplates keep their own shadows (they break off); the thin flaps drop theirs.
     if(Q){if(!kit.shG)kit.shG=mergeGeos([Q.far_paint,Q.far_dark,kit.pxT]);const sh=new THREE.Mesh(kit.shG,Q.farDarkM);sh.receiveShadow=false;sh.layers.set(1);body.add(sh);
-      const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,G.rwC,G.rwS,G.rwJ]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
-      root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry)&&o!==rwE)casters.push(o);});for(const o of casters)o.castShadow=true;}}
-  {const tint=new Set([FM,RF,EM,M.endp,M.gur,M.tcam]),own=new Set([M.paint,M.podL,M.podR,M.second,M.helmet,M.decal,kit.spM]);root.traverse(o=>{const m=o.material;
+      const keep=new Set([G.fw.cP,G.fw.cN,G.fw.sP,G.fw.sN,wg.J]);for(const o of casters)o.castShadow=false;casters.length=0;casters.push(sh);
+      root.traverse(o=>{if(o.isMesh&&keep.has(o.geometry))casters.push(o);});for(const o of casters)o.castShadow=true;}}
+  {const tint=new Set([FM,EM,M.endp,M.gur,M.tcam]),own=new Set([M.paint,M.podL,M.podR,M.second,M.helmet,M.decal,kit.spM,WM]);root.traverse(o=>{const m=o.material;
     if(o.isMesh&&m.isMeshStandardMaterial)o.onBeforeRender=own.has(m)||tint.has(m)&&Math.max(m.color.r,m.color.g,m.color.b)>=.06?paintEnv:carEnv;});}
   return {M,hot,fx:null,paint:M.paint,lod1,lod2,lod3,casters,px,pxHide,lodLv:0,root,body,wheels,fronts,uprights,helmet,tcPod,drs,ffp,fw,rw,nose:null,noseAnim:null,rwSpare:null,rwAnim:null,ck,mirF:Q?Q.mir:null,fixV:null,dmgKey:'',toe:[0,0,0,0],cam:[0,0,0,0],pkAny:false,team:c.team,tgs,tyF:[0,1,2,3].map(()=>[1,1,1,0,0]),tySq:false,flat:[null,null,null,null],fwB:[[0,0,0,0,0],[0,0,0,0,0]],rwB:[0,0,0],flut:false,scr:[null,null],fwS:[null,null],dmgRoll:0,dmgPitch:0,rlM,wingLED,rlG,latM,spinF:0,spinR:0,pitch:0,roll:0,steer:0,sw:null,rings,tyres,comp:c.ty.comp,strut,halo};
 }
@@ -9511,8 +9628,8 @@ function helmetTex(tm,num,ti){const c=mkCanvas(256,128),g=c.getContext('2d'),lum
   const t=texFrom(c);t.anisotropy=4;t.wrapS=THREE.RepeatWrapping;return t;}
 // forget one team's cached car materials (and free their textures) so the next build uses the new paint
 function dropTeamMats(ti){if(!KIT)return;const kill=m=>{if(!m)return;if(m.map)m.map.dispose();if(m.roughnessMap)m.roughnessMap.dispose();m.dispose();};
-  for(const k of Object.keys(KIT.cache||{}))if(+k.split('_')[0]===ti){const m=KIT.cache[k];for(const n of['paint','fin','tcam','second','helmet','rflap','gBlack','flapG','endpG'])kill(m[n]);m.up.dispose();m.carb.dispose();if(m.carbG)m.carbG.dispose();if(m.cover){if(m.covT)m.covT[0].dispose();m.cover.dispose();}delete KIT.cache[k];}
-  const tc=KIT.teamCache&&KIT.teamCache[ti];if(tc){for(const n of['podR','flap','gur','endp','rflap','decal'])kill(tc[n]);for(const n of['spA','spB','spH'])if(tc[n])tc[n].dispose();if(tc.cb)tc.cb.dispose();delete KIT.teamCache[ti];}}
+  for(const k of Object.keys(KIT.cache||{}))if(+k.split('_')[0]===ti){const m=KIT.cache[k];for(const n of['paint','fin','tcam','second','helmet','rw','gBlack','flapG','endpG'])kill(m[n]);m.up.dispose();m.carb.dispose();if(m.carbG)m.carbG.dispose();if(m.cover){if(m.covT)m.covT[0].dispose();m.cover.dispose();}delete KIT.cache[k];}
+  const tc=KIT.teamCache&&KIT.teamCache[ti];if(tc){for(const n of['podR','flap','gur','endp','rw','decal'])kill(tc[n]);for(const n of['spA','spB','spH'])if(tc[n])tc[n].dispose();if(tc.cb)tc.cb.dispose();delete KIT.teamCache[ti];}}
 // 10-29 (phone at 52 fps): the ground (180k triangles, 8 km across) and the road surface (100k) were single meshes, so every
 // pass - the view, and again the mirror looking back - drew all of them. Cut into square tiles they are frustum-culled like
 // everything else. WORLD.ground / roadMesh stay the whole meshes (out of the scene) for anything that reads their geometry.
@@ -10117,7 +10234,7 @@ function filmBits(c){
   return (c.braking?1:0)|(c.pit?2:0)|(speed>14?4:0)|
     ((100+Math.round(100*Math.max(-1,Math.min(1,steer/.36))))<<3)|
     (filmComp.indexOf(c.ty.comp)<<11)|((wear>.69?2:wear>.29?1:0)<<14)|
-    (d.fp>=1?65536:0)|(d.fn>=1?131072:0)|(d.rw>=1?262144:0);
+    (d.fp>=1?65536:0)|(d.fn>=1?131072:0)|(d.rw>=1?262144:0)|((c.aeroOpen||0)<<19);
 }
 function gaTick(r){
   if(state!=='race'||r.sess||r.form||TUT||r.player.fin!=null||r.t<=0)return;
@@ -10210,7 +10327,7 @@ function filmRig(){
     restore.push(()=>{b.count=count;b.instanceMatrix.array.set(array);b.instanceMatrix.needsUpdate=true})}
   const cars=meshes.map((m,k)=>{
     m.root.traverse(visibility);transform(m.root);transform(m.body);
-    for(const o of [...m.fronts,...m.uprights,...m.wheels,...m.fw,m.rw])transform(o);
+    for(const o of [...m.fronts,...m.uprights,...m.wheels,...m.fw,m.rw,...m.ffp,...m.drs.children])transform(o);
     for(const o of [...m.rings,...m.tyres]){const mat=o.material;restore.push(()=>o.material=mat)}
     for(const o of [...m.fw,m.rw])o.rotation.set(0,0,0);
     const r=m.rlM.color.clone(),w=m.wingLED.color.clone();
@@ -10276,6 +10393,7 @@ function filmRig(){
       const steer=-.36*(((flags>>3)&255)-100)/100;
       for(const o of m.fronts)o.rotation.y=steer;
       for(const o of m.uprights)o.rotation.y=steer;
+      {const ao=flags>>19&3,s=e.fi==null?9:Math.abs(fi-e.fi)*.12;e.fi=fi;if(s){rwTurn(m,ao===2,s);const q=Math.min(1,s*9);for(const pv of m.ffp){const u=pv.userData;pv.rotation.z+=((ao?u.o:u.c)-pv.rotation.z)*q;}}}   // 12-26: the flaps as they were at this frame (they stood still)
       const fb=race.logbook.fxb[fi>>8],fz=((fi&255)*cars.length+k)*5,ds=fb[fz+4]>153?2:fb[fz+4]>51?1:0;   // 12-24: the dirt, the water and the brakes as they were at this frame
       fxShow(m,fb[fz]/255,fb[fz+1]/255,fb[fz+2]/255,fb[fz+3]/190,read(j+5)*.006%1,lv);
       if(flags!==e.flags||ds!==e.ds){e.ds=ds;
@@ -12372,7 +12490,7 @@ function sync(dt){
      d=Math.max(-0.36,Math.min(0.36,d));m.steer=(m.steer||0)+(d-(m.steer||0))*Math.min(1,dt*14);
      m.fronts.forEach((f,j)=>f.rotation.y=-m.steer+m.toe[j]);m.uprights.forEach((f,j)=>f.rotation.y=-m.steer+m.toe[j]);}
     {const ao=c.aeroOpen||0,k=Math.min(1,dt*9);   // straight mode flattens the flaps (wet, low grip: the front ones only - B7.1.1d, it was the rear half-open), corner mode restores them
-     for(const pv of m.drs.children){const u=pv.userData,t=ao===2?u.o:u.c;pv.rotation.z+=(t-pv.rotation.z)*k;}
+     rwTurn(m,ao===2,dt);
      for(const pv of m.ffp){const u=pv.userData,t=ao>=1?u.o:u.c;pv.rotation.z+=(t-pv.rotation.z)*k;}}
     if(m.sw){const speed=Math.abs(c.spd),lock=(m.steer||0)/Math.max(.05,steerMax(speed));
       const bump=c.pit?0:m.rumble*2.4;
@@ -13447,6 +13565,9 @@ function initMirror(){if(MIR)return;
   const on=loadLS('lightsout3d-mirror');MIR={rt,cam,mat,hs,hc,far0:cam.far,frame:0,on:on==null?(!isTouch&&quality!=='low'):on==='1',rect:'',faces:[]};}
 // beyond the first detail step: the carbon parts and tyres as one stand-in each, and the model's light body (v15)
 function lodSet(m,lv){for(const o of m.lod1)o.visible=lv<1;for(const o of m.lod2)o.visible=lv<2;if(m.lod3)for(const o of m.lod3)o.visible=lv<3;if(m.px)pxFar(m,lv>=1,lv>=3);}
+// the rear flaps between their two places (tm: the rules allow 0.4 s), starting and stopping softly: two teams' roll right over. A car further off shows its stand-in in that mode
+function rwTurn(m,open,dt){for(const pv of m.drs.children){const u=pv.userData;u.t=Math.max(0,Math.min(1,(u.t||0)+(open?dt:-dt)/u.tm));pv.rotation.z=u.c+(u.o-u.c)*smooth(u.t);}
+  const e=m.px&&m.px.re;if(e){const g=open?e.userData.wg.farO:e.userData.wg.far;if(e.geometry!==g)e.geometry=g;}}
 function pxFar(m,far,lv3){m.px.pc.visible=far&&!lv3;if(m.px.re)m.px.re.visible=far&&!lv3;m.px.pt.visible=far;for(const o of m.pxHide)o.visible=!far;if(m.px.bf)for(const o of m.px.bf)o.visible=far;}
 function addMirrorFaces(m){if(!MIR)return;MIR.faces=[];if(quality==='low')return;   // the player's two wing mirrors show the left / right halves of the (flipped) rear view
   for(const s of[-1,1]){const f=m.mirF&&m.mirF[s<0?0:1],g=new THREE.CircleGeometry(1,20);g.scale(f?f[3]:0.066,f?f[4]:0.024,1);const uv=g.attributes.uv;
