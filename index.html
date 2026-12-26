@@ -7207,7 +7207,8 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
      if(kd.src)useTex(mat,'map',kd.src,{srgb:true,clamp:true,after:t=>{im.customDepthMaterial.map=t;im.customDepthMaterial.needsUpdate=true;if(renderer.capabilities.isWebGL2&&MSAA){mat.alphaToCoverage=true;mat.alphaTest=0.35;mat.needsUpdate=true;}}});
      const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color();let k=0,tries=0;
      for(const [x,z,h] of spots){const w=kd.w[0]+Math.random()*(kd.w[1]-kd.w[0]);q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*6.28);m4.compose(new THREE.Vector3(x,0,z),q,new THREE.Vector3(w,h/2,w));im.setMatrixAt(k,m4);
-       const v=0.85+Math.random()*0.3;col.setRGB(v,v,v*0.95);im.setColorAt(k,col);k++;}   // placed ones (promenades, squares) first
+       let nf=1;if(NT){let md=1e9;for(let i=0;i<N;i+=4)md=Math.min(md,Math.hypot(x-P[i][0],z-P[i][1]));nf=0.45*(0.22+0.78*(1-smooth((md-40)/170)));}   // (night: as the others below, and darker: palms glowed green)
+       const v=(0.85+Math.random()*0.3)*nf;col.setRGB(v,v,v*0.95);im.setColorAt(k,col);k++;}   // placed ones (promenades, squares) first
      const nMax=kd.n+spots.length;
      while(k<nMax&&tries<kd.n*25){tries++;
        // cluster trees into woods
