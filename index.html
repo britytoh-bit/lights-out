@@ -4402,7 +4402,7 @@ function antiTile(m,g){const v3=a=>'vec3('+a.map(x=>x.toFixed(3)).join(',')+')';
   vec2 gm=vUv*${g.m.toFixed(3)};vec3 nzA=texture2D(tNoise,gm*0.00345).rgb,nzB=texture2D(tNoise,mat2(0.7986,0.6018,-0.6018,0.7986)*gm*0.0213).rgb;
   vec4 texelColor=mapTexelToLinear(mix(texture2D(map,vUv),texture2D(map,mat2(0.7986,-0.6018,0.6018,0.7986)*vUv*0.31+nzA.rg*4.0),smoothstep(0.35,0.65,nzB.b)*0.75));
   float gd=length(vViewPosition),gr=(nzA.b-0.5)*1.5+(nzB.g-0.5)*0.9;
-  texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-0.85*smoothstep(18.0,110.0,gd)));
+  texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-0.9*smoothstep(10.0,65.0,gd)));
   texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+(nzB.r-0.5)*0.55+(nzA.g-0.5)*0.5);
   diffuseColor*=texelColor;
 #endif`).replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float dry=1.0-0.55*roughnessFactor;reflectedLight.indirectSpecular*=dry;reflectedLight.directSpecular*=dry;}');sh.fragmentShader=farBump(sh.fragmentShader,'gd');};m.customProgramCacheKey=()=>'ground'+JSON.stringify(g);m.needsUpdate=true;}
@@ -4763,7 +4763,7 @@ function buildWorld(scene,renderer,opt){
    const gm=wetReg(new THREE.MeshStandardMaterial({map:grass,vertexColors:true,roughness:1}),0.6,0.7);
    if(photo){useTex(gm,'map','grass_c.jpg',{srgb:true,rep:[3000,3000]});useTex(gm,'normalMap','grass_n.jpg',{rep:[3000,3000],after:()=>gm.normalScale.set(0.8,0.8)});}
    // (set at once, not when the photo arrives: done late it replaced what bakeGround had added, and grass never got its baked shade - no shadow under trees and stands more than 70 m away)
-   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.75}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.75}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.58,.60,.60],b:NT?[.39,.39,.39]:[.86,.84,.80],k:.8});
+   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.65}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.65}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.58,.60,.60],b:NT?[.39,.39,.39]:[.86,.84,.80],k:.8});
    W.ground=add(gg,gm,true);W.groundGS=GS;}
   // ---- procedural cloud layer (coverage/darkness follow the weather) ----
   {const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
@@ -7616,10 +7616,28 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
   scene.traverse(o=>{const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m&&m.polygonOffset&&m.polygonOffsetFactor<0&&!m.polygonOffsetUnits)m.polygonOffsetUnits=m.polygonOffsetFactor*2;});});
   W.batched=batchWorld(scene);
   try{W.lmMerged=mergeLandmarks(scene,W);}catch(e){console.warn('mergeLandmarks',e);}
+  try{if(opt.q!=='low')weathered(scene,W);}catch(e){console.warn('weathered',e);}
   try{bakeGround(scene,renderer,W,opt);}catch(e){console.warn('bakeGround',e);}
   W.tight=tightBounds(scene);
   return W;
 }
+// 12-26 (사실감): buildings and stands were one flat colour from end to end. Every opaque, shadow-casting scenery material gets broad patches and thin rain streaks (two reads of the noise picture that is
+// there already, by world position) and darker undersides. No extra draws; signs, crowds, trees, glass, water, ground and barriers are left alone.
+function weathered(scene,W){const keep=new Set(W.bkUp||[]),done=new Set();let n=0;
+  scene.traverse(o=>{if(!o.isMesh||!o.castShadow||Array.isArray(o.material))return;const m=o.material;
+    if(done.has(m)||keep.has(m)||!m.isMeshStandardMaterial||m.transparent||m.alphaTest>0||m.alphaToCoverage||m.emissiveMap||m.roughness<.3||m.userData.crowd||m.userData.noHD)return;done.add(m);n++;
+    const prev=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);sh.uniforms.tGrime={value:NOISET};
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>',`#include <project_vertex>
+        {vec4 q=vec4(transformed,1.0);
+        #ifdef USE_INSTANCING
+        q=instanceMatrix*q;
+        #endif
+        vWp=(modelMatrix*q).xyz;}`);
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tGrime;varying vec3 vWp;').replace('#include <color_fragment>',`#include <color_fragment>
+        {float u=vWp.x*0.83+vWp.z*0.56,y=vWp.y+vWp.x*0.21-vWp.z*0.17;diffuseColor.rgb*=0.93+(texture2D(tGrime,vec2(u*0.0117,y*0.019)).g-0.5)*0.34+(texture2D(tGrime,vec2(u*0.113,y*0.0061)).r-0.5)*0.24;}`)
+        .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+        {float dn=1.0-smoothstep(-0.7,0.35,inverseTransformDirection(normal,viewMatrix).y);reflectedLight.indirectDiffuse*=1.0-0.34*dn;reflectedLight.indirectSpecular*=1.0-0.34*dn;}`);};
+    m.customProgramCacheKey=()=>key+'|wx';m.needsUpdate=true;});W.weathered=n;}
 // 10-31: a ribbon / wall built with a filter keeps every lap vertex, so its bounding sphere took in the whole circuit and it was never
 // culled - in the view, the mirror and the shadow map (Monaco: the tunnel walls, ceiling and lights, the casino garden). Bound it by the
 // vertices its triangles use. (After the heights and the ground fit, which recompute the spheres from every vertex.)
