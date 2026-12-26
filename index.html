@@ -4476,7 +4476,6 @@ function buildWorld(scene,renderer,opt){
   W.restorePhotos=()=>{const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}};W.restorePhotos();   // (night: the floodlit environment built with the sky)
   scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x151a27:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogR=scene.fog.near*0.3;W.fogRF=scene.fog.far*0.28;W.fogN=scene.fog.near=NT?160:SS?130:170;W.fogF=scene.fog.far=NT?2100:SS?2700:4300;   // 12-26 (사실감): haze from closer by - everything within 700 m was equally crisp and the depth was lost (W.fogR, W.fogRF: the rain's own haze, as it was)
- 
   const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x516694:0xc3deff,SS?0x533931:NT?0x30242a:0x756557,SS?0.51:NT?0.41:0.57);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
   const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffebd2,NT?1.8:SS?2.85:2.96);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
   if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */W.initialShadowSize=ms;sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
@@ -4982,7 +4981,6 @@ mk(ring(2048,256,23,0.08,0.2,[110,125,140],[150,160,170],1),2450,240,80);}
       if(dim<1){g.fillStyle=`rgba(0,0,0,${(1-dim).toFixed(2)})`;g.fillRect(x-sh*1.1,top-hr*2,sh*2.2,torso+hr*2);}}
     // the row in front shades the lower part
     const gr=g.createLinearGradient(0,H*0.45,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,0.45)');g.globalCompositeOperation='source-atop';g.fillStyle=gr;g.fillRect(0,0,W,H);g.fillStyle='rgba(74,74,80,.30)';g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';   // (12-26: a grey film over all of it - from the track the shirts were a row of coloured sticks)
-    
     const t=texFrom(c,true);t.wrapT=THREE.ClampToEdgeWrapping;return t;}
   const seatedT=[crowdTex(3,false),crowdTex(17,false),crowdTex(29,false)],standT=crowdTex(41,true);
   const seatTex=(col)=>{const c=mkCanvas(64,64),g=c.getContext('2d');g.fillStyle='#50555c';g.fillRect(0,0,64,64);for(let x=0;x<64;x+=8){g.fillStyle=col;g.fillRect(x+1,10,6,40);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(x+1,44,6,6);}return texFrom(c,true);};
