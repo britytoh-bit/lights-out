@@ -4446,7 +4446,7 @@ function buildWorld(scene,renderer,opt){
     u.turbidity.value=SS?7:1.85;u.rayleigh.value=SS?2.2:2.45;u.mieCoefficient.value=SS?0.006:0.0026;u.mieDirectionalG.value=SS?0.86:0.83;u.sunPosition.value.copy(sunDir);
     // v11: the stock Preetham sky is ~5x brighter than a sunlit white car, so tone mapping clipped it to a flat white-grey;
     // scaled down it keeps its blue gradient (the sun disc stays far above white for the bloom)
-    u.skyGain={value:SS?0.4:0.26};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform vec3 up;','uniform vec3 up;\nuniform float skyGain;').replace('gl_FragColor = vec4( retColor, 1.0 );','gl_FragColor = vec4( retColor*skyGain, 1.0 );');
+    u.skyGain={value:SS?0.4:0.26};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform vec3 up;','uniform vec3 up;\nuniform float skyGain;').replace('gl_FragColor = vec4( retColor, 1.0 );','gl_FragColor = vec4( retColor*skyGain'+(SS?'':'*mix(vec3(0.70,0.90,1.16),vec3(0.98,1.0,1.03),exp(-max(direction.y,0.0)*5.0))')+', 1.0 );');
     W.sky=sky;scene.add(sky);W.skyT=u.turbidity.value;W.skyR=u.rayleigh.value;W.skyM=u.mieCoefficient.value;W.skyG=u.skyGain.value;
     W.mkEnv=(turb,ray,mie,ground)=>{try{const pm=new THREE.PMREMGenerator(renderer);const sk2=new THREE.Scene();const s2=new THREE.Sky();s2.scale.setScalar(1000);const uu=s2.material.uniforms;
       uu.sunPosition.value.copy(sunDir);uu.turbidity.value=turb;uu.rayleigh.value=ray;uu.mieCoefficient.value=mie;sk2.add(s2);
@@ -4461,16 +4461,17 @@ function buildWorld(scene,renderer,opt){
   NOISET=pixTex(128,128,(x,y)=>[clamp8(fbm(x/16,y/16,8,4,91)*255),clamp8(fbm(x/16+3.3,y/16+1.7,8,4,93)*255),clamp8(fbm(x/16+7.1,y/16+5.3,8,4,97)*255)],true,true);
   // photographic image-based lighting: CC0 Poly Haven HDRIs, sun removed and rotated to the game's sun (see tex/)
   // 12-26 (the black parts of the cars were olive green by day): these photos were taken standing in a meadow (or a wood, on red rock) and a car's bare carbon, wheel covers and
-  // diffuser are little more than what they reflect. A car stands on asphalt: they get the same photo with a road under the horizon (e.car, e.road, see carEnv). Road and scenery keep the photo as it is.
+  // diffuser are little more than what they reflect. A car stands on asphalt: they get the same photo with a road under the horizon (e.car, e.road, see carEnv).
+  // 12-26 (사실감): the scenery too - the undersides of roofs and the shaded white walls were olive from the meadow in the photo.
   W.roadEnv=(im,q)=>{const c=mkCanvas(512,256),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,512,256);const d=x.getImageData(0,0,512,256),a=d.data,lin=v=>Math.pow(v/255,2.2);
     for(let y=0;y<256;y++){const el=90-(y+.5)/256*180,k=smooth((3-el)/6);for(let i=y*2048;i<y*2048+2048;i+=4){const r=lin(a[i]),g=lin(a[i+1]),b=lin(a[i+2]),l=.2126*r+.7152*g+.0722*b,v=[r,g,b];   // q: how much of the sky's own colour stays
       for(let j=0;j<3;j++)a[i+j]=255*Math.pow((l+(v[j]-l)*q)*(1-k)+l*.55*k,1/2.2);}}
     x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;const pm=new THREE.PMREMGenerator(renderer),e=pm.fromEquirectangular(t).texture;pm.dispose();t.dispose();return e;};
-  W.loadEnv=(name,cb)=>getTex(name).then(t0=>texReady(()=>{const t=t0.clone();t.needsUpdate=true;t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
-    try{const pm=new THREE.PMREMGenerator(renderer);const e=pm.fromEquirectangular(t).texture;pm.dispose();e.car=W.roadEnv(t0.image,.45);e.road=W.roadEnv(t0.image,1);cb(e);}catch(err){}})).catch(()=>{});
+  W.loadEnv=(name,cb)=>getTex(name).then(t0=>texReady(()=>{try{const e=W.roadEnv(t0.image,1);e.car=W.roadEnv(t0.image,.45);e.road=e;cb(e);}catch(err){}})).catch(()=>{});
   W.restorePhotos=()=>{const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}};W.restorePhotos();   // (night: the floodlit environment built with the sky)
-  scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogN=scene.fog.near;W.fogF=scene.fog.far;
+  scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x0a0e1a:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogR=scene.fog.near*0.3;W.fogN=scene.fog.near=NT?160:SS?130:170;W.fogF=scene.fog.far=NT?2100:SS?2700:4300;   // 12-26 (사실감): haze from closer by - everything within 700 m was equally crisp and the depth was lost (W.fogR: where it starts in the rain, as before)
+ 
   const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x516694:0xc3deff,SS?0x533931:NT?0x30242a:0x756557,SS?0.51:NT?0.41:0.57);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
   const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffebd2,NT?1.8:SS?2.85:2.96);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
   if(opt.shadows){const ms=opt.q==='high'?(isTouch?(NT?1024:2048):4096):1536;   /* 10-31: phones at night 1024 - the floodlit shadows are faint and soft */   /* 10-29: a 4096 map on a phone - 7 cm texels over the 140 m box at 2048 still read sharp */W.initialShadowSize=ms;sun.shadow.mapSize.set(ms,ms);const sc=sun.shadow.camera;sc.left=-70;sc.right=70;sc.top=70;sc.bottom=-70;sc.near=1;sc.far=500;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;}
@@ -4676,9 +4677,9 @@ function buildWorld(scene,renderer,opt){
   const fenceM=new THREE.MeshStandardMaterial({map:fenceT,transparent:true,alphaTest:0.2,side:THREE.DoubleSide,metalness:0.6,roughness:0.5,depthWrite:false});
   // the fine mesh fades out with distance: far away it only produced shimmering moire bands
   fenceM.onBeforeCompile=sh=>{HDINJ(sh,fenceM);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vFD;').replace('#include <project_vertex>','#include <project_vertex>\nvFD=-mvPosition.z;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFD;').replace('#include <alphatest_fragment>','diffuseColor.a*=1.0-smoothstep(45.0,140.0,vFD);\n#include <alphatest_fragment>');};
-  // fine 5 cm chain-link; with MSAA, alpha-to-coverage keeps it crisp near and see-through far
-  useTex(fenceM,'map','fence.png',{srgb:true,rep:[2,5.9],after:()=>{if(renderer.capabilities.isWebGL2&&MSAA){fenceM.transparent=false;fenceM.depthWrite=true;fenceM.alphaTest=0.02;fenceM.alphaToCoverage=true;}else{fenceM.alphaTest=0.02;fenceM.opacity=0.9;}fenceM.metalness=0.7;fenceM.roughness=0.45;fenceM.needsUpdate=true;}});
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFD;').replace('#include <alphatest_fragment>','diffuseColor.a*=1.0-0.45*smoothstep(8.0,26.0,vFD)-0.55*smoothstep(20.0,85.0,vFD);\n#include <alphatest_fragment>');};
+  // fine 5 cm chain-link. 12-26 (사실감): blended - with alpha-to-coverage it turned into a sheet of grey dots from ~15 m on, cut off along a hard edge where it faded out
+  useTex(fenceM,'map','fence.png',{srgb:true,rep:[2,5.9],after:()=>{fenceM.alphaTest=0.02;fenceM.metalness=0.7;fenceM.roughness=0.45;fenceM.needsUpdate=true;}});
   W.bkUp=[barrM,wallM,wallM2,topM,fenceM];   // (v15: these read the baked sun too - see bakeGround)
   add(wall(i=>LPv(i)+0.3,1.25,4.2,k=>np(1)(k)&&!inTun(k)),fenceM);add(wall(i=>-LNv(i)-0.3,1.25,4.2,k=>np(-1)(k)&&!inTun(k)),fenceM);
   // fence posts (instanced)
@@ -4775,7 +4776,7 @@ function buildWorld(scene,renderer,opt){
          base=mix(base,base*sunCol,0.4);
          base=mix(base,vec3(0.33,0.36,0.4)*(0.78+0.34*lit),dark);
          float hz=smoothstep(0.0,0.12,d.y);
-         gl_FragColor=vec4(base*gain,den*hz*(0.9+0.1*dark));
+         gl_FragColor=vec4(base*gain,max(den*0.95,dark*0.97)*hz);
          #include <tonemapping_fragment>
          #include <encodings_fragment>
        }`});
@@ -4786,7 +4787,7 @@ function buildWorld(scene,renderer,opt){
       if(yy>h)return [0,0,0,0];const d=(h-yy)/Math.max(0.05,h),n=fbm(u*60,yy*8,60,3,seed+5);
       const c=[0,1,2].map(k=>colTop[k]*(1-d)+colBot[k]*d+(n-0.5)*18);const e=Math.min(1,(h-yy)*H2/3);return [clamp8(c[0]),clamp8(c[1]),clamp8(c[2]),clamp8(255*e*haze)];},false);};
    const mk=(tex,r,h,y)=>{h*=horizonScale;y*=horizonScale;tex.wrapS=THREE.RepeatWrapping;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,96,1,true),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.position.set(cx,y,cz);m.renderOrder=-1;scene.add(m);W.far.push(m.material);};
-   if(TH==='forest'){mk(ring(2048,256,11,0.5,0.5,SS?[190,160,170]:[235,240,248],SS?[120,100,120]:[110,130,150],1),2400,700,300);mk(ring(2048,256,23,0.2,0.45,[40,60,50],[80,100,95],1),2200,380,150);}
+   if(TH==='forest'){mk(ring(2048,256,11,0.5,0.5,SS?[176,150,158]:[140,158,176],SS?[196,164,158]:[172,188,200],1),2400,700,300);mk(ring(2048,256,23,0.2,0.45,SS?[74,72,70]:[74,96,92],SS?[142,122,114]:[132,152,154],1),2200,380,150);}
    else if(TH==='desert'){mk(ring(2048,256,11,0.28,0.4,SS?[190,120,90]:[200,140,100],SS?[220,170,140]:[225,190,160],1),2500,380,140);mk(ring(2048,256,23,0.1,0.25,[160,95,60],[200,150,110],1),2350,220,80);}
    else if(ML){   // Monaco: steep hills behind the town on the land side (south-west), open sea on the other side
      const u0=0.43,u1=0.97,hill=pixTex(2048,256,(x,y)=>{const u=x/2048,yy=1-y/256,e=smooth((u-u0)/0.05)*smooth((u1-u)/0.05);if(e<=0)return [0,0,0,0];
@@ -7490,7 +7491,7 @@ const wm=new THREE.MeshStandardMaterial({color:0xe9edf0,metalness:0.55,roughness
    const plane=()=>{const a=new THREE.PlaneGeometry(1,2);a.translate(0,1,0);const b=a.clone();b.rotateY(Math.PI/2);const c2=a.clone();c2.rotateY(Math.PI/4);return mergeGeos([a,b,c2]);};
    const tg=plane();{const nn=tg.attributes.normal;for(let i=0;i<nn.count;i++){const pp=tg.attributes.position,x=nn.getX(i)*0.35+pp.getX(i)*1.9,y=pp.getY(i)>1?0.95:-0.05,z=nn.getZ(i)*0.35+pp.getZ(i)*1.9,l=Math.hypot(x,y,z);nn.setXYZ(i,x/l,y/l,z/l);}}   // 12-26 (사실감): the normals lean out from the trunk (all pointed up: every leaf in full sun, flat and pale) - a lit side, a shaded side, a dark foot
    const leafy=(m,k)=>{m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-     {float l=dot(diffuseColor.rgb,vec3(0.3,0.6,0.1));diffuseColor.rgb=mix(l*vec3(1.0,1.0,0.80),diffuseColor.rgb,0.70)*${k.toFixed(2)}*mix(0.40,1.0,smoothstep(0.02,0.85,vUv.y));}`);};m.customProgramCacheKey=()=>'leafy'+k;return m;};
+     {float l=dot(diffuseColor.rgb,vec3(0.3,0.6,0.1));diffuseColor.rgb=mix(l*vec3(0.98,1.0,0.80),diffuseColor.rgb,0.80)*${k.toFixed(2)}*mix(0.40,1.0,smoothstep(0.02,0.85,vUv.y));}`);};m.customProgramCacheKey=()=>'leafy'+k;return m;};
    const tg2=(()=>{const p=tg.attributes.position.array,n=tg.attributes.normal.array,u=tg.attributes.uv.array,c=p.length/9,P2=new Float32Array(p.length*2),N2=new Float32Array(n.length*2),U2=new Float32Array(u.length*2);
      P2.set(p);N2.set(n);U2.set(u);for(let t=0;t<c;t++)for(const [dst,src] of[[0,0],[1,2],[2,1]]){P2.set(p.subarray((t*3+src)*3,(t*3+src)*3+3),(c*3+t*3+dst)*3);N2.set(n.subarray((t*3+src)*3,(t*3+src)*3+3),(c*3+t*3+dst)*3);U2.set(u.subarray((t*3+src)*2,(t*3+src)*2+2),(c*3+t*3+dst)*2);}
      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P2,3));g.setAttribute('normal',new THREE.BufferAttribute(N2,3));g.setAttribute('uv',new THREE.BufferAttribute(U2,2));g.computeBoundingSphere();return g;})();
@@ -12477,7 +12478,7 @@ function syncRaceControl(dt){
     W.dryU.value.set(cf(lineWet)/cf(wet),rf(lineWet)/rf(wet),smooth((wet-.08)/.64));}
   W.sun.intensity=W.sunI*(1-(W.NT?0.25:0.6)*rain);if(W.bk)W.bk.k.value.x=W.bk.sun*(1-0.85*rain);if(W.fill)W.fill.intensity=W.fillI*(1-0.25*rain);W.hemi.intensity=W.hemiI*(1-0.1*rain);W.hemi.color.copy(W.hemiC).lerp(RAINSKY,rain);W.hemi.groundColor.copy(W.hemiG).lerp(RAINGND,rain);
   scene.fog.color.copy(W.fogC).lerp(RAINFOG,rain);if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();   // v14b: (phone, no post chain: fog mixes after the sRGB encode - give it the screen colour)
- scene.fog.near=W.fogN*(1-0.7*rain);scene.fog.far=W.fogF*(1-0.72*rain);
+ scene.fog.near=W.fogN+(W.fogR-W.fogN)*rain;scene.fog.far=W.fogF*(1-0.72*rain);
   // 11-14: right behind a car in the wet its spray hides the road ahead - the fog closes in with how deep the player sits in it (dropSpray: the car ahead in the
   // line within 35 m and its speed), eased in over ~0.3 s and out over ~1 s; the onboard and chase views only (not the TV, the far chase or looking back)
   {const cm=camM(),sT=WET>0.06&&(state==='race'||state==='done')&&!TVON&&!CINE&&!key.look&&(cm==='cockpit'||cm==='tcam'||cm==='chase')?dropSpray(race.player):0;
