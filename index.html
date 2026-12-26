@@ -4393,14 +4393,18 @@ function useTex(mat,slot,name,o){o=o||{};getTex(name).then(t0=>texReady(()=>{con
   const had=!!mat[slot];mat[slot]=t;if(o.after)o.after(t);if(!had)mat.needsUpdate=true;})).catch(()=>{});}
 // breaks up visible tiling on large surfaces: a second rotated sample blended by low-frequency noise, plus 20 m brightness patches
 let NOISET=null;
-function antiTile(m,sc){m.onBeforeCompile=sh=>{HDINJ(sh,m);sh.uniforms.tNoise={value:NOISET};sh.fragmentShader='uniform sampler2D tNoise;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
+// 12-26 (사실감): from the air the grass was a chequerboard - the photo's own blotches every 2 m, the noise again every 22 m. The noise is now read at two sizes that never line up (290 m, and 47 m turned
+// by 37 deg), the second sample of the photo is turned and three times as large, and with distance the photo gives way to its own mean colour g.c, so only the irregular patches are left.
+// g: {m: metres per map tile, c: mean colour (linear), a / b: tint of the lush and the dry patches, k: how much the photo keeps close by}
+function antiTile(m,g){const v3=a=>'vec3('+a.map(x=>x.toFixed(3)).join(',')+')';m.onBeforeCompile=sh=>{HDINJ(sh,m);sh.uniforms.tNoise={value:NOISET};sh.fragmentShader='uniform sampler2D tNoise;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
 #ifdef USE_MAP
-  vec3 nzA=texture2D(tNoise,vUv*${sc[0].toFixed(4)}).rgb,nzB=texture2D(tNoise,vUv*${sc[1].toFixed(4)}).rgb;
-  vec4 ta=texture2D(map,vUv),tb=texture2D(map,vec2(vUv.y,-vUv.x)*0.73+nzA.rg*4.0);
-  vec4 texelColor=mapTexelToLinear(mix(ta,tb,smoothstep(0.40,0.60,nzA.b)));
-  texelColor.rgb*=0.72+0.6*nzB.g;
+  vec2 gm=vUv*${g.m.toFixed(3)};vec3 nzA=texture2D(tNoise,gm*0.00345).rgb,nzB=texture2D(tNoise,mat2(0.7986,0.6018,-0.6018,0.7986)*gm*0.0213).rgb;
+  vec4 texelColor=mapTexelToLinear(mix(texture2D(map,vUv),texture2D(map,mat2(0.7986,-0.6018,0.6018,0.7986)*vUv*0.31+nzA.rg*4.0),smoothstep(0.35,0.65,nzB.b)*0.75));
+  float gd=length(vViewPosition),gr=(nzA.b-0.5)*1.5+(nzB.g-0.5)*0.9;
+  texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-0.85*smoothstep(18.0,110.0,gd)));
+  texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+(nzB.r-0.5)*0.55+(nzA.g-0.5)*0.5);
   diffuseColor*=texelColor;
-#endif`);};m.needsUpdate=true;}
+#endif`);};m.customProgramCacheKey=()=>'ground'+JSON.stringify(g);m.needsUpdate=true;}
 
 function buildWorld(scene,renderer,opt){
   buildHeights(renderer);
@@ -4730,7 +4734,7 @@ function buildWorld(scene,renderer,opt){
      const vz=(guv.getY(GS+1)-guv.getY(0))/((pa.getZ(GS+1)-pa.getZ(0))||1);
      for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),x2=f(x,cx,bx0,bx1),z2=f(z,cz,bz0,bz1);pa.setX(i,x2);pa.setZ(i,z2);guv.setXY(i,guv.getX(i)+(x2-x)/6000,guv.getY(i)+(z2-z)*vz);}}
    const photo=TH==='park'||TH==='forest';
-   const gcol=W.groundCol=(x,z)=>{const stripe=(Math.floor((x+z*0.3)/14)%2)?(photo?1.03:1.07):(photo?0.97:0.93),n=(photo?0.86:0.78)+(photo?0.28:0.42)*fbm(x/140,z/140,64,4,11);const v=(TH==='desert'||TH==='city'?1:stripe)*n*0.9;
+   const gcol=W.groundCol=(x,z)=>{const n=(photo?0.86:0.78)+(photo?0.28:0.42)*fbm(x/140,z/140,64,4,11);const v=n*0.9;   // (12-26: the mowing stripes are gone - 14 m bands on a ~10 m grid came out as broken squares)
      const tint=photo?(TH==='forest'?[0.86,0.94,0.84]:[1.0,1.0,0.94]):TH==='desert'?[1.02,0.98,0.92]:[0.95,0.95,0.97];
      let nf=1;if(NT){let d=HD.on?dXZ(x,z):1e9;if(!(d<1e8)){d=1e9;for(let k=0;k<N;k+=6){d=Math.min(d,Math.hypot(x-P[k][0],z-P[k][1]));if(d<40)break;}}nf=0.3+0.7*(1-smooth((d-40)/180));}   // v12e: away from the floodlit track the ground falls into darkness
      return [v*tint[0]*nf,v*tint[1]*nf,v*tint[2]*nf];};
@@ -4738,7 +4742,9 @@ function buildWorld(scene,renderer,opt){
    gg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
    if(HD.on)for(let i=0;i<pa.count;i++){const d=dXZ(pa.getX(i),pa.getZ(i));pa.setY(i,-0.45*(1-smooth((d-50)/45)));}   // keep the (coarser) ground under the run-off bands
    const gm=wetReg(new THREE.MeshStandardMaterial({map:grass,vertexColors:true,roughness:1}),0.6,0.7);
-   if(photo){useTex(gm,'map','grass_c.jpg',{srgb:true,rep:[3000,3000],after:()=>antiTile(gm,[0.01,0.09])});useTex(gm,'normalMap','grass_n.jpg',{rep:[3000,3000],after:()=>gm.normalScale.set(0.8,0.8)});}
+   if(photo){useTex(gm,'map','grass_c.jpg',{srgb:true,rep:[3000,3000]});useTex(gm,'normalMap','grass_n.jpg',{rep:[3000,3000],after:()=>gm.normalScale.set(0.8,0.8)});}
+   // (set at once, not when the photo arrives: done late it replaced what bakeGround had added, and grass never got its baked shade - no shadow under trees and stands more than 70 m away)
+   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.75}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.75}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:[.58,.60,.60],b:[.86,.84,.80],k:.8});
    W.ground=add(gg,gm,true);W.groundGS=GS;}
   // ---- procedural cloud layer (coverage/darkness follow the weather) ----
   {const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
