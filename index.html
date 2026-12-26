@@ -4742,18 +4742,18 @@ function buildWorld(scene,renderer,opt){
    W.ground=add(gg,gm,true);W.groundGS=GS;}
   // ---- procedural cloud layer (coverage/darkness follow the weather) ----
   {const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
-     uniforms:{time:{value:0},cover:{value:SS?0.5:NT?0.26:0.38},dark:{value:0},gain:{value:NT?0.06:1},sunDir:{value:sunDir.clone()},sunCol:{value:new THREE.Color(SS?0xffae6a:0xfff2de)}},   // (night: faint clouds, lit from below by the city)
+     uniforms:{tC:{value:pixTex(256,256,(x,y)=>[clamp8(fbm(x/32,y/32,8,6,51)*255),clamp8(fbm(x/32+4.4,y/32+2.2,8,6,57)*255),0],true,true)},time:{value:0},cover:{value:SS?0.5:NT?0.26:0.42},dark:{value:0},gain:{value:NT?0.06:1},sunDir:{value:sunDir.clone()},sunCol:{value:new THREE.Color(SS?0xffae6a:0xfff2de)}},   // (night: faint clouds, lit from below by the city)
      vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',
-     fragmentShader:`uniform float time,cover,dark,gain;uniform vec3 sunDir,sunCol;varying vec3 vW;
-       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x),mix(h(i+vec2(0.0,1.0)),h(i+vec2(1.0,1.0)),f.x),f.y);}
-       float fbm(vec2 p){float s=0.0,a=0.5;for(int i=0;i<6;i++){s+=a*n(p);p=p*2.07+vec2(13.1,7.7);a*=0.5;}return s;}
+     // 12-26 (사실감): the noise is read from a picture - worked out per pixel, a cell's corner came out differently from its two sides (sin() rounding) and a cloud was cut off along a straight line.
+     // The big shapes, small ragged edges on them (finer towards the rim), a thin veil high up; the side away from the sun and the thick middle go grey
+     fragmentShader:`uniform float time,cover,dark,gain;uniform vec3 sunDir,sunCol;uniform sampler2D tC;varying vec3 vW;
        void main(){vec3 d=normalize(vW);if(d.y<=0.0)discard;
-         vec2 uv=d.xz/(d.y+0.07)*0.75+vec2(time*0.005,time*0.0018);
-         float f=fbm(uv),den=smoothstep(1.0-cover,1.0-cover+0.075,f);
-         vec2 sd=normalize(sunDir.xz+vec2(1e-4));float f2=fbm(uv+sd*0.05);
-         float lit=clamp(0.92+(f-f2)*4.0,0.45,1.15)*(1.0-0.22*smoothstep(1.0-cover+0.1,1.0-cover+0.35,f));
-         vec3 base=mix(vec3(0.6,0.65,0.72),vec3(1.0,0.995,0.98),lit);
+         vec2 uv=d.xz/(d.y+0.10)*0.105+vec2(time*0.0006,time*0.0002);
+         vec2 sd=normalize(sunDir.xz+vec2(1e-4))*0.014;float t0=1.0-cover;
+         float a=texture2D(tC,uv).r,e=texture2D(tC,vec2(uv.y,-uv.x)*3.7+0.31).g,a2=texture2D(tC,uv+sd).r,ci=texture2D(tC,uv*vec2(0.5,2.1)+0.6).g;
+         float f=a+(e-0.5)*0.30,f2=a2+(e-0.5)*0.12,den=smoothstep(t0,t0+0.15,f),thk=smoothstep(t0+0.04,t0+0.30,f);
+         float lit=clamp(0.90+(f-f2)*2.6-0.30*thk,0.30,1.1);den=max(den*(0.72+0.25*thk),smoothstep(0.5,0.86,ci)*0.30);
+         vec3 base=mix(vec3(0.50,0.56,0.64),vec3(1.0,0.995,0.98),lit);
          base=mix(base,base*sunCol,0.4);
          base=mix(base,vec3(0.33,0.36,0.4)*(0.78+0.34*lit),dark);
          float hz=smoothstep(0.0,0.12,d.y);
