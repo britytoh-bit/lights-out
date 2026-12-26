@@ -4395,7 +4395,7 @@ function useTex(mat,slot,name,o){o=o||{};getTex(name).then(t0=>texReady(()=>{con
 let NOISET=null;
 // 12-26 (사실감): from the air the grass was a chequerboard - the photo's own blotches every 2 m, the noise again every 22 m. The noise is now read at two sizes that never line up (290 m, and 47 m turned
 // by 37 deg), the second sample of the photo is turned and three times as large, and with distance the photo gives way to its own mean colour g.c, so only the irregular patches are left.
-// g: {m: metres per map tile, c: mean colour (linear), a / b: tint of the lush and the dry patches, k: how much the photo keeps close by}
+// g: {m: metres per map tile, c: mean colour (linear), a / b: tint of the lush and the dry patches, k: how much the photo keeps close by, v: strength of the patches}
 const farBump=(s,d)=>s.replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*(1.0-0.92*smoothstep(12.0,65.0,'+d+'));'));   // the bumps give way with distance as well: from the air their 2 m tile showed as a grid
 function antiTile(m,g){const v3=a=>'vec3('+a.map(x=>x.toFixed(3)).join(',')+')';m.onBeforeCompile=sh=>{HDINJ(sh,m);sh.uniforms.tNoise={value:NOISET};sh.fragmentShader='uniform sampler2D tNoise;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
 #ifdef USE_MAP
@@ -4403,7 +4403,7 @@ function antiTile(m,g){const v3=a=>'vec3('+a.map(x=>x.toFixed(3)).join(',')+')';
   vec4 texelColor=mapTexelToLinear(mix(texture2D(map,vUv),texture2D(map,mat2(0.7986,-0.6018,0.6018,0.7986)*vUv*0.31+nzA.rg*4.0),smoothstep(0.35,0.65,nzB.b)*0.75));
   float gd=length(vViewPosition),gr=(nzA.b-0.5)*1.5+(nzB.g-0.5)*0.9;
   texelColor.rgb=mix(${v3(g.c)},texelColor.rgb,${g.k.toFixed(2)}*(1.0-0.9*smoothstep(10.0,65.0,gd)));
-  texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+(nzB.r-0.5)*0.55+(nzA.g-0.5)*0.5);
+  texelColor.rgb*=mix(${v3(g.a)},${v3(g.b)},clamp(0.5+gr*1.5,0.0,1.0))*(1.0+((nzB.r-0.5)*0.55+(nzA.g-0.5)*0.5)*${(g.v||1).toFixed(2)});
   diffuseColor*=texelColor;
 #endif`).replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float dry=1.0-0.55*roughnessFactor;reflectedLight.indirectSpecular*=dry;reflectedLight.directSpecular*=dry;}');sh.fragmentShader=farBump(sh.fragmentShader,'gd');};m.customProgramCacheKey=()=>'ground'+JSON.stringify(g);m.needsUpdate=true;}
 
@@ -4475,7 +4475,7 @@ function buildWorld(scene,renderer,opt){
   W.loadEnv=(name,cb)=>getTex(name).then(t0=>texReady(()=>{try{const e=W.roadEnv(t0.image,1);e.car=W.roadEnv(t0.image,.45);e.road=e;cb(e);}catch(err){}})).catch(()=>{});
   W.restorePhotos=()=>{const et=TH==='city'?'city':TH==='desert'?'desert':TH==='forest'?'forest':'park';
    if(!NT){W.loadEnv('env_'+et+'_'+(SS?'sunset':'day')+'.jpg',e=>{W.envClear=e;W.photoEnv=true;});W.loadEnv('env_rain.jpg',e=>{W.envRain=e;});}};W.restorePhotos();   // (night: the floodlit environment built with the sky)
-  scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x151a27:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogR=scene.fog.near*0.3;W.fogN=scene.fog.near=NT?160:SS?130:170;W.fogF=scene.fog.far=NT?2100:SS?2700:4300;   // 12-26 (사실감): haze from closer by - everything within 700 m was equally crisp and the depth was lost (W.fogR: where it starts in the rain, as before)
+  scene.fog=new THREE.Fog(SS?0xd9b89a:NT?0x151a27:0xa9c2db,SS?380:NT?240:700,SS?2800:NT?2300:5200);W.fogC=scene.fog.color.clone();if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();W.fogR=scene.fog.near*0.3;W.fogRF=scene.fog.far*0.28;W.fogN=scene.fog.near=NT?160:SS?130:170;W.fogF=scene.fog.far=NT?2100:SS?2700:4300;   // 12-26 (사실감): haze from closer by - everything within 700 m was equally crisp and the depth was lost (W.fogR, W.fogRF: the rain's own haze, as it was)
  
   const hemi=new THREE.HemisphereLight(SS?0xffd2a8:NT?0x516694:0xc3deff,SS?0x533931:NT?0x30242a:0x756557,SS?0.51:NT?0.41:0.57);scene.add(hemi);W.hemi=hemi;W.hemiI=hemi.intensity;W.hemiC=hemi.color.clone();W.hemiG=hemi.groundColor.clone();
   const sun=new THREE.DirectionalLight(SS?0xffa45c:NT?0xe8eeff:0xffebd2,NT?1.8:SS?2.85:2.96);sun.castShadow=opt.shadows;   // (night: the floodlights - cool white, from high up)
@@ -4763,7 +4763,7 @@ function buildWorld(scene,renderer,opt){
    const gm=wetReg(new THREE.MeshStandardMaterial({map:grass,vertexColors:true,roughness:1}),0.6,0.7);
    if(photo){useTex(gm,'map','grass_c.jpg',{srgb:true,rep:[3000,3000]});useTex(gm,'normalMap','grass_n.jpg',{rep:[3000,3000],after:()=>gm.normalScale.set(0.8,0.8)});}
    // (set at once, not when the photo arrives: done late it replaced what bakeGround had added, and grass never got its baked shade - no shadow under trees and stands more than 70 m away)
-   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.65}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.65}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.58,.60,.60],b:NT?[.39,.39,.39]:[.86,.84,.80],k:.8});
+   antiTile(gm,TH==='forest'?{m:2,c:[.060,.082,.026],a:[.66,.74,.82],b:[1.04,.92,1.0],k:.65}:TH==='park'?{m:2,c:[.066,.088,.026],a:[.74,.82,.92],b:[1.30,1.07,1.15],k:.65}:TH==='desert'?{m:8.571,c:[.50,.33,.165],a:[.62,.60,.58],b:[.92,.86,.80],k:.8}:{m:8.571,c:[.155,.155,.160],a:NT?[.29,.30,.32]:[.64,.65,.65],b:NT?[.39,.39,.39]:[.80,.79,.77],k:.8,v:.55});
    W.ground=add(gg,gm,true);W.groundGS=GS;}
   // ---- procedural cloud layer (coverage/darkness follow the weather) ----
   {const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
@@ -4775,9 +4775,9 @@ function buildWorld(scene,renderer,opt){
        void main(){vec3 d=normalize(vW);if(d.y<=0.0)discard;
          vec2 uv=d.xz/(d.y+0.10)*0.105+vec2(time*0.0006,time*0.0002);
          vec2 sd=normalize(sunDir.xz+vec2(1e-4))*0.014;float t0=1.0-cover;
-         float a=texture2D(tC,uv).r,e=texture2D(tC,vec2(uv.y,-uv.x)*3.7+0.31).g,a2=texture2D(tC,uv+sd).r,ci=texture2D(tC,uv*vec2(0.5,2.1)+0.6).g;
+         float a=texture2D(tC,uv).r,e=texture2D(tC,vec2(uv.y,-uv.x)*3.7+0.31).g,a2=texture2D(tC,uv+sd).r,ci=texture2D(tC,mat2(0.8,0.6,-0.6,0.8)*uv*vec2(0.9,1.5)+0.6).g;
          float f=a+(e-0.5)*0.30,f2=a2+(e-0.5)*0.12,den=smoothstep(t0,t0+0.15,f),thk=smoothstep(t0+0.04,t0+0.30,f);
-         float lit=clamp(0.90+(f-f2)*2.6-0.30*thk,0.30,1.1);den=max(den*(0.72+0.25*thk),smoothstep(0.5,0.86,ci)*0.30);
+         float lit=clamp(0.90+(f-f2)*2.6-0.30*thk,0.30,1.1);den=max(den*(0.72+0.25*thk),smoothstep(0.5,0.86,ci)*0.22);
          vec3 base=mix(vec3(0.50,0.56,0.64),vec3(1.0,0.995,0.98),lit);
          base=mix(base,base*sunCol,0.4);
          base=mix(base,vec3(0.33,0.36,0.4)*(0.78+0.34*lit),dark);
@@ -7636,7 +7636,7 @@ function weathered(scene,W){const keep=new Set(W.bkUp||[]),done=new Set();let n=
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tGrime;varying vec3 vWp;').replace('#include <color_fragment>',`#include <color_fragment>
         {float u=vWp.x*0.83+vWp.z*0.56,y=vWp.y+vWp.x*0.21-vWp.z*0.17;diffuseColor.rgb*=0.93+(texture2D(tGrime,vec2(u*0.0117,y*0.019)).g-0.5)*0.34+(texture2D(tGrime,vec2(u*0.113,y*0.0061)).r-0.5)*0.24;}`)
         .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-        {float dn=1.0-smoothstep(-0.7,0.35,inverseTransformDirection(normal,viewMatrix).y);reflectedLight.indirectDiffuse*=1.0-0.34*dn;reflectedLight.indirectSpecular*=1.0-0.34*dn;}`);};
+        {float wy=inverseTransformDirection(normal,viewMatrix).y,dn=1.0-smoothstep(-0.7,0.35,wy);reflectedLight.indirectDiffuse*=1.0-0.34*dn;reflectedLight.indirectSpecular*=1.0-0.34*dn;${W.NT?'reflectedLight.directDiffuse*=1.0-0.62*smoothstep(0.5,0.95,wy);':''}}`);};   // (by night the floodlights look down at the track: roofs stay dark)
     m.customProgramCacheKey=()=>key+'|wx';m.needsUpdate=true;});W.weathered=n;}
 // 10-31: a ribbon / wall built with a filter keeps every lap vertex, so its bounding sphere took in the whole circuit and it was never
 // culled - in the view, the mirror and the shadow map (Monaco: the tunnel walls, ceiling and lights, the casino garden). Bound it by the
@@ -12503,7 +12503,7 @@ function syncRaceControl(dt){
     W.dryU.value.set(cf(lineWet)/cf(wet),rf(lineWet)/rf(wet),smooth((wet-.08)/.64));}
   W.sun.intensity=W.sunI*(1-(W.NT?0.25:0.6)*rain);if(W.bk)W.bk.k.value.x=W.bk.sun*(1-0.85*rain);if(W.fill)W.fill.intensity=W.fillI*(1-0.25*rain);W.hemi.intensity=W.hemiI*(1-0.1*rain);W.hemi.color.copy(W.hemiC).lerp(RAINSKY,rain);W.hemi.groundColor.copy(W.hemiG).lerp(RAINGND,rain);
   scene.fog.color.copy(W.fogC).lerp(RAINFOG,rain);if(GRADE_IN_TM)scene.fog.color.convertLinearToSRGB();   // v14b: (phone, no post chain: fog mixes after the sRGB encode - give it the screen colour)
- scene.fog.near=W.fogN+(W.fogR-W.fogN)*rain;scene.fog.far=W.fogF*(1-0.72*rain);
+ scene.fog.near=W.fogN+(W.fogR-W.fogN)*rain;scene.fog.far=W.fogF+(W.fogRF-W.fogF)*rain;
   // 11-14: right behind a car in the wet its spray hides the road ahead - the fog closes in with how deep the player sits in it (dropSpray: the car ahead in the
   // line within 35 m and its speed), eased in over ~0.3 s and out over ~1 s; the onboard and chase views only (not the TV, the far chase or looking back)
   {const cm=camM(),sT=WET>0.06&&(state==='race'||state==='done')&&!TVON&&!CINE&&!key.look&&(cm==='cockpit'||cm==='tcam'||cm==='chase')?dropSpray(race.player):0;
